@@ -242,9 +242,9 @@ export class Life {
     }
   }
 
-  /** bulle au-dessus de ce qui limite le circuit */
+  /** bulle au-dessus du goulot, quand il y en a un vrai */
   private marker(out: Sink): void {
-    const id = this.input!.flow.bottleneck, at = id && this.spot(id);
+    const id = this.input!.alert, at = id && this.spot(id);
     if (at) out.sprite('alert', at[0], at[1], at[2] + (this.input!.reducedMotion ? 0 : Math.round(Math.sin(this.t * 4) * 1.4)), { bias: 110 });
   }
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { computeFlow, playBot } from './index.ts';
+import { alertOf, buy, canMove, computeFlow, costOf, createState, move, playBot, tick } from './index.ts';
 import type { AirportId, BotOptions, ElementId, GameState } from './index.ts';
 
 interface Step { at: number; id: ElementId | null; count: number; state: GameState; income: number }
@@ -88,6 +88,35 @@ test('le goulot se déplace : chaque service du circuit compte, aucun n’accapa
       expect((time[id] ?? 0) / total, `${airport} ${id}`).toBeLessThan(0.5);
     }
   }
+});
+
+test('l’alerte est un événement : rare, vite réglée, et la régler n’en allume pas une autre', () => {
+  // Un joueur attentif : il répare l'alerte dès qu'il peut, sinon il achète le moins cher.
+  let s = createState(0), alert: ElementId | null = null, since = 0, shown = 0, chained = 0;
+  const lengths: number[] = [];
+  const look = () => {
+    const now = alertOf(s, computeFlow(s), alert);
+    if (now === alert) return;
+    if (alert) { lengths.push(s.playedSec - since); if (now) chained++; }
+    since = s.playedSec;
+    alert = now;
+  };
+  while (s.playedSec < 90 * 60) {
+    if (canMove(s)) { s = move(s)!; alert = null; }
+    look();
+    const ids = AIRPORTS[s.airport].elements.map((e) => e.id);
+    const id = alert ?? ids.reduce((a, b) => (costOf(s, b, 1) < costOf(s, a, 1) ? b : a));
+    s = buy(s, id, 1) ?? s;
+    look();
+    if (alert) shown += 3;
+    s = tick(s, 3);
+  }
+  expect(s.airport).toBe('regional');
+  expect(shown / s.playedSec).toBeLessThan(0.1);
+  expect(lengths.length).toBeGreaterThanOrEqual(5);
+  expect(lengths.length).toBeLessThanOrEqual(15);
+  expect(chained).toBeLessThanOrEqual(1);
+  expect(Math.max(...lengths)).toBeLessThan(150);
 });
 
 test('déménager n’est jamais une perte : le revenu dépasse l’ancien en moins de 2 minutes', () => {

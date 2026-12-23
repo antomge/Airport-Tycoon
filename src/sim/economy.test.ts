@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, visualStage } from './index.ts';
+import { alertOf, buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, visualStage } from './index.ts';
 import type { AirportDef, ElementId, GameState } from './index.ts';
 
 // Aéroport d'essai aux nombres ronds : ces tests vérifient les règles, pas l'équilibrage.
@@ -148,4 +148,21 @@ test('gainOf annonce exactement le revenu gagné après l’achat', () => {
   for (const [id, n] of [['checkin', 1], ['vending', 1], ['tourism', 9], ['turboprop', 1]] as [ElementId, number][]) {
     expect(computeFlow(buy(s, id, n)!).income).toBeCloseTo(computeFlow(s).income + gainOf(s, id, n), 9);
   }
+});
+
+test('alerte : seulement quand un service va deux fois moins vite que tous les autres', () => {
+  const alert = (levels: GameState['levels'], before: ElementId | null = null) => {
+    const s = state({ turboprop: 9, ...levels });
+    return alertOf(s, computeFlow(s), before);
+  };
+  // enregistrement 6 par niveau, bagages 8, porte 12
+  expect(alert({ checkin: 9, baggage: 5, gate: 4 })).toBeNull();
+  expect(alert({ checkin: 4, baggage: 6, gate: 4 })).toBeNull();
+  expect(alert({ checkin: 3, baggage: 6, gate: 4 })).toBe('checkin');
+  // deux services lents ensemble : en améliorer un seul ne débloque rien, donc pas d'alerte
+  expect(alert({ checkin: 3, baggage: 2, gate: 9 })).toBeNull();
+  // une fois allumée, elle reste jusqu'à ce que l'écart soit presque rattrapé
+  expect(alert({ checkin: 7, baggage: 6, gate: 4 }, 'checkin')).toBe('checkin');
+  expect(alert({ checkin: 7, baggage: 6, gate: 4 }, 'gate')).toBeNull();
+  expect(alert({ checkin: 8, baggage: 6, gate: 4 }, 'checkin')).toBeNull();
 });

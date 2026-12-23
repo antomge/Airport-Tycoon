@@ -12,6 +12,8 @@ export type SaveStatus = 'ok' | 'unavailable' | 'other-tab' | 'newer';
 export interface View {
   state: GameState;
   flow: Flow;
+  /** le goulot à signaler au joueur ; null quand le circuit est équilibré */
+  alert: Flow['bottleneck'];
   settings: Settings;
   qty: Qty;
   offline: OfflineReport | null;

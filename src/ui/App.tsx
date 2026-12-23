@@ -46,7 +46,7 @@ type Screen = 'settings' | 'goal' | 'finale' | 'moved';
 function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: Store; remote: Remote }) {
   // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
   const view = useShown(store, (v) => ({
-    airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v.state), savedStep: v.state.tutorialStep,
+    airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v), savedStep: v.state.tutorialStep,
   }))!;
   const { airport, step } = view, { lang } = view.settings;
   const calm = view.settings.reducedMotion; // au premier lancement, ce réglage suit celui de l'appareil
@@ -143,6 +143,7 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
   const bought = (id: ElementId, from: number, to: number, wasSlow: boolean) => {
     const name = env.nameOf(id), boost = 2 ** (milestone(to) - milestone(from));
     if (from === 0) env.say(env.tr('buy.opened', { name }));
+    else if (wasSlow && store.get().alert !== id) env.say(env.tr('buy.freed', { name, level: to }));
     else env.say(boost > 1 ? env.tr('buy.boost', { name, level: to, n: boost }) : env.tr('buy.done', { name, level: to }));
     // Le décor vient de changer : on le montre.
     if (from === 0 || boost > 1) onFocus(id);

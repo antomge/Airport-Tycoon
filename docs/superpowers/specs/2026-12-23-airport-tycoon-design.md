@@ -39,7 +39,8 @@ DÉPARTS    Enregistrement ─► Sûreté ─► Porte d'embarquement ─► Av
 ARRIVÉES   Avion ─► Tapis à bagages ─► Sortie
 ```
 
-- Chaque service traite un certain nombre de passagers par minute. **Le plus lent limite tout le circuit** : une file se forme devant lui à l'écran, et un repère l'indique au joueur. C'est ce qui rend le choix de l'amélioration intéressant.
+- Chaque service traite un certain nombre de passagers par minute. **Le plus lent limite tout le circuit** : une file se forme devant lui à l'écran. C'est ce qui rend le choix de l'amélioration intéressant.
+- **L'alerte de goulot est un événement, pas un état permanent** (retour du joueur, 23/12/2026). Il y a toujours un service plus lent que les autres : on ne le signale que s'il va deux fois moins vite que tous les autres, et l'alerte s'éteint quand il a presque rattrapé son retard (90 %). Le reste du temps, le menu dit que tout roule. Repère : une dizaine d'alertes en 1 h 30 pour un joueur attentif, moins de 10 % du temps.
 - Un avion apporte des places, un temps de rotation au sol et une taxe d'atterrissage.
 - Les boutiques gagnent selon le nombre de passagers présents dans le terminal, la part qui achète et le panier moyen.
 

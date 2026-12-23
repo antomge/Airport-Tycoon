@@ -75,6 +75,7 @@ export interface Flow {
   capacity: Partial<Record<ElementId, number>>;
   /** 0 à 1 ; 1 = limite son circuit */
   load: Partial<Record<ElementId, number>>;
+  /** l'étape la plus lente, même de peu ; pour ce qui mérite une alerte, voir `alertOf` */
   bottleneck: ServiceId | PlaneId | null;
   /** dollars par seconde */
   income: number;

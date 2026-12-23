@@ -6,10 +6,10 @@ import { Icon } from './parts.tsx';
 import { TABS, TAB_OF, isListTab, type TabId } from './tabs.ts';
 
 /** Ce que les onglets signalent : une nouveauté à portée de bourse, et l'endroit du goulot. */
-function signs({ state, flow }: View) {
+function signs({ state, alert }: View) {
   const opens = (id: TabId) => airportOf(state).elements.some((e) =>
     TAB_OF[e.family] === id && !state.levels[e.id] && costOf(state, e.id, 1) <= state.cash);
-  return { shops: opens('shops'), planes: opens('planes'), slow: flow.bottleneck && TAB_OF[elementOf(state, flow.bottleneck).family] };
+  return { shops: opens('shops'), planes: opens('planes'), slow: alert && TAB_OF[elementOf(state, alert).family] };
 }
 
 export function Nav({ tab, onTab }: { tab: TabId; onTab(tab: TabId): void }) {

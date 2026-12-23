@@ -244,7 +244,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
   return {
     update(next) {
-      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.flow.bottleneck !== input.flow.bottleneck;
+      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.alert !== input.alert;
       input = next;
       if (next.airport !== wanted) void enter(next.airport);
     },

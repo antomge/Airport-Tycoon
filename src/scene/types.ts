@@ -4,6 +4,8 @@ export interface SceneInput {
   airport: AirportId;
   levels: GameState['levels'];
   flow: Flow;
+  /** où poser le repère de goulot */
+  alert: ElementId | null;
   reducedMotion: boolean;
   eco: boolean;
 }

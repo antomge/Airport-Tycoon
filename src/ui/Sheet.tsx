@@ -46,11 +46,11 @@ export function Sheet({ tab, pick, list, onPick, onShow, onBought }: SheetProps)
   );
 }
 
-/** Une phrase courte ; quand elle parle du goulot, la toucher y conduit. */
+/** Une phrase courte. Un goulot : la toucher y conduit. Aucun : on le dit aussi, c'est une bonne nouvelle. */
 function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
   const { store, tr } = useEnv();
-  const { slow, home } = useShown(store, ({ state, flow: { bottleneck } }) =>
-    ({ slow: bottleneck, home: bottleneck && TAB_OF[elementOf(state, bottleneck).family] }))!;
+  const { slow, home } = useShown(store, ({ state, alert }) =>
+    ({ slow: alert, home: alert && TAB_OF[elementOf(state, alert).family] }))!;
   if (slow && (tab === 'services' || tab === home)) {
     return (
       <button type="button" class="hint slow-hint" onClick={() => onShow(slow)}>
@@ -59,6 +59,7 @@ function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
       </button>
     );
   }
+  if (tab === 'services') return <p class="hint"><i class="px ok" aria-hidden="true" />{tr('hint.flowing')}</p>;
   return <p class="hint">{tr(tab === 'shops' ? 'hint.shops' : 'hint.planes')}</p>;
 }
 

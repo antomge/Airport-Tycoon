@@ -1,5 +1,5 @@
 /** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
-import { buy, computeFlow, countFor, createState, move, offline, tick } from '../sim/index.ts';
+import { alertOf, buy, computeFlow, countFor, createState, move, offline, tick } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
 import { BACKUP_KEY, MAIN_KEY, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
@@ -43,7 +43,14 @@ export function createStore(p: Platform): Store {
 
   const listeners = new Set<() => void>();
   let view: View | null = null;
-  const current = (): View => (view ??= { state, flow: computeFlow(state), settings, qty, offline: report, save: status });
+  /** l'alerte en cours : elle ne s'éteint pas au même niveau qu'elle s'allume */
+  let alert: View['alert'] = null;
+  const current = (): View => {
+    if (view) return view;
+    const flow = computeFlow(state);
+    alert = alertOf(state, flow, alert);
+    return (view = { state, flow, alert, settings, qty, offline: report, save: status });
+  };
   const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
   const setStatus = (next: SaveStatus) => { if (status !== next) { status = next; emit(); } };
 
@@ -153,6 +160,7 @@ export function createStore(p: Platform): Store {
       known = stored;
       if (file && !keepMemory) {
         state = file.state;
+        alert = null;
         settings = file.settings;
         unsaved = false;
       } else if (!file && !keepMemory && !hasGame) {
@@ -219,6 +227,7 @@ export function createStore(p: Platform): Store {
     reset: () => life(async () => {
       if (!running) return;
       state = createState(p.now());
+      alert = null;
       report = null;
       emit();
       const file = snapshot();
@@ -250,7 +259,7 @@ export function createStore(p: Platform): Store {
       if (!running) return false;
       advance();
       const next = move(state);
-      if (next) state = next;
+      if (next) { state = next; alert = null; }
       emit();
       if (next) void save();
       return next !== null;

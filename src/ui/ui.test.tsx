@@ -39,6 +39,9 @@ const level = (store: DemoStore, id: ElementId) => store.get().state.levels[id] 
 const levels = (airport: 'aerodrome' | 'regional', n: number) =>
   Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, n])) as GameState['levels'];
 
+/** un vrai goulot : les bagages traitent trois fois moins de monde que le reste */
+const JAMMED: GameState['levels'] = { checkin: 4, baggage: 1, gate: 3, vending: 0, tourism: 3 };
+
 beforeEach(() => {
   vi.useFakeTimers();
   root = document.createElement('div');
@@ -162,9 +165,27 @@ describe('acheter', () => {
 });
 
 describe('fiches', () => {
+  test('circuit équilibré : aucune alerte, ni fiche, ni onglet, et la phrase le dit', () => {
+    const { store } = mount();
+    expect(store.get().flow.bottleneck).toBe('checkin');
+    expect(all('.row[data-slow], .slow, .nav .dot')).toEqual([]);
+    expect($('.hint').textContent).toContain('aucun goulot');
+  });
+
+  test('régler le goulot : l’alerte disparaît partout et la fiche le fête', () => {
+    const { store } = mount({ state: { cash: RICH, levels: JAMMED } });
+    let clicks = 0;
+    while (store.get().alert && clicks < 20) { click(buyButton('baggage')); clicks++; }
+    expect(clicks).toBeGreaterThan(1);
+    expect($('.cheer').textContent).toContain('Débloqué');
+    expect(all('.row[data-slow], .slow')).toEqual([]);
+    expect($('.hint').textContent).toContain('aucun goulot');
+  });
+
   test('le goulot porte un repère écrit, une phrase l’explique et y conduit', () => {
-    const { store, onFocus } = mount();
-    const slow = store.get().flow.bottleneck!;
+    const { store, onFocus } = mount({ state: { levels: JAMMED } });
+    const slow = store.get().alert!;
+    expect(slow).toBe('baggage');
     expect(all('.row[data-slow]').map((r) => r.dataset.row)).toEqual([slow]);
     expect($(`[data-row=${slow}]`).textContent).toContain('Goulot');
     expect($('.hint').textContent).toContain('ralentit tout le circuit');
@@ -362,9 +383,6 @@ describe('prise en main', () => {
     const { store } = start({ cash: RICH });
     expect(bubble()!.textContent).toContain('Accueil');
     click(buyButton('checkin'));
-    expect(step(store)).toBe(GUIDE.slow);
-    expect(bubble()!.textContent).toMatch(/goulot|freine/);
-    click($('.bubble .btn'));
     expect(step(store)).toBe(GUIDE.plane);
     expect(bubble()!.textContent).toContain('avions');
     click($('#tab-planes'));
@@ -390,20 +408,33 @@ describe('prise en main', () => {
     expect(step(store)).toBe(GUIDE.checkin);
     click($('#tab-services'));
     click(buyButton('checkin'));
-    expect(step(store)).toBe(GUIDE.slow);
-    click(buyButton(store.get().flow.bottleneck!));
     expect(step(store)).toBe(GUIDE.goal);
     click($('.bubble .btn'));
     expect(step(store)).toBe(GUIDE_END);
   });
 
+  test('le goulot s’explique au premier vrai goulot, pas avant', () => {
+    const { store } = start({ tutorialStep: GUIDE.slow, cash: 0 });
+    expect(bubble()).toBeNull();
+    patch(store, { levels: JAMMED });
+    expect(bubble()!.textContent).toContain('Un goulot');
+    click($('.bubble .btn'));
+    expect(step(store)).toBe(GUIDE.vending);
+  });
+
   test('améliorer le goulot vaut « Compris ! », améliorer autre chose non', () => {
-    const { store } = start({ tutorialStep: GUIDE.slow, cash: RICH });
-    const slow = store.get().flow.bottleneck!, other = (['checkin', 'baggage', 'gate'] as const).find((id) => id !== slow)!;
-    click(buyButton(other));
+    const { store } = start({ tutorialStep: GUIDE.slow, cash: RICH, levels: JAMMED });
+    click(buyButton('checkin'));
     expect(step(store)).toBe(GUIDE.slow);
-    click(buyButton(slow));
-    expect(step(store)).toBe(GUIDE.plane);
+    click(buyButton('baggage'));
+    expect(step(store)).toBe(GUIDE.vending);
+  });
+
+  test('sans goulot, la boutique n’attend pas', () => {
+    const { store } = start({ tutorialStep: GUIDE.slow, cash: 0 });
+    patch(store, { cash: RICH });
+    expect(step(store)).toBe(GUIDE.vending);
+    expect(bubble()!.textContent).toContain('Boutiques');
   });
 
   test.each([['tourism', GUIDE.plane], ['vending', GUIDE.vending]] as const)('%s : aucune bulle tant que le joueur ne peut pas payer', (id, at) => {
@@ -420,7 +451,7 @@ describe('prise en main', () => {
   test('ouvrir l’objectif termine cette étape, et elle seule', () => {
     const { store } = start({ tutorialStep: GUIDE.goal, cash: 0 });
     click($('.goal'));
-    expect(step(store)).toBe(GUIDE.vending);
+    expect(step(store)).toBe(GUIDE.slow);
     act(() => render(null, root));
     const early = start({ tutorialStep: GUIDE.checkin });
     click($('.goal'));
@@ -437,12 +468,12 @@ describe('prise en main', () => {
   test('reprend à la bonne étape après rechargement, et finit après un déménagement', () => {
     const { store } = start({ tutorialStep: GUIDE.goal });
     expect(bubble()!.textContent).toContain('Remplis cette barre');
-    expect(guideStep({ ...store.get().state, airport: 'regional', levels: levels('regional', 1) })).toBe(GUIDE_END);
+    expect(guideStep({ state: { ...store.get().state, airport: 'regional', levels: levels('regional', 1) }, alert: null })).toBe(GUIDE_END);
   });
 
   test('chaque bulle montre un bouton qui existe', () => {
     for (const at of [GUIDE.checkin, GUIDE.slow, GUIDE.plane, GUIDE.goal, GUIDE.vending]) {
-      const { store } = start({ tutorialStep: at, cash: RICH });
+      const { store } = start({ tutorialStep: at, cash: RICH, ...(at === GUIDE.slow && { levels: JAMMED }) });
       for (const tab of ['services', 'shops', 'planes', 'team', 'flight'] as const) {
         click($(`#tab-${tab}`));
         const cue = guideCue(store.get(), at, tab)!;

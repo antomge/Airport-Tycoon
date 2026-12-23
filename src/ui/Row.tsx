@@ -21,11 +21,11 @@ function benefit(state: GameState, { id, family }: ElementDef, level: number, n:
 }
 
 /** Tout ce que la fiche montre, déjà arrondi : tant que rien de ceci ne change, elle n'est pas redessinée. */
-function shownOf({ state, flow, qty }: View, def: ElementDef, lang: Lang) {
+function shownOf({ state, flow, alert, qty }: View, def: ElementDef, lang: Lang) {
   const { id, family } = def;
   const level = state.levels[id] ?? 0, n = countFor(state, id, qty), cost = costOf(state, id, n), can = state.cash >= cost;
   return {
-    level, n, can, slow: flow.bottleneck === id, cost: price(cost, lang), gain: benefit(state, def, level, n, lang),
+    level, n, can, slow: alert === id, cost: price(cost, lang), gain: benefit(state, def, level, n, lang),
     does: family === 'service' ? count(flow.capacity[id] ?? 0, lang) : rate(flow.byElement[id] ?? 0, lang),
     /** part du prix déjà en caisse, par pas de 5 % */
     part: can ? 100 : Math.floor((state.cash / cost) * 20) * 5,
@@ -63,6 +63,7 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
     const boost = 2 ** (milestone(after) - milestone(before));
     if (before === 0) setCheer({ text: tr('row.new'), n: after });
     else if (boost > 1) setCheer({ text: tr('row.boost', { n: boost }), n: after });
+    else if (wasSlow && store.get().alert !== id) setCheer({ text: tr('row.freed'), n: after });
     onBought(before, after, wasSlow);
   };
 
@@ -110,8 +111,8 @@ function BuyButton({ def: { id }, shown: { level, n, can, cost, gain, part }, on
   const button = useRef<HTMLButtonElement>(null), fresh = level === 0;
 
   const fire = () => {
-    const { state, flow, qty } = store.get(), before = state.levels[id] ?? 0;
-    if (store.buy(id)) return onBought(before, store.get().state.levels[id] ?? 0, flow.bottleneck === id);
+    const { state, alert, qty } = store.get(), before = state.levels[id] ?? 0;
+    if (store.buy(id)) return onBought(before, store.get().state.levels[id] ?? 0, alert === id);
     const missing = costOf(state, id, countFor(state, id, qty)) - state.cash;
     if (missing > 0) say(tr('buy.missing', { cash: price(missing, lang) }));
     const el = button.current;

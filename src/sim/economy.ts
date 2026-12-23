@@ -69,6 +69,23 @@ export function computeFlow(s: GameState): Flow {
   return { departures, arrivals, flights, capacity, load, bottleneck, income: perMin / 60, byElement };
 }
 
+/** L'alerte s'allume sous la moitié du débit des autres étapes, et s'éteint une fois l'écart presque rattrapé. */
+const ALERT_ON = 0.5, ALERT_OFF = 0.9;
+
+/**
+ * Le goulot à signaler, ou null. Il y a toujours une étape plus lente que les autres (`bottleneck`) :
+ * ne la signaler que si elle freine nettement, à elle seule, tout le circuit. `before` est l'alerte en cours.
+ */
+export function alertOf(s: GameState, { capacity, bottleneck }: Flow, before: ElementId | null): Flow['bottleneck'] {
+  if (!bottleneck) return null;
+  const air = airportOf(s), planes: ElementId[] = air.elements.filter((e) => e.family === 'plane').map((e) => e.id);
+  const seats = planes.reduce((sum, id) => sum + (capacity[id] ?? 0), 0);
+  const [slowest, second] = [...air.departures.map((id) => capacity[id] ?? 0), seats].sort((a, b) => a - b) as [number, number];
+  // Les avions forment une seule étape, quel que soit le type à améliorer.
+  const same = before !== null && (before === bottleneck || (planes.includes(before) && planes.includes(bottleneck)));
+  return slowest < second * (same ? ALERT_OFF : ALERT_ON) ? bottleneck : null;
+}
+
 const nextCost = (e: ElementDef, level: number) => e.baseCost * e.growth ** level;
 
 export function costOf(s: GameState, id: ElementId, count: number): number {

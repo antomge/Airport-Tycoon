@@ -2,18 +2,20 @@
 import type { View } from '../app/types.ts';
 import type { Key } from '../content/i18n.ts';
 import { costOf, elementOf } from '../sim/index.ts';
-import type { ElementId, GameState } from '../sim/types.ts';
+import type { ElementId } from '../sim/types.ts';
 import { TAB_OF, type TabId } from './tabs.ts';
 
 /** Les cinq étapes, dans l'ordre où le joueur en a besoin. `end` : la prise en main est finie. */
-export const GUIDE = { checkin: 0, slow: 1, plane: 2, goal: 3, vending: 4, end: 5 } as const;
+export const GUIDE = { checkin: 0, plane: 1, goal: 2, slow: 3, vending: 4, end: 5 } as const;
 export const GUIDE_END = GUIDE.end;
 
 /** L'étape en cours, en sautant ce que le joueur a déjà fait, dans n'importe quel ordre. */
-export function guideStep(s: GameState): number {
+export function guideStep({ state: s, alert }: Pick<View, 'state' | 'alert'>): number {
   if (s.airport !== 'aerodrome') return GUIDE_END;
   const improved = (id: ElementId) => (s.levels[id] ?? 0) > elementOf(s, id).startLevel;
-  const done = [improved('checkin'), false, improved('tourism'), false, improved('vending')];
+  // Le goulot s'explique quand il y en a un. S'il n'est pas venu à temps, on ne retient pas la boutique pour lui.
+  const smooth = !alert && s.cash >= costOf(s, 'vending', 1);
+  const done = [improved('checkin'), improved('tourism'), false, smooth || improved('vending'), improved('vending')];
   let step = Math.max(0, s.tutorialStep);
   while (done[step]) step++;
   return Math.min(step, GUIDE_END);
@@ -28,15 +30,15 @@ export interface Cue {
 }
 
 /** La bulle à afficher selon l'étape et l'onglet ouvert. Rien tant que le joueur ne peut pas agir. */
-export function guideCue({ state, flow }: Pick<View, 'state' | 'flow'>, step: number, tab: TabId): Cue | null {
+export function guideCue({ state, alert }: Pick<View, 'state' | 'alert'>, step: number, tab: TabId): Cue | null {
   const affords = (id: ElementId) => state.cash >= costOf(state, id, 1);
   if (step === GUIDE.checkin) {
     return tab === 'services'
       ? { text: 'tuto.checkin', target: 'buy-checkin', ok: false }
       : { text: 'tuto.checkinTab', target: 'tab-services', ok: false };
   }
-  if (step === GUIDE.slow && flow.bottleneck) {
-    const home = TAB_OF[elementOf(state, flow.bottleneck).family];
+  if (step === GUIDE.slow && alert) {
+    const home = TAB_OF[elementOf(state, alert).family];
     if (home === 'planes') return { text: 'tuto.slowPlane', target: tab === home ? 'slow' : 'tab-planes', ok: true };
     return tab === home
       ? { text: 'tuto.slow', target: 'slow', ok: true }

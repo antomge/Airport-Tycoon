@@ -115,6 +115,20 @@ describe('boucle et actions', () => {
     expect(saved(mem).state.airport).toBe('regional');
     expect(store.move()).toBe(false);
   });
+  it('l’alerte de goulot reste jusqu’au rattrapage, et ne suit pas dans une nouvelle partie', async () => {
+    // enregistrement 24, bagages 8, porte 27, avions 30
+    const { store } = await started({ cash: 1e9, levels: { checkin: 4, baggage: 1, gate: 3, tourism: 3 } });
+    expect(store.get().alert).toBe('baggage');
+    store.buy('baggage');
+    expect(store.get().alert).toBe('baggage');
+    store.buy('baggage');
+    expect(store.get().alert).toBeNull();
+    const again = await started({ cash: 1e9, levels: { checkin: 1, baggage: 9, gate: 9, tourism: 9 } });
+    expect(again.store.get().alert).toBe('checkin');
+    await again.store.reset();
+    expect(again.store.get().flow.bottleneck).toBe('checkin');
+    expect(again.store.get().alert).toBeNull();
+  });
   it('garde les réglages et l’étape de prise en main', async () => {
     const { store, mem, run } = await started();
     store.setSettings({ lang: 'en' });

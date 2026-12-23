@@ -9,7 +9,7 @@ import type { SceneInput } from './types.ts';
 const random = (seed = 1) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 function input(airport: AirportId, level: number, over: Partial<Record<ElementId, number>> = {}, more: Partial<SceneInput> = {}): SceneInput {
   const state = { ...createState(0), airport, levels: { ...Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level])), ...over } };
-  return { airport, levels: state.levels, flow: computeFlow(state), reducedMotion: false, eco: false, ...more };
+  return { airport, levels: state.levels, flow: computeFlow(state), alert: null, reducedMotion: false, eco: false, ...more };
 }
 function run(life: Life, i: SceneInput, seconds: number, each?: () => void): void {
   for (let t = 0; t < seconds; t += .05) { life.update(.05, i); each?.(); }
@@ -90,11 +90,13 @@ describe('les signes', () => {
     run(life, input(id, 9, { [el]: 10 }), 1.2);
     expect(sparks()).toBe(0);
   });
-  it('signale ce qui limite', () => {
-    const life = new Life('aerodrome', random()), out = recorder();
-    life.update(.1, input('aerodrome', 5));
-    life.draw(out.sink);
-    expect(out.names).toContain('alert');
+  it('signale le goulot, et rien quand le circuit est équilibré', () => {
+    for (const alert of ['baggage', null] as const) {
+      const life = new Life('aerodrome', random()), out = recorder();
+      life.update(.1, input('aerodrome', 5, {}, { alert }));
+      life.draw(out.sink);
+      expect(out.names.includes('alert')).toBe(alert !== null);
+    }
   });
   it('en mouvements réduits, avions garés et aucune bulle', () => {
     const life = new Life('regional', random()), i = input('regional', 40, {}, { reducedMotion: true }), out = recorder();
