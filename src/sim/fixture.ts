@@ -6,7 +6,7 @@ import { AWARDS } from '../content/goals.ts';
 import { DECORS } from '../content/market.ts';
 import { TEAM } from '../content/team.ts';
 import { buyDecor, claimDaily, claimMission, claimStar, computeFlow, createState, isTeam, owns, playBot, refill, useBoost } from './index.ts';
-import type { AirportDef, AirportId, AwardId, BotOptions, BuyId, DecorId, GameState } from './index.ts';
+import type { AirportDef, AirportId, AwardId, BotOptions, BotResult, BuyId, DecorId, GameState } from './index.ts';
 
 /** Au départ : 6 passagers par minute au départ, 8 à l'arrivée, 106 $ par minute. */
 const TEST_AIRPORT: AirportDef = {
@@ -46,19 +46,25 @@ export const testState = (levels: GameState['levels'] = {}, cash = 100, patch: P
 
 export interface Step { /** minutes de calendrier depuis le début du jeu */ at: number; /** minutes de jeu */ played: number; id: BuyId | null; count: number; state: GameState; income: number }
 
-/** Une partie de robot, avec tous ses achats, déménagements et Envols. `lap` : nombre d'Envols déjà faits. */
-export function record(o: BotOptions) {
-  const steps: Step[] = [];
-  const result = playBot({
-    ...o, onStep: (state, id, count) => steps.push({ at: state.lastSeen / 60_000, played: state.playedSec / 60, id, count, state, income: computeFlow(state).income }),
-  });
+/** Une partie de robot, avec tous ses achats, déménagements et Envols. `lap` : nombre d'Envols déjà faits. `stop` : pour ne pas jouer la suite. */
+export function record(o: BotOptions, stop?: (s: GameState) => boolean) {
+  const steps: Step[] = [], over = new Error('assez joué');
+  let result: BotResult = { firstBuySec: Infinity, reachedSec: Infinity, purchases: 0, longestWaitSec: Infinity };
+  try {
+    result = playBot({
+      ...o, onStep: (state, id, count) => {
+        steps.push({ at: state.lastSeen / 60_000, played: state.playedSec / 60, id, count, state, income: computeFlow(state).income });
+        if (stop?.(state)) throw over;
+      },
+    });
+  } catch (e) { if (e !== over) throw e; }
   const during = (airport: AirportId, lap: number) => (s: Step) => s.state.airport === airport && s.state.stats.takeoffs === lap;
   /** Les achats faits dans un aéroport, sans le déménagement qui y mène. */
   const inside = (airport: AirportId, lap = 0) => steps.filter((s) => s.id && during(airport, lap)(s));
   /** minute d'arrivée ; Infinity si le robot n'y va jamais */
   const arrival = (airport: AirportId, lap = 0) => (airport === 'aerodrome' && !lap ? 0 : steps.find((s) => !s.id && during(airport, lap)(s))?.at ?? Infinity);
   /** minute de départ, par un déménagement ou par l'Envol */
-  const leaving = (airport: AirportId, lap = 0) => { const next = AIRPORTS[airport].next; return next ? arrival(next, lap) : arrival('aerodrome', lap + 1); };
+  const leaving = (airport: AirportId, lap = 0) => { const next = AIRPORTS[airport].next; return Math.min(next ? arrival(next, lap) : Infinity, arrival('aerodrome', lap + 1)); };
   return { result, steps, inside, arrival, leaving };
 }
 /** Boutiques et avions ouverts par ces achats, dans l'ordre. */

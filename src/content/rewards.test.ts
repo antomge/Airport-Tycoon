@@ -14,13 +14,17 @@ test('l’Envol : +10 % par Aile, jamais conseillé sous +50 %, des avantages ra
   expect(WING_UNIT).toBeGreaterThan(10 * AIRPORTS.national.goal);
   expect(WING_UNIT).toBeLessThan(AIRPORTS.international.goal);
   expect(rising(PERKS.map((p) => p.wings))).toBe(true);
-  for (const kind of ['cash', 'offline', 'levels', 'team'] as const) {
+  for (const kind of ['cash', 'offline', 'levels', 'team', 'auto'] as const) {
     const values = PERKS.filter((p) => p.kind === kind).map((p) => p.value);
     // un avantage débloqué fait toujours mieux que le précédent, et que rien du tout
-    expect(rising([{ cash: 1, offline: 8, levels: 1, team: 0 }[kind], ...values]), kind).toBe(true);
+    expect(rising([{ cash: 1, offline: 8, levels: 1, team: 0, auto: 0 }[kind], ...values]), kind).toBe(true);
     expect(values.every(whole), kind).toBe(true);
   }
   expect(PERKS.filter((p) => p.kind === 'offline').at(-1)!.value).toBe(24);
+  // les étages du pilote s'ouvrent un par un, le premier dès le premier Envol conseillé
+  const autos = PERKS.filter((p) => p.kind === 'auto');
+  expect(autos.map((p) => p.value)).toEqual([1, 2, 3, 4, 5]);
+  expect(1 + WING_BONUS * autos[0]!.wings).toBeLessThanOrEqual(ADVISED);
   // des niveaux offerts ne remplissent jamais l'objectif à la place du joueur
   for (const { goalServiceLevel } of Object.values(AIRPORTS)) expect(Math.max(...PERKS.filter((p) => p.kind === 'levels').map((p) => p.value))).toBeLessThan(goalServiceLevel);
 });
@@ -46,8 +50,8 @@ test('les succès : trois paliers de plus en plus durs, de mieux en mieux payés
     expect(steps.every(whole) && rising(steps), id).toBe(true);
     expect(miles.every(whole) && rising(miles), id).toBe(true);
   }
-  // les deux derniers aéroports arrivent plus tard
-  expect(AWARDS.airports.steps).toEqual([2, 4, 6]);
+  // le dernier palier demande tous les aéroports, ni plus ni moins
+  expect(AWARDS.airports.steps[2]).toBe(Object.keys(AIRPORTS).length);
   // on ne demande jamais plus de boutiques qu'il n'en existe
   expect(AWARDS.shops.steps[2]).toBeLessThanOrEqual(Math.max(...Object.values(AIRPORTS).map((a) => a.elements.filter((e) => e.family === 'shop').length)));
 });

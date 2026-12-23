@@ -2,6 +2,7 @@ import { A, swaps, tone } from './decor.ts';
 import { ISO, M, Model, ramp, render, S, table, type Cam } from './engine.ts';
 import { person, type Look } from './people.ts';
 import { LIVERY } from './hull.ts';
+import { HUB_ICONS, strip, takeoff } from './icons-hub.ts';
 import { MEGA_ICONS } from './icons-megahub.ts';
 import { plane, PLANES, vip } from './planes.ts';
 import { png } from './png.ts';
@@ -153,10 +154,12 @@ function bust({ skin, blush, shirt, build: extra }: Bust): Dot[] {
   return dots;
 }
 
+/** la caméra du jeu, à une autre échelle */
+const shrunk = (k: number): Cam => ({ d: ISO.d, o: (x, y) => ISO.o(x / k, y / k), p: (x, y, z) => { const [a, b] = ISO.p(x, y, z); return [a * k, b * k]; } });
 function icon(m: Model, livery = 0): Dot[] {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (const { bb } of m.p) for (let c = 0; c < 8; c++) { const [x, y] = ISO.p(bb[c & 1 ? 3 : 0], bb[c & 2 ? 4 : 1], bb[c & 4 ? 5 : 2]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const k = Math.min(1.25, (SIZE - 2) / Math.max(x1 - x0, y1 - y0)), cam: Cam = { d: ISO.d, o: (x, y) => ISO.o(x / k, y / k), p: (x, y, z) => { const [a, b] = ISO.p(x, y, z); return [a * k, b * k]; } };
+  const k = Math.min(1.25, (SIZE - 2) / Math.max(x1 - x0, y1 - y0)), cam = shrunk(k);
   const r = render(m, cam, SIZE, SIZE, Math.round(SIZE / 2 - (x0 + x1) / 2 * k), Math.round(SIZE / 2 - (y0 + y1) / 2 * k));
   return Array.from(r.code).flatMap((code, i): Dot[] => (code >= 0 ? [[i % SIZE, Math.floor(i / SIZE), [LIVERY.main, LIVERY.band].includes(Math.floor(code / 5)) ? code + livery * 5 : code]] : []));
 }
@@ -170,7 +173,9 @@ const portrait = (look: Look): Dot[] => {
 export function iconFiles(): Record<string, Buffer> {
   // tout dessiner d'abord : les couleurs se déclarent en dessinant, la palette se lit ensuite
   const drawn: Record<string, Dot[]> = { pax: portrait({}), team: portrait({ bag: false, vest: true, cap: '#ffc93a', top: '#ff8a4d' }) };
-  for (const [name, make] of Object.entries({ ...MODELS, ...MEGA_ICONS })) drawn[name] = icon(make(), name === 'jet' ? 10 : name === 'widebody' ? 19 : 0);
+  for (const [name, make] of Object.entries({ ...MODELS, ...HUB_ICONS, ...MEGA_ICONS })) drawn[name] = icon(make(), name === 'jet' ? 10 : name === 'widebody' ? 19 : name === 'superjumbo' ? 20 : 0);
+  { const up = render(takeoff(), shrunk(.62), SIZE, SIZE, 15, 14, { pitch: 2 / 16 }); drawn['auto-fly'] = [...icon(strip()).map(([x, y, c]): Dot => [x, y + 7, c]), ...Array.from(up.code).flatMap((c, i): Dot[] => (c >= 0 ? [[i % SIZE, Math.floor(i / SIZE), c]] : []))]; }
+  { const ink = ramp('#7a3d0c') * 5 + 2, rows = ['.#..###..###', '##..#.#..#.#', '.#..#.#..#.#', '.#..#.#..#.#', '###.###..###'], gold = drawn.complete!.map(([, y]) => y), mid = Math.round((Math.min(...gold) + Math.max(...gold)) / 2); drawn.complete = [...drawn.complete!, ...rows.flatMap((row, y) => [...row].flatMap((c, x): Dot[] => (c === '#' ? [[10 + x, mid - 2 + y, ink]] : [])))]; }
   // les pastilles des décorations : un seul dessin par genre, puis le même échange de rampes que dans le jeu
   const little = icon(chubby()), hall = icon(corner()), worn = swaps();
   const dress = (dots: Dot[], list: number[]) => { const to = new Map<number, number>(); for (let i = 0; i < list.length; i += 2) to.set(list[i]!, list[i + 1]!); return dots.map(([x, y, c]): Dot => [x, y, (to.get(Math.floor(c / 5)) ?? Math.floor(c / 5)) * 5 + c % 5]); };

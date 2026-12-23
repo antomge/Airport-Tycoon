@@ -29,6 +29,8 @@ export interface SceneHandle {
   update(input: SceneInput): void;
   focus(id: ElementId): void;
   setInsets(insets: Insets): void;
+  /** vrai : plus aucun dessin ni aucune animation, pour une fenêtre réduite ; faux : tout reprend là où ça s'était arrêté */
+  sleep(on: boolean): void;
   destroy(): void;
 }
 export interface SceneOptions {

@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from 'vitest';
 import { ADVISED, PERKS, WING_BONUS, WING_UNIT } from '../content/envol.ts';
-import { t } from '../content/i18n.ts';
+import { t, tn } from '../content/i18n.ts';
 import { bonusOf, perk, takeOffAdvised } from '../sim/index.ts';
-import type { GameState } from '../sim/types.ts';
-import { wingsWanted } from './Flight.tsx';
+import type { GameState, PerkDef } from '../sim/types.ts';
+import { perkText, wingsWanted } from './Flight.tsx';
 import { count, money, price } from './format.ts';
 import { GUIDE, GUIDE_DONE } from './guide.ts';
 import { levels, setup } from './harness.ts';
@@ -16,6 +16,7 @@ const at = (wings: number, earned: number, more: Partial<GameState> = {}): Parti
   airport: 'international', levels: levels('international', 20), tutorialStep: GUIDE_DONE, wings, earnedTotal: worth(earned), earnedRun: worth(earned),
   cash: 1e20, miles: 77, team: { services: 4, shops: 4, runway: 4 }, daily: { day: 20_000, count: 1 }, ...more,
 });
+const line = (p: PerkDef) => perkText(p, { trn: (key, n, vars) => tn('fr', key, n, { n, ...vars }) });
 const bonus = (wings: number) => count(Math.round((bonusOf(wings) - 1) * 100), 'fr');
 const open = (s: Partial<GameState>) => { const all = mount({ state: s }); click($('#tab-flight')); return all; };
 const fly = () => page().querySelector<HTMLElement>('[data-guide="fly"]');
@@ -168,8 +169,10 @@ describe('s’envoler', () => {
     expect(dialog()!.textContent).toContain(money(state.cash, 'fr'));
     // seuls les avantages déjà en vigueur, et le meilleur de chaque sorte
     for (const p of PERKS) {
-      const line = t('fr', `perk.${p.kind}`, { n: p.value }), lines = all('.gifts li').map((l) => l.textContent);
-      expect(lines.includes(line), line).toBe(p.wings <= 34 && perk(state, p.kind) === p.value);
+      const mine = all('.gifts li').find((l) => l.textContent!.replace('Nouveau', '') === line(p));
+      expect(!!mine, line(p)).toBe(p.wings <= 34 && perk(state, p.kind) === p.value);
+      // ce que cet Envol vient d'apporter se repère
+      if (mine) expect(mine.textContent!.includes('Nouveau'), line(p)).toBe(p.wings > 12);
     }
     click(actions()[0]!);
     expect(dialog()).not.toBeNull();
@@ -192,6 +195,23 @@ describe('s’envoler', () => {
   });
 });
 
+test('un très grand nombre d’Ailes ne bloque pas le jeu et tient à l’écran', () => {
+  for (const wings of [1e9, 1.234e15, 1e40]) {
+    expect(wingsWanted(wings)).toBeGreaterThan(wings);
+    open(at(wings, wings * 1.5));
+    expect(page().textContent).not.toMatch(/NaN|undefined|e\+/);
+    unmount();
+  }
+});
+
+test('au bon moment sauf pour une raison : la phrase la dit au lieu de compter des Ailes', () => {
+  // tout juste arrivé au grand hub avec beaucoup d'Ailes à gagner
+  const { store } = open(at(12, 60, { airport: 'hub', levels: levels('hub', 20), earnedHere: 0 }));
+  if (takeOffAdvised(store.get().state)) return;
+  expect($('.sheet .hint').textContent).toBe(t('fr', 'flight.settle'));
+  expect(fly()!.dataset.idle).toBe('true');
+});
+
 describe('le bon moment', () => {
   const dot = () => page().querySelector('#tab-flight .dot'), bubble = () => page().querySelector('.bubble');
   test('un repère calme sur l’onglet, qui part quand on y va', () => {
@@ -212,7 +232,7 @@ describe('le bon moment', () => {
     expect(bubble()!.textContent).toContain(t('fr', 'tuto.flight'));
     click($('#tab-flight'));
     expect(bubble()).toBeNull();
-    expect(store.get().state.tutorialStep).toBe(GUIDE_DONE);
+    expect(store.get().state.tutorialStep).toBe(GUIDE.auto);
     click($('#tab-services'));
     expect(bubble()).toBeNull();
   });

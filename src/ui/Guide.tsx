@@ -86,7 +86,7 @@ function Bubble({ cue, step, calm, onSkip, onOk }: GuideProps & { cue: Cue }) {
   }, []);
   // Amène une seule fois le bouton à l'écran, puis laisse le joueur défiler.
   useEffect(() => {
-    const el = document.querySelector<HTMLElement>(`[data-guide="${target}"]`), row = el?.closest<HTMLElement>('.row');
+    const el = document.querySelector<HTMLElement>(`[data-guide="${target}"]`), row = el?.closest<HTMLElement>('.row') ?? (el?.closest('.list') && el);
     row?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }, [target]);
 

@@ -17,7 +17,17 @@
 .page { animation: rise .16s ease-out; }
 .page h3 { padding: 1rem 0 .25rem; font-size: 1rem; line-height: 1.2; font-weight: 800; }
 .page .page-foot { padding: .75rem 0 .25rem; border-top: 2px solid var(--line); font-size: .8125rem; color: var(--muted); text-align: center; text-wrap: balance; }
-.page .page-head { display: flex; align-items: center; gap: .5rem; padding: .75rem 0 .25rem; font-size: .9375rem; line-height: 1.2; }
+/* le jeu terminé à combien : une barre d'or, et ce qui compte dedans */
+.whole { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem .75rem; padding: .625rem .75rem; background: #eef2f7; }
+.card-body > .whole { align-self: start; }
+.page > .whole { margin: .75rem 0 .25rem; }
+.whole .name { font-size: 1.0625rem; font-weight: 800; }
+.whole .bar { margin-top: .25rem; background: #cfd6e1; }
+.whole .bar i { background: var(--sun); box-shadow: inset 0 -2px 0 var(--sun-d); }
+.whole ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .5rem; font-size: .75rem; line-height: 1.25; font-weight: 600; color: var(--muted); }
+.whole ul b { display: block; font-size: .9375rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.whole[data-full] { background: #fff0c2; color: var(--on-sun); }
+.whole[data-full] ul, .whole[data-full] ul b { color: inherit; }
 
 /* ---- une fiche : image, texte, et ce qu'elle rapporte ou coûte ---- */
 .item { contain: layout style; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .625rem; min-height: 5rem; padding: .625rem 0; }
@@ -73,6 +83,11 @@
 .wings-after { background: #d8f1ee; color: #0f5a56; }
 .wings-after small { color: inherit; }
 .to-right { align-self: center; width: .625rem; height: .625rem; margin: 0 .25rem 0 0; border: solid var(--teal-d); border-width: 3px 3px 0 0; transform: rotate(45deg); }
+/* la carte du pilote : elle ouvre une fenêtre, elle n'achète rien, donc aucune couleur de bouton d'achat */
+.auto-card { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 3.25rem; padding: .25rem .625rem; background: #eef2f7; text-align: left; }
+.auto-card > span:not(.ico) { flex: 1; }
+.auto-card b { display: block; font-size: .9375rem; line-height: 1.2; font-weight: 700; }
+.auto-card small { display: block; font-size: .75rem; line-height: 1.25; font-weight: 600; color: var(--muted); }
 .btn.fly { width: 100%; padding: .3125rem .75rem .5625rem; }
 .fly b { font-size: 1.0625rem; } .fly small { margin-left: .25rem; font-size: .9375rem; font-weight: 700; }
 .fly[aria-disabled=true] { --face: var(--off); --side: var(--off-d); color: var(--on-off); cursor: default; }
@@ -83,6 +98,7 @@
 .gifts { display: grid; gap: .375rem; }
 .gifts li, .fate li { display: flex; align-items: center; gap: .5rem; font-size: .875rem; line-height: 1.25; font-weight: 600; }
 .gifts .check, .fate .check { flex: none; }
+.gifts .tag { flex: none; margin: 0; background: var(--teal-d); }
 .prize[data-tone=wings] { background: #d8f1ee; color: #0f5a56; }
 .fate { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .fate h3 { margin-bottom: .375rem; font-size: .875rem; font-weight: 800; }
@@ -109,9 +125,9 @@
 }
 /* téléphone couché : deux colonnes, pour que tout ce qu'il faut savoir avant de partir se lise sans défiler */
 @container ui (max-height: 520px) and (min-width: 640px) {
-  .card:has(.fate, .gifts, .news, .facts) { max-width: 40rem; }
+  .card:has(.fate, .gifts, .news, .facts, .card-body > .whole) { max-width: 40rem; }
   .card:has(.fate, .news) > .art { display: none; }
   .card:not(:has(.fate, .news)) > .art { height: 4.5rem; }
-  .card-body:has(> .fate, > .perks, > .news, > .facts) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; column-gap: 1.5rem; }
-  .card-body > :is(.fate, .perks, .news, .facts) { grid-area: 1 / 2 / span 4 / 3; align-content: start; }
+  .card-body:has(> .fate, > .perks, > .news, > .facts, > .whole) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; column-gap: 1.5rem; }
+  .card-body > :is(.fate, .perks, .news, .facts, .whole) { grid-area: 1 / 2 / span 4 / 3; align-content: start; }
 }

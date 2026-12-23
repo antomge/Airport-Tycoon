@@ -1,5 +1,7 @@
 import { TEAM } from '../content/team.ts';
-import { airportOf, buy, computeFlow, costOf, countFor, nextMilestone } from './economy.ts';
+import { AUTOS, autoOn, live, setAuto } from './auto.ts';
+import { novelty } from './deals.ts';
+import { airportOf, buy, computeFlow, costOf, countFor, incomeOf, nextMilestone } from './economy.ts';
 import { takeOffAdvised } from './envol.ts';
 import { collect, play } from './events.ts';
 import { createState, move, offline, takeOff } from './progress.ts';
@@ -26,6 +28,8 @@ export interface BotOptions {
   visits?: { hours: number[]; lastSec: number };
   /** s'envole dès que c'est conseillé */
   envol?: boolean;
+  /** allume chaque étage du pilote automatique dès qu'il s'ouvre ; ne fait plus à la main que ce que le pilote ne sait pas encore faire */
+  auto?: boolean;
   /** ce que le joueur fait d'autre avant chaque décision : missions, Miles */
   habits?: (s: GameState) => GameState;
   /** appelé après chaque achat, déménagement ou Envol (id nul), pour observer la partie */
@@ -43,9 +47,11 @@ export interface BotResult {
 interface Target { id: BuyId; count: number }
 
 /** Au-delà, l'équilibrage est cassé : le robot abandonne au lieu de tourner sans fin. */
-const GIVE_UP_SEC = 10 * 86_400;
+const GIVE_UP_SEC = 40 * 86_400;
 /** Nombre de niveaux qu'un joueur enchaîne pour débloquer le goulot. */
 const PLAN_STEPS = 12;
+/** Avec un pilote qui achète tout, secondes entre deux coups d'œil. */
+const GLANCE_SEC = 60;
 /** Avec `bulk`, un geste vaut au moins cette part de la caisse. */
 const RICH = 0.02;
 const LAST: Record<string, AirportId> = { regional: 'aerodrome', national: 'regional', international: 'national', hub: 'international', megahub: 'hub' };
@@ -74,6 +80,8 @@ const cheapest = (s: GameState, among: Target[]): Target =>
  * un geste : quand la caisse déborde, au retour d'une absence, un joueur vise les gros achats.
  */
 function bestTarget(s: GameState, income: number, decisionSec: number, bulk: boolean): Target {
+  const fresh = novelty(s, true, true, income);
+  if (fresh) return one(fresh.id);
   const all = allOf(s), click = bulk ? Math.max(income * decisionSec, s.cash * RICH) : 0;
   let best = cheapest(s, all), bestSec = Infinity;
   const consider = (target: Target, cost: number, gain: number, clicks = 1) => {
@@ -84,7 +92,7 @@ function bestTarget(s: GameState, income: number, decisionSec: number, bulk: boo
   for (const target of all) {
     const { id } = target;
     if (isTeam(id)) { consider(target, teamCost(s, id), teamGain(s, id)); continue; }
-    const level = levelOf(s, id), gain = (count: number) => computeFlow(withLevels(s, id, count)).income - income;
+    const level = levelOf(s, id), gain = (count: number) => incomeOf(s, withLevels(s, id, count).levels) - income;
     if (level > 0) for (const count of new Set([1, bulk ? 10 : 1, nextMilestone(level) - level])) consider({ id, count }, costOf(s, id, count), gain(count));
     // une nouveauté s'achète pour ce qu'elle va devenir, pas pour son premier niveau
     else for (const [count, clicks] of [[1, 1], [10, 2]] as const) consider(target, costOf(s, id, count), gain(count), clicks);
@@ -118,7 +126,7 @@ function quantity(s: GameState, id: ElementId, count: number): number {
  * petites actions : le robot saute directement au prochain moment utile au lieu de simuler chaque seconde.
  */
 export function playBot(o: BotOptions): BotResult {
-  let s = o.from ?? createState(0), firstBuySec = Infinity, purchases = 0, lastBuySec = s.playedSec, longestWaitSec = 0, visit = 0;
+  let s = o.from ?? createState(0), firstBuySec = Infinity, purchases = 0, lastBuySec = s.playedSec, longestWaitSec = 0, visit = 0, seen = s;
   const now = () => s.lastSeen / 1000;
   const openAt = (n: number) => {
     const { hours } = o.visits!, day = Math.floor(n / hours.length);
@@ -129,7 +137,7 @@ export function playBot(o: BotOptions): BotResult {
   const wait = (sec: number) => {
     const change = s.event ? s.event.left : s.nextEvent, closing = o.visits ? openAt(visit) + o.visits.lastSec - now() : Infinity;
     const dt = Math.max(1, Math.ceil(Math.min(sec, change) / o.decisionSec - 1e-9)) * o.decisionSec;
-    s = play(s, Math.min(dt, closing));
+    s = o.auto ? live(s, Math.min(dt, closing)) : play(s, Math.min(dt, closing));
     if (o.events) s = collect(s)?.state ?? s;
     if (dt >= closing) s = offline(s, openAt(++visit) * 1000).state;
   };
@@ -137,6 +145,12 @@ export function playBot(o: BotOptions): BotResult {
 
   const endSec = typeof o.until === 'number' ? o.until * 86_400 : GIVE_UP_SEC;
   while (now() < endSec) {
+    if (o.auto) {
+      for (const id of AUTOS) if (!s.auto[id]) s = setAuto(s, id, true) ?? s;
+      // le pilote a déménagé ou s'est envolé tout seul depuis le dernier coup d'œil
+      if (s.airport !== seen.airport || s.stats.takeoffs !== seen.stats.takeoffs) o.onStep?.(s, null, 0);
+      seen = s;
+    }
     s = o.habits?.(s) ?? s;
     if (s.airport === LAST[o.until] && goalReached(s)) {
       noteWait();
@@ -145,11 +159,12 @@ export function playBot(o: BotOptions): BotResult {
     const next = o.envol && takeOffAdvised(s) ? takeOff(s) : move(s);
     if (next) {
       noteWait();
-      s = next;
+      s = seen = next;
       o.onStep?.(s, null, 0);
     }
     const income = computeFlow(s).income;
     if (!(income > 0)) break;
+    if (o.auto && autoOn(s, 'build') && autoOn(s, 'grow')) { wait(GLANCE_SEC); continue; }
     const toGoal = airportOf(s).goal - s.earnedHere, needed = missing(s);
     const target = toGoal <= 0 && needed.length ? cheapest(s, needed) : o.careless ? cheapest(s, allOf(s)) : bestTarget(s, income, o.decisionSec, o.bulk ?? !!o.visits);
     const waitSec = Math.max(0, priceOf(s, one(target.id)) - s.cash) / income;

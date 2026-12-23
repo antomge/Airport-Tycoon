@@ -354,37 +354,20 @@ describe('fenêtres', () => {
     expect($('#tab-flight').dataset.locked).toBeUndefined();
   });
 
-  const { goal: LAST, goalServiceLevel: LAST_LEVEL } = AIRPORTS.international;
-  const last = { airport: 'international' as const, levels: levels('international', LAST_LEVEL), playedSec: 5000 };
-  test('fin du contenu : s’ouvre seule quand l’objectif est atteint en jouant, et le jeu continue', () => {
-    const { store } = mount({ state: { ...last, earnedHere: LAST * 0.999 } });
-    expect(dialog()).toBeNull();
-    patch(store, { earnedHere: LAST, playedSec: 5000.1 });
-    expect(dialog()!.textContent).toContain('Le grand hub arrive bientôt');
-    wait(400);
-    click(actions()[0]!);
-    expect(dialog()).toBeNull();
-    patch(store, { playedSec: 5000.2 });
-    expect(dialog()).toBeNull();
-    click(buyButton('checkin'));
-  });
-
-  test('fin du contenu : une partie rechargée déjà finie n’ouvre rien', () => {
-    const { store } = mount();
-    patch(store, { ...last, earnedHere: LAST, playedSec: 9000 });
-    expect(dialog()).toBeNull();
-    expect($('.goal').textContent).toContain('Objectif atteint');
-  });
-
-  test.each([['en cours', LAST / 2], ['atteint', LAST]])('fin du contenu, objectif %s : propose l’Envol et y conduit', (_, earnedHere) => {
-    mount({ state: { ...last, earnedHere } });
-    click($('.goal'));
-    expect(dialog()!.textContent).toContain('Le grand hub arrive bientôt');
-    const go = actions().find((b) => b.textContent === t('fr', 'end.fly'))!;
-    click(go);
-    expect(dialog()).toBeNull();
-    expect($('#tab-flight').getAttribute('aria-selected')).toBe('true');
-  });
+  test.each([['international', 'hub', ['train', 'gourmet', 'hotel', 'superjumbo'], 'Voici ton grand hub'], ['hub', 'megahub', ['robots', 'mall', 'panorama', 'supersonic'], 'Voici ton mégahub']] as const)(
+    'de %s à %s : une partie dont l’objectif était déjà rempli voit simplement qu’elle peut déménager', (from, to, fresh, hello) => {
+      const { goal, goalServiceLevel } = AIRPORTS[from], { store } = mount({ state: { airport: from, levels: levels(from, goalServiceLevel), earnedHere: goal * 3 } });
+      expect(dialog()).toBeNull();
+      expect($('.goal').textContent).toMatch(new RegExp(`Déménager.*${t('fr', `airport.${to}`)}`));
+      click($('.goal'));
+      for (const id of fresh) expect($('.news').textContent).toContain(t('fr', `name.${id}`));
+      expect(dialog()!.textContent).not.toContain('bientôt');
+      click(actions()[1]!);
+      expect(store.get().state.airport).toBe(to);
+      expect(dialog()!.textContent).toContain(hello);
+      click(actions()[0]!);
+      expect($('.goal').textContent).toContain(to === 'hub' ? 'Mégahub' : 'Dernier objectif');
+    });
 
   test('autre onglet : bloque le jeu jusqu’à « Jouer ici »', async () => {
     const { store } = mount({ save: 'other-tab' });
@@ -458,6 +441,27 @@ describe('fenêtres', () => {
     expect($('.gear').getAttribute('aria-label')).toContain('sauvegarde impossible');
     click($('.gear'));
     expect(dialog()!.textContent).toContain('Sauvegarde impossible');
+  });
+
+  test('réglages : musique et effets se règlent à part, de « Silence » à 100 %, avec un essai pour les effets', () => {
+    const { store, heard } = mount({ settings: { music: 0.5, sound: 0.7 } });
+    click($('.gear'));
+    heard();
+    const [music, sound] = all('input[type=range]') as HTMLInputElement[];
+    const slide = (el: HTMLInputElement, value: number) => act(() => { el.value = String(value); el.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(music!.closest('label')!.textContent).toContain('Musique');
+    expect(sound!.closest('label')!.textContent).toContain('Effets');
+    expect(sound!.getAttribute('aria-valuetext')).toMatch(/^70\s%$/);
+    slide(music!, 0);
+    expect(store.get().settings).toMatchObject({ music: 0, sound: 0.7 });
+    expect(music!.getAttribute('aria-valuetext')).toBe('Silence');
+    expect(music!.closest('label')!.textContent).toContain('Silence');
+    expect(heard()).toEqual([]);
+    slide(sound!, 10);
+    expect(store.get().settings).toMatchObject({ music: 0, sound: 1 });
+    expect(heard()).toHaveLength(1);
+    slide(sound!, 10);
+    expect(heard()).toEqual([]);
   });
 
   test('réglages : langue, animations, économie', () => {

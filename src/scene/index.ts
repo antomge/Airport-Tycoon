@@ -74,7 +74,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
   let input: SceneInput | null = null, airport: AirportId | null = null, wanted: AirportId | null = null, map: MapArt | null = null, retry = 0;
   let renderer: Renderer | null = null, life: Life | null = null, camera: Camera | null = null;
-  let composed: SceneInput['levels'] | null = null, look = '', worn = '', decor: Manifest['decor'] | null = null, gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false;
+  let composed: SceneInput['levels'] | null = null, look = '', worn = '', decor: Manifest['decor'] | null = null, gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false, asleep = false;
   let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }, pendingFocus: ElementId | null = null;
 
   const stages = (): Partial<Record<ElementId, number>> => Object.fromEntries(Object.entries(input!.levels).map(([k, v]) => [k, visualStage(v)]));
@@ -88,7 +88,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     camera?.setInsets(device(insets));
     camera?.resize(w, h, dpr);
     dirty = true;
-    if (cleared) paint(); // changer la taille efface le dessin : on le refait avant que l'écran ne l'affiche
+    if (cleared && !asleep) paint(); // changer la taille efface le dessin : on le refait avant que l'écran ne l'affiche
   }
   /** un écran d'une autre densité ne change pas la taille en pixels CSS : il faut l'écouter à part */
   let density: MediaQueryList | null = null;
@@ -163,7 +163,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
   }
 
   function tick(now: number): void {
-    if (dead) return;
+    if (dead || asleep) return;
     handle = requestAnimationFrame(tick);
     if (!renderer || !life || !camera || !input || gl!.isContextLost()) return;
     const gap = (now - last) / 1000;
@@ -264,6 +264,17 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     },
     focus,
     setInsets(next) { insets = next; camera?.setInsets(device(next)); dirty = true; },
+    sleep(on) {
+      if (dead || on === asleep) return;
+      asleep = on;
+      cancelAnimationFrame(handle);
+      fingers.clear(); // un geste commencé avant n'a plus de sens après
+      if (on) return;
+      last = performance.now(); // le temps passé endormi ne compte pas
+      dirty = true;
+      paint();
+      handle = requestAnimationFrame(tick);
+    },
     destroy() {
       dead = true;
       cancelAnimationFrame(handle);

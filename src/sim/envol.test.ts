@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { ADVISED, PERKS, WING_BONUS, WING_UNIT } from '../content/envol.ts';
+import { ADVISED, NEXT_HOURS, PERKS, SETTLED_HOURS, WING_BONUS, WING_UNIT } from '../content/envol.ts';
 import { FIRST_EVENT } from '../content/events.ts';
-import { bonusOf, claimMission, collect, computeFlow, createState, eventCash, gainOf, goalProgress, goalsOpen, missionOf, move, offline, offlineCap, perk, play, refill, takeOff, takeOffAdvised, takeOffOpen, teamGain, tick, wingsAhead, wingsFor } from './index.ts';
+import { bonusOf, claimMission, collect, computeFlow, createState, earnedToAdvise, eventCash, gainOf, goalProgress, goalsOpen, missionOf, move, offline, offlineCap, perk, play, refill, takeOff, takeOffAdvised, takeOffHold, takeOffOpen, teamGain, tick, wingsAhead, wingsFor } from './index.ts';
 import type { GameState, Mission, PerkKind } from './index.ts';
 import { testState, useRoundNumbers } from './fixture.ts';
 
@@ -81,18 +81,48 @@ describe('s’envoler', () => {
     // plus d'Ailes que ce que l'argent gagné vaut : rien à perdre
     expect(wingsAhead(ready(5, { wings: 9 }))).toBe(0);
     expect(takeOff(takeOff(ready(12))!)).toBeNull();
-    expect(Object.values(AIRPORTS).filter((a) => a.takeOff && a.id !== 'regional').map((a) => a.id)).toEqual(['international']);
+    expect(Object.values(AIRPORTS).filter((a) => a.takeOff && a.id !== 'regional').map((a) => a.id)).toEqual(['international', 'hub', 'megahub']);
   });
 
   test('conseillé seulement quand le bonus total est nettement multiplié', () => {
+    // l'objectif est loin : seules les Ailes décident
+    AIRPORTS.regional = { ...AIRPORTS.regional, goal: 1e40 };
     expect(ADVISED).toBeGreaterThanOrEqual(1.5);
     for (const wings of [0, 7, 40, 1000]) {
       let more = 0;
       while (bonusOf(wings + more) < ADVISED * bonusOf(wings)) more++;
       expect(takeOffAdvised(ready(wings + more, { wings })), `${wings} Ailes`).toBe(true);
-      expect(takeOffAdvised(ready(wings + more - 1, { wings })), `${wings} Ailes`).toBe(false);
-      expect(takeOffAdvised(ready(wings + more, { wings, airport: 'aerodrome' }))).toBe(false);
+      expect(takeOffHold(ready(wings + more - 1, { wings })), `${wings} Ailes`).toBe('wings');
+      expect(takeOffHold(ready(wings + more, { wings, airport: 'aerodrome' }))).toBe('closed');
+      // l'argent à gagner en tout pour en arriver là
+      expect(wingsFor(earnedToAdvise(ready(0, { wings })))).toBe(wings + more);
     }
+  });
+
+  test('le conseil attend quand l’aéroport suivant est tout proche, et rend la main dès qu’on s’en éloigne', () => {
+    // 106 $ par minute, et 26 fois plus avec 250 Ailes : douze heures de revenu
+    const near = NEXT_HOURS * 60 * 106 * bonusOf(250), s = ready(1000, { wings: 250 }), left = (missing: number): GameState => ({ ...s, earnedHere: AIRPORTS.regional.goal - missing });
+    AIRPORTS.regional = { ...AIRPORTS.regional, goal: 1e40 };
+    expect(takeOffHold(s)).toBeNull();
+    AIRPORTS.regional = { ...AIRPORTS.regional, goal: 1e9 };
+    expect([left(near * 0.99), left(near * 1.01)].map(takeOffHold)).toEqual(['next', null]);
+    // objectif atteint, services pas encore au niveau : toujours tout proche
+    expect(takeOffHold(left(-5))).toBe('next');
+    // sans aéroport suivant, rien à attendre
+    AIRPORTS.regional = { ...AIRPORTS.regional, next: null };
+    expect(takeOffHold(left(near * 0.99))).toBeNull();
+  });
+
+  test('plus loin que le premier aéroport d’Envol, il attend aussi que l’argent gagné sur place ait été réinvesti', () => {
+    const air = { ...AIRPORTS.regional, goal: 1e40 }, hour = 60 * 106 * bonusOf(250);
+    AIRPORTS.regional = air;
+    // le même aéroport d'essai, mais au grand hub : on s'envole déjà d'avant lui
+    AIRPORTS.hub = { ...air, id: 'hub' };
+    const at = (airport: 'regional' | 'hub', earnedHere: number, cash = 0) => takeOffHold(ready(1000, { wings: 250, airport, earnedHere, cash }));
+    expect([at('hub', SETTLED_HOURS * hour * 0.99), at('hub', SETTLED_HOURS * hour * 1.01)]).toEqual(['new', null]);
+    // l'argent d'une absence, encore en caisse, ne compte pas
+    expect(at('hub', SETTLED_HOURS * hour * 2, SETTLED_HOURS * hour * 1.5)).toBe('new');
+    expect(at('regional', 0)).toBeNull();
   });
 
   test('en plein rush, pendant un boost et une petite action : seul le boost payé continue, à la seconde près', () => {
@@ -112,7 +142,8 @@ describe('avantages permanents', () => {
     expect((['cash', 'offline', 'levels', 'team'] as PerkKind[]).map((kind) => perk(at(0), kind))).toEqual([1, 8, 0, 0]);
     for (const p of PERKS) {
       expect(perk(at(p.wings), p.kind), `${p.kind} à ${p.wings}`).toBe(p.value);
-      expect(perk(at(p.wings - 1), p.kind), `${p.kind} avant ${p.wings}`).toBeLessThan(p.value);
+      // une Aile de moins, ou une miette : à dix millions de milliards, une de moins ne se voit plus
+      expect(perk(at(p.wings - Math.max(1, p.wings * 1e-9)), p.kind), `${p.kind} avant ${p.wings}`).toBeLessThan(p.value);
     }
   });
 

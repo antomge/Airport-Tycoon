@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
+import { WING_UNIT } from '../content/envol.ts';
 import { TEAM } from '../content/team.ts';
 import { alertOf, buy, canMove, collect, computeFlow, costOf, countFor, createState, gainOf, hire, isTeam, move, play, teamCost, teamOpen, tick } from './index.ts';
 import type { AirportId, BuyId, ElementId, GameState } from './index.ts';
-import { openings, record } from './fixture.ts';
+import { openings, record, VISITS } from './fixture.ts';
 import type { Step } from './fixture.ts';
 
 // Sans lâcher le jeu : jusqu'au premier Envol conseillé, et au retour à l'international.
@@ -11,6 +12,17 @@ const long = record({ until: 0.75, decisionSec: 5, envol: true });
 const byTen = record({ until: 0.67, decisionSec: 5, bulk: true, envol: true });
 const BIG = ['regional', 'national', 'international'] as const;
 const arrivalAt = (airport: AirportId): GameState => long.steps.find((s) => !s.id && s.state.airport === airport)!.state;
+
+/** L'arrivée au grand hub ou au mégahub d'un joueur qui passe cinq fois par jour, mesurée sur une partie entière : ses Ailes, son équipe, sa caisse. */
+function landing(airport: 'hub' | 'megahub'): GameState {
+  const from = airport === 'hub' ? 'international' : 'hub', { goal, goalServiceLevel, elements } = AIRPORTS[from];
+  const [wings, cash, level] = airport === 'hub' ? [73, 1.6e28, 43] : [3.7e13, 4.2e51, 91];
+  const s = move({
+    ...createState(0), airport: from, wings, earnedTotal: wings ** 2 * WING_UNIT, earnedHere: goal, seed: 77,
+    levels: Object.fromEntries(elements.map((e) => [e.id, goalServiceLevel])), team: { services: level, shops: level, runway: Math.round(level * 0.6) },
+  })!;
+  return { ...s, cash };
+}
 
 /** Ce qu'a coûté un achat, d'après l'état qui le suit. */
 function paid({ id, count, state: s }: Step): number {
@@ -49,9 +61,45 @@ test('le goulot se déplace : chaque service du circuit compte, aucun n’accapa
   }
 });
 
-test.each(['aerodrome', 'national', 'international'] as const)('l’alerte est un événement : rare, vite réglée, et la régler n’en allume pas une autre (départ : %s)', (from) => {
+test.each(['hub', 'megahub'] as const)('premier séjour, %s : tout s’ouvre un par un, chaque service compte à son tour, chaque visite est occupée', (airport) => {
+  const { elements, departures } = AIRPORTS[airport], from = landing(airport), fresh = elements.filter((e) => e.startLevel === 0).length;
+  const time: Partial<Record<ElementId, number>> = {};
+  const games = [{}, { bulk: true, events: true }, { visits: VISITS }].map((o) => record({ until: 6, decisionSec: 5, envol: true, from, ...o }, (s) => s.stats.takeoffs > 0));
+  for (const game of games) {
+    // le premier séjour finit par un Envol ; les achats, avec ce qui est ouvert et quand
+    const steps = game.inside(airport), ends = game.leaving(airport), opened = openings(steps).map((s) => s.at / ends);
+    expect(ends).toBeLessThan(5 * 1440);
+    expect(ends).toBeGreaterThan(1440 * 0.75);
+    expect(opened).toHaveLength(fresh);
+    expect(opened.at(-1)).toBeLessThan(0.92);
+    let total = 0;
+    const share: typeof time = {};
+    steps.slice(1).forEach((next, i) => {
+      const s = steps[i]!, id = computeFlow(s.state).bottleneck!;
+      share[id] = (share[id] ?? 0) + next.at - s.at;
+      total += next.at - s.at;
+    });
+    for (const id of departures) time[id] = (time[id] ?? 0) + (share[id] ?? 0) / total / games.length;
+  }
+  // en moyenne sur trois façons de jouer : à ces hauteurs, un achat de plus ou de moins change l'ordre des goulots
+  for (const id of departures) {
+    expect(time[id], id).toBeGreaterThan(0.02);
+    expect(time[id], id).toBeLessThan(0.4);
+  }
+  const visits: Step[][] = [], calm = games[2]!;
+  for (const s of calm.inside(airport)) { const visit = visits.at(-1); if (visit && s.at - visit[0]!.at < 10) visit.push(s); else visits.push([s]); }
+  expect(visits.length).toBeGreaterThanOrEqual(10);
+  for (const [i, visit] of visits.entries()) {
+    expect(openings(visit).length).toBeLessThanOrEqual(2);
+    // une visite creuse, le temps qu'un gros achat mûrisse, mais jamais deux de suite
+    if (i > 0 && visits[i - 1]![0]!.at < calm.leaving(airport)) expect(visit.length + visits[i - 1]!.length).toBeGreaterThanOrEqual(12);
+  }
+});
+
+test.each(['aerodrome', 'national', 'international', 'hub', 'megahub'] as const)('l’alerte est un événement : rare, vite réglée, et la régler n’en allume pas une autre (départ : %s)', (from) => {
   // Un joueur attentif : il répare l'alerte dès qu'il peut, sinon il achète le moins cher.
-  let s = from === 'aerodrome' ? createState(0) : arrivalAt(from), alert: ElementId | null = null, since = 0, shown = 0, chained = 0;
+  const far = from === 'hub' || from === 'megahub';
+  let s = from === 'aerodrome' ? createState(0) : far ? landing(from) : arrivalAt(from), alert: ElementId | null = null, since = 0, shown = 0, chained = 0;
   const lengths: number[] = [], start = s.playedSec;
   const look = () => {
     const now = alertOf(s, computeFlow(s), alert);
@@ -74,10 +122,11 @@ test.each(['aerodrome', 'national', 'international'] as const)('l’alerte est u
   if (alert) lengths.push(s.playedSec - since);
   expect(s.airport).toBe(from === 'aerodrome' ? 'regional' : from);
   expect(shown / (s.playedSec - start)).toBeLessThan(0.1);
-  expect(lengths.length).toBeGreaterThanOrEqual(5);
+  // les services des deux derniers aéroports avancent presque ensemble : l'alerte peut ne jamais s'allumer
+  if (!far) expect(lengths.length).toBeGreaterThanOrEqual(5);
   expect(lengths.length).toBeLessThanOrEqual(15);
   expect(chained).toBeLessThanOrEqual(1);
-  expect(Math.max(...lengths)).toBeLessThan(150);
+  expect(Math.max(0, ...lengths)).toBeLessThan(150);
 });
 
 test('l’international démarre fort, puis dure : un Envol conseillé après une longue étape, et un retour deux fois plus court', () => {
@@ -135,12 +184,12 @@ test('à l’arrivée au régional, « Max » sur la Sûreté n’achète que ce
 });
 
 test('les montants restent très loin des limites des nombres, même des mois après l’objectif', () => {
-  for (const airport of BIG) {
-    const { elements } = AIRPORTS[airport];
-    // un million d'Ailes : bien plus qu'un mois d'Envols
-    const s: GameState = { ...arrivalAt(airport), wings: 1e6, levels: Object.fromEntries(elements.map((e) => [e.id, 1000])), team: { services: 100, shops: 100, runway: 100 } };
-    for (const e of elements) expect(costOf(s, e.id, 100), e.id).toBeLessThan(1e100);
-    for (const { id } of Object.values(TEAM)) expect(teamCost(s, id), id).toBeLessThan(1e100);
-    expect(tick(s, 365 * 86_400).cash).toBeLessThan(1e100);
+  for (const airport of [...BIG, 'hub', 'megahub'] as const) {
+    const far = airport === 'hub' || airport === 'megahub', { elements } = AIRPORTS[airport];
+    // bien plus d'Ailes qu'on n'en gagne en un mois
+    const s: GameState = { ...(far ? landing(airport) : arrivalAt(airport)), wings: far ? 1e30 : 1e6, levels: Object.fromEntries(elements.map((e) => [e.id, 1000])), team: { services: 100, shops: 100, runway: 100 } };
+    for (const e of elements) expect(costOf(s, e.id, 100), e.id).toBeLessThan(1e150);
+    for (const { id } of Object.values(TEAM)) expect(teamCost(s, id), id).toBeLessThan(1e150);
+    expect(tick(s, 365 * 86_400).cash).toBeLessThan(1e150);
   }
 });

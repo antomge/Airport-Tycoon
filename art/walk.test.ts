@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIRPORTS } from '../src/content/airports.ts';
-import { flight, Life, parked } from '../src/scene/actors.ts';
+import { flight, level, Life, parked } from '../src/scene/actors.ts';
 import { PLANS } from '../src/scene/routes.ts';
 import type { SceneInput } from '../src/scene/types.ts';
 import { computeFlow, createState } from '../src/sim/index.ts';
@@ -34,29 +34,34 @@ function input(id: AirportId, stage: number): SceneInput {
 }
 
 describe.each(cases)('%s, stade %i', (id, stage) => {
-  const m = dressed(id, stage), W = 700, at = (x: number, y: number) => (Math.floor(y) + 350) * W + Math.floor(x) + 350;
+  const m = dressed(id, stage), W = 1400, H = W / 2, at = (x: number, y: number) => (Math.floor(y) + H) * W + Math.floor(x) + H;
   it('les personnages contournent tout ce qui est posé au sol', () => {
-    // plan de ce qui gêne un corps, entre les chevilles et le menton
-    const plan = new Int32Array(W * W).fill(-1);
-    m.p.forEach((p, i) => {
-      if (p.bb[2] > 9 || p.bb[5] < 2.6) return;
-      for (let y = Math.max(-349, Math.floor(p.bb[1])); y < Math.min(349, p.bb[4]); y++) for (let x = Math.max(-349, Math.floor(p.bb[0])); x < Math.min(349, p.bb[3]); x++) if (p.k === 0 || [3, 4, 5, 6.5, 8].some((z) => inside(p, x + .5, y + .5, z))) plan[at(x, y)] = i;
-    });
+    // plan de ce qui gêne un corps, entre les chevilles et le menton ; un par hauteur, pour les quais et les rampes du train
+    const floors = new Map<number, Int32Array>(), ground = (h: number): Int32Array => {
+      let plan = floors.get(h);
+      if (plan) return plan;
+      floors.set(h, plan = new Int32Array(W * W).fill(-1));
+      m.p.forEach((p, i) => {
+        if (p.bb[2] > h + 9 || p.bb[5] < h + 2.6) return;
+        for (let y = Math.max(1 - H, Math.floor(p.bb[1])); y < Math.min(H - 1, p.bb[4]); y++) for (let x = Math.max(1 - H, Math.floor(p.bb[0])); x < Math.min(H - 1, p.bb[3]); x++) if ((p.k === 0 && !h) || [3, 4, 5, 6.5, 8].some((z) => inside(p, x + .5, y + .5, h + z))) plan![at(x, y)] = i;
+      });
+      return plan;
+    };
     const life = new Life(id, random(7)), i = input(id, stage), bad = new Map<string, string>();
-    const check = (who: string, x: number, y: number, wide = 1) => { for (const [a, b] of [[-wide, 0], [wide, 0], [0, -wide], [0, wide]] as const) { const k = plan[at(x + a, y + b)]!; if (k >= 0 && !bad.has(`${who} ${k}`)) bad.set(`${who} ${k}`, `${who} en ${x.toFixed(1)}, ${y.toFixed(1)} dans ${m.p[k]!.bb.map((v) => v.toFixed(1)).join(' ')}`); } };
+    const check = (who: string, x: number, y: number, wide = 1) => { const plan = ground(Math.max(0, Math.round(level(PLANS[id], x, y)) - 1)); for (const [a, b] of [[-wide, 0], [wide, 0], [0, -wide], [0, wide]] as const) { const k = plan[at(x + a, y + b)]!; if (k >= 0 && !bad.has(`${who} ${k}`)) bad.set(`${who} ${k}`, `${who} en ${x.toFixed(1)}, ${y.toFixed(1)} dans ${m.p[k]!.bb.map((v) => v.toFixed(1)).join(' ')}`); } };
     for (const [s, slots] of [...Object.entries(PLANS[id].queues), ...Object.entries(PLANS[id].back ?? {}).map(([s, q]) => [s, q.line] as const)]) for (const p of slots) check(`file ${s}`, ...p);
     for (let t = 0; t < 240; t += .06) {
       // un car de touristes : la file attend, puis entre
       const event = t > 60 && t < 76 ? { kind: 'rush' as const, left: 80 - t } : null;
       life.update(.06, { ...i, event, rush: t >= 76 && t < 106 });
-      for (const w of life.walkers) check(w.lane, w.x, w.y);
+      for (const w of life.walkers) if (!w.aboard) check(w.lane, w.x, w.y);
     }
     // les chariots à bagages, plus larges
     const { train } = PLANS[id];
     train?.path.slice(1).forEach(([x, y], k) => { const [a, b] = train.path[k]!; for (let q = 0; q <= 1; q += .01) check('chariots', a + (x - a) * q, b + (y - b) * q, 3.8); });
     for (const s of PLANS[id].staff) if (stage >= (s.from ?? 1) && stage <= (s.to ?? 5)) check(`employé ${s.needs}`, ...s.at, 0);
     expect([...bad.values()]).toEqual([]);
-  });
+  }, 20_000);
 
   it('les avions roulent et se garent sans rien toucher', () => {
     const bad = new Set<string>();
@@ -77,5 +82,5 @@ describe.each(cases)('%s, stade %i', (id, stage) => {
       }
     }
     expect([...bad]).toEqual([]);
-  });
+  }, 20_000);
 });

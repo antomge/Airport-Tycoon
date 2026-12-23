@@ -3,7 +3,7 @@ import { AIRPORTS } from '../content/airports.ts';
 import { EVENTS } from '../content/events.ts';
 import { computeFlow, createState } from '../sim/index.ts';
 import type { AirportId, ElementId, ServiceId } from '../sim/types.ts';
-import { flight, Life, MAX_PEOPLE, parked, type Sink } from './actors.ts';
+import { CAR_LENGTH, flight, level, Life, MAX_PEOPLE, metroAt, parked, type Sink } from './actors.ts';
 import { PLANS } from './routes.ts';
 import type { SceneInput } from './types.ts';
 
@@ -118,7 +118,7 @@ describe('la piste et la rue', () => {
     for (let t = 0; t < 200; t += .05) {
       const left = 25 - t % 40;
       life.update(.05, { ...i, event: left > 0 ? { kind: 'vip', left } : null });
-      const busy = drawn(life).all.filter((s) => /^(tourism|turboprop|jet|widebody|vip)\./.test(s.name) && Math.abs(s.y - y) < 4 && s.z < 2);
+      const busy = drawn(life).all.filter((s) => /^(tourism|turboprop|jet|widebody|superjumbo|supersonic|vip)\./.test(s.name) && Math.abs(s.y - y) < 4 && s.z < 2);
       expect(busy.length, busy.map((s) => `${s.name} ${s.x.toFixed(0)}`).join(', ')).toBeLessThan(2);
     }
   });
@@ -131,6 +131,51 @@ describe('la piste et la rue', () => {
       const cars = drawn(life).all.filter((s) => /^(car\d|bus|shuttle\d|coach)\./.test(s.name)).sort((a, b) => a.y - b.y || a.x - b.x);
       cars.slice(1).forEach((c, k) => { const o = cars[k]!; if (o.y === c.y) expect(c.x - o.x, `${o.name} et ${c.name}`).toBeGreaterThan(half(o.name) + half(c.name)); });
     }
+  });
+});
+
+describe.each(airports.filter((id) => PLANS[id].metro))('le train, %s', (id) => {
+  const m = PLANS[id].metro!, far = Math.abs(m.to - m.from);
+  it('va d’un quai à l’autre sans saut et sans dépasser les bouts de la voie', () => {
+    for (const cars of new Set(m.cars.slice(1))) m.tracks.forEach((_, i) => {
+      const seen = new Set<string>();
+      let before = metroAt(m, i, 0, cars).s;
+      for (let t = .05; t < 60; t += .05) {
+        const { s, quay } = metroAt(m, i, t, cars), half = cars * CAR_LENGTH / 2;
+        expect(Math.abs(s - before)).toBeLessThan(far * .05);
+        expect(s - half).toBeGreaterThan(Math.min(m.from, m.to) - .01);
+        expect(s + half).toBeLessThan(Math.max(m.from, m.to) + .01);
+        if (quay) seen.add(quay); before = s;
+      }
+      expect([...seen].sort()).toEqual(['from', 'to']);
+    });
+  });
+  it('il y a toujours une rame visible, plus longue quand le service grandit', () => {
+    const count = (level: number) => { const life = new Life(id, random()); life.settle(input(id, level)); return drawn(life).names.filter((n) => /^metro\d\d\.[xy]$/.test(n)).length; };
+    expect(count(1)).toBe(m.tracks.length * m.cars[1]!);
+    expect(count(100)).toBe(m.tracks.length * m.cars[5]!);
+    expect(count(100)).toBeGreaterThan(count(1));
+  });
+  it.each([1, 30, 100])('niveau %i : les départs montent, voyagent à bord et descendent à l’autre quai', (lv) => {
+    const life = new Life(id, random(11)), i = input(id, lv), aboard = new Set<object>(), out = new Set<object>(), since = new Map<object, number>();
+    let longest = 0, crowd = 0;
+    run(life, i, 300, () => {
+      let now = 0;
+      for (const w of life.walkers) {
+        if (!w.aboard) { if (aboard.has(w)) out.add(w); since.delete(w); continue; }
+        now++; aboard.add(w); expect(w.lane).not.toBe('arrivals');
+        since.set(w, (since.get(w) ?? 0) + .05); longest = Math.max(longest, since.get(w)!);
+      }
+      crowd = Math.max(crowd, now);
+    });
+    expect(out.size).toBeGreaterThan(15);
+    expect(crowd).toBeGreaterThan(1);
+    expect(longest).toBeLessThan((m.ride + m.stay) * 2); // jamais emporté pour un deuxième tour
+  });
+  it('sur le quai, on se tient à sa hauteur', () => {
+    for (const { wait, land } of m.tracks) for (const [x, y] of [...wait, ...land]) expect(level(PLANS[id], x, y)).toBe(m.z);
+    const [x, y] = m.out.at(-1)!;
+    expect(level(PLANS[id], x, y)).toBe(1);
   });
 });
 

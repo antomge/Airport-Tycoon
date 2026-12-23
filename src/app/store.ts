@@ -1,5 +1,5 @@
 /** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
-import { alertOf, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, offline, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
+import { alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, offline, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
 import { BACKUP_KEY, MAIN_KEY, VERSION, VOLUMES, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
@@ -51,7 +51,8 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
   const current = (): View => {
     if (view) return view;
     const flow = computeFlow(state);
-    alert = alertOf(state, flow, alert);
+    // le pilote s'occupe déjà des services : rien à signaler au joueur
+    alert = autoOn(state, 'build') ? null : alertOf(state, flow, alert);
     return (view = { state, flow, alert, settings, qty, offline: report, today: p.today(), collected, save: status });
   };
   const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
@@ -88,11 +89,15 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     }
   }
 
-  /** Joue un coup : fait avancer la partie, applique `act`, prévient les menus. Null si le coup est refusé. */
+  /**
+   * Joue un coup : fait avancer la partie, applique `act`, prévient les menus. Null si le coup est refusé.
+   * Refusé aussi quand le pilote vient de déménager ou de s'envoler pendant cette avance : le joueur visait l'ancien aéroport.
+   */
   function turn<T extends { state: GameState }>(act: (s: GameState) => T | null): T | null {
     if (!running) return null;
+    const { airport, stats: { takeoffs } } = state;
     advance();
-    const done = act(state);
+    const done = state.airport === airport && state.stats.takeoffs === takeoffs ? act(state) : null;
     if (done) state = done.state;
     emit();
     return done;

@@ -1,6 +1,6 @@
 /** Un faux Store en mémoire, avec les vraies règles : sert à la démo et aux tests des menus. */
 import type { SaveStatus, Settings, Store, View } from '../app/types.ts';
-import { alertOf, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
+import { alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 
 export interface DemoOptions {
@@ -34,7 +34,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
     get() {
       if (view) return view;
       const flow = computeFlow(state);
-      alert = alertOf(state, flow, alert);
+      alert = autoOn(state, 'build') ? null : alertOf(state, flow, alert);
       return (view = { state, flow, alert, settings, qty, offline, today, collected, save });
     },
     subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },

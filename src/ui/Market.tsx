@@ -44,9 +44,10 @@ interface PriceProps {
   why(): string;
 }
 function PriceButton({ id, miles, can, missing, label, buy, why }: PriceProps) {
-  const { lang, tr, trn, say } = useEnv(), button = useRef<HTMLButtonElement>(null);
+  const { lang, tr, trn, say, sound } = useEnv(), button = useRef<HTMLButtonElement>(null);
   const press = useOnce(() => {
     if (buy()) return true;
+    sound('no');
     say(why());
     const el = button.current;
     if (el && !el.dataset.no) {
@@ -75,7 +76,7 @@ function offerOf({ state, flow }: View, id: BoostId, lang: Lang, tr: Env['tr']) 
 }
 
 function BoostCard({ id, onVip }: { id: BoostId; onVip(): void }) {
-  const { store, lang, tr, trn, say } = useEnv(), party = useParty(), { miles, sec } = BOOSTS[id];
+  const { store, lang, tr, trn, say, sound } = useEnv(), party = useParty(), { miles, sec } = BOOSTS[id];
   const shown = useShown(store, (v) => ({ ...offerOf(v, id, lang, tr), can: canBoost(v.state, id), missing: Math.max(0, Math.ceil(miles - v.state.miles)) }))!;
   const name = tr(`boost.${id}`, { n: BOOST_FACTOR, time: duration(sec, lang) }), leave = useRef(0);
   useEffect(() => () => window.clearTimeout(leave.current), []);
@@ -83,6 +84,7 @@ function BoostCard({ id, onVip }: { id: BoostId; onVip(): void }) {
   const buy = () => {
     const done = store.useBoost(id);
     if (!done) return false;
+    sound('boost');
     const cheer = id === 'warp' ? `+${money(done.cash, lang)}` : tr(id === 'vip' ? 'boost.vip.done' : 'boost.double.done');
     party.start(cheer, 0);
     say(`${name}. ${cheer}`);
@@ -101,18 +103,20 @@ function BoostCard({ id, onVip }: { id: BoostId; onVip(): void }) {
 }
 
 function DecorCard({ id }: { id: DecorId }) {
-  const { store, tr, trn, say } = useEnv(), party = useParty(), { miles, slot } = DECORS[id], name = tr(`decor.${id}`);
+  const { store, tr, trn, say, sound } = useEnv(), party = useParty(), { miles, slot } = DECORS[id], name = tr(`decor.${id}`);
   const { mine, worn, can, missing } = useShown(store, ({ state }) => ({
     mine: owns(state, id), worn: state.decor[slot] === id, can: state.miles >= miles, missing: Math.max(0, Math.ceil(miles - state.miles)),
   }))!;
   const buy = () => {
     if (!store.buyDecor(id)) return false;
+    sound('decor');
     party.start(tr('market.yours'), 0);
     say(`${name}. ${tr('market.yours')}`);
     return true;
   };
   const put = useOnce(() => {
     if (worn || !store.wear(id)) return false;
+    sound('decor');
     party.start(null, 0);
     say(`${name}. ${tr('market.worn')}.`);
     return true;

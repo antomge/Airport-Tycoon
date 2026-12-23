@@ -28,4 +28,4 @@ export const wingMat = (h: string, half: number): Mat => { const tip = part('tip
 export const tailMat = (h: string): Mat => ({ ...M(h), r: part('tail', h) });
 
 /** eng : écart des moteurs. low : ailes basses en flèche, réacteurs dessous. */
-export interface PlaneSpec { L: number; R: number; span: number; g: number; chord: number; eng?: number; nose?: boolean; low?: boolean; jumbo?: boolean; delta?: boolean }
+export interface PlaneSpec { L: number; R: number; span: number; g: number; chord: number; eng?: number; nose?: boolean; low?: boolean; jumbo?: boolean; delta?: boolean; decks?: number }

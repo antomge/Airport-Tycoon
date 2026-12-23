@@ -57,7 +57,7 @@ describe.each(Object.keys(AIRPORTS) as AirportId[])('%s', (id) => {
 
 describe('les icônes', () => {
   const icons = iconFiles();
-  const wanted = [...new Set(Object.values(AIRPORTS).flatMap((a) => a.elements.map((e) => e.id))), 'coin', 'wing', 'pax', 'services', 'shops', 'planes', 'team', 'flight', 'settings', 'lock', 'alert', 'team-services', 'team-shops', 'team-runway', 'event-vip', 'event-rush', 'event-bag', 'miles', 'missions', 'awards', 'market', 'star', 'star-empty', 'boost-double', 'boost-warp', 'boost-vip', 'gift',
+  const wanted = [...new Set(Object.values(AIRPORTS).flatMap((a) => a.elements.map((e) => e.id))), 'coin', 'wing', 'pax', 'services', 'shops', 'planes', 'team', 'flight', 'settings', 'lock', 'alert', 'team-services', 'team-shops', 'team-runway', 'event-vip', 'event-rush', 'event-bag', 'miles', 'missions', 'awards', 'market', 'star', 'star-empty', 'boost-double', 'boost-warp', 'boost-vip', 'gift', 'autopilot', 'auto-build', 'auto-grow', 'auto-chores', 'auto-move', 'auto-fly', 'music', 'sound', 'complete',
     ...[...Object.keys(STYLES), 'original', ...Object.keys(LIVERIES), 'house'].map((id) => `decor-${id}`)];
   it.each(wanted)('%s : 32 × 32, remplie et sans pixels noirs', (name) => {
     const { w, h, px } = decode(icons[name]!);
@@ -105,7 +105,7 @@ it('les noms demandés par la scène existent dans les images', () => {
   if (!fs.existsSync(file)) return; // images pas encore fabriquées
   const { sprites } = JSON.parse(fs.readFileSync(file, 'utf8')) as { sprites: Record<string, unknown> };
   const need = ['alert', 'spark0', 'spark1', 'spark2', 'foot.sh', 'bag0', 'bag5', 'car0.1', 'car2.1', 'car3.0', 'bus.0', 'bus.0.sh', 'train0.0', 'train2.3', 'p0.000', 'p15.112', 'p3.sit', 's0.000', 's4.000', 'g$', 'g+', 'g0', 'g9', 'gK', 'gM', 'g.', 'g,', 'gd', 'gT', 'gz', 'tourism.0.3.1', 'tourism.12.0.0', 'turboprop.12.0.1', 'turboprop.0.0.0.sh',
-    'jet.0.3.0', 'jet.12.0.0', 'jet.6.0.0.sh', 'widebody.0.3.0', 'widebody.6.0.0', 'widebody.6.0.0.sh', 's5.000', 'caby', 'vip.0.0.0', 'vip.0.3.0', 'vip.0.0.0.sh', 'coach.0', 'coach.0.sh', 'shuttle0.0', 'shuttle1.0', 'shuttle1.0.sh', 'cab', 'stuck0', 'stuck1', 'bubble-vip', 'bubble-rush', 'bubble-bag'];
+    'jet.0.3.0', 'jet.12.0.0', 'jet.6.0.0.sh', 'widebody.0.3.0', 'widebody.6.0.0', 'widebody.6.0.0.sh', 'superjumbo.0.3.0', 'superjumbo.6.0.0', 'superjumbo.6.0.0.sh', 's5.000', 'caby', 'cabu', 'cabu.sh', 'cabv', 'cabv.sh', ...['x', 'y'].flatMap((a) => [0, 1].flatMap((look) => [0, 1, 2, 3].flatMap((kind) => [`metro${look}${kind}.${a}`, `metro${look}${kind}.${a}.sh`]))), 'vip.0.0.0', 'vip.0.3.0', 'vip.0.0.0.sh', 'coach.0', 'coach.0.sh', 'shuttle0.0', 'shuttle1.0', 'shuttle1.0.sh', 'cab', 'stuck0', 'stuck1', 'bubble-vip', 'bubble-rush', 'bubble-bag'];
   expect(need.filter((n) => !sprites[n])).toEqual([]);
 });
 
@@ -120,5 +120,5 @@ it('aucune image fabriquée n’est vide, et le tout reste léger', () => {
     total += bytes.length;
     if (f.endsWith('.png')) expect(Math.min(bytes.readUInt32BE(16), bytes.readUInt32BE(20)), f).toBeGreaterThan(0);
   }
-  expect(total).toBeLessThan(1.6e6);
+  expect(total).toBeLessThan(4.5e6);
 });

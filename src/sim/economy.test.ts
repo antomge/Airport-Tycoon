@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { alertOf, blockersOf, buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, slowestOf, visualStage } from './index.ts';
+import { alertOf, blockersOf, buy, buyAll, computeFlow, costOf, countFor, createState, elementOf, gainOf, incomeOf, milestone, nextMilestone, slowestOf, visualStage } from './index.ts';
 import type { ElementId, GameState } from './index.ts';
 import { testState as state, useRoundNumbers } from './fixture.ts';
 
@@ -126,7 +126,7 @@ test("'max' sur un service s'arrête quand une autre étape limite le circuit", 
 test("'max' : le plus petit nombre de niveaux qui donne tout le gain possible, équipe comprise", () => {
   let seed = 7;
   const pick = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
-  for (const airport of ['regional', 'national', 'international'] as const) for (let i = 0; i < 60; i++) {
+  for (const airport of ['regional', 'national', 'international', 'hub', 'megahub'] as const) for (let i = 0; i < 60; i++) {
     const { elements } = AIRPORTS[airport], about = 1 + pick(120);
     const s = state({}, elements[0]!.baseCost * 10 ** (1 + pick(9)), {
       airport, team: { services: pick(9), shops: pick(9), runway: pick(9) },
@@ -159,6 +159,26 @@ test('buy refuse une quantité absurde, une caisse illisible et un élément abs
   expect(buy(state({}, 1e9), 'coffee', 1)).toBeNull();
   expect(gainOf(state(), 'coffee', 1)).toBe(0);
   expect(() => elementOf(state(), 'coffee')).toThrow();
+});
+
+test('acheter plusieurs éléments d’un coup : tous, au même prix que l’un après l’autre, ou aucun', () => {
+  const s = state({}, 1e6), one = buy(buy(s, 'checkin', 9)!, 'gate', 2)!, both = buyAll(s, [['checkin', 9], ['gate', 2]])!;
+  expect(both.cash).toBeCloseTo(one.cash, 6);
+  expect({ ...both, cash: 0 }).toEqual({ ...one, cash: 0 });
+  // de quoi payer le premier seulement : rien n'est acheté, rien n'est dépensé
+  const poor = state({}, costOf(s, 'checkin', 9)), copy = structuredClone(poor);
+  expect(buyAll(poor, [['checkin', 9], ['gate', 2]])).toBeNull();
+  expect(poor).toEqual(copy);
+});
+
+test('le calcul rapide du revenu dit exactement comme le calcul complet, partout', () => {
+  let seed = 3;
+  const pick = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+  for (const { id: airport, elements } of Object.values(AIRPORTS)) for (let i = 0; i < 200; i++) {
+    const s = state({}, 0, { airport, wings: pick(1000), team: { services: pick(50), shops: pick(50), runway: pick(50) }, levels: Object.fromEntries(elements.map((e) => [e.id, pick(4) ? pick(300) : 0])) });
+    const full = computeFlow(s).income;
+    expect(Math.abs(incomeOf(s) - full), airport).toBeLessThanOrEqual(full * 1e-12);
+  }
 });
 
 test('gainOf annonce exactement le revenu gagné après l’achat', () => {

@@ -1,7 +1,7 @@
 /** La petite action en cours : un cadeau posé sur la carte, à prendre ou à laisser passer. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { EVENTS, RUSH_BOOST } from '../content/events.ts';
-import { eventCash } from '../sim/index.ts';
+import { autoOn, eventCash } from '../sim/index.ts';
 import type { EventKind } from '../sim/types.ts';
 import { useEnv, useShown } from './env.ts';
 import { brief } from './format.ts';
@@ -15,7 +15,7 @@ const LEAVE_MS = 250;
 interface Gift { kind: EventKind; gift: string }
 
 export function Action({ remote, busy }: { remote: { collect(): void }; busy: boolean }) {
-  const { store, lang, tr, say } = useEnv();
+  const { store, lang, tr, say, sound } = useEnv();
   const giftOf = (kind: EventKind, cash: number) => {
     const { rush } = EVENTS[kind];
     return rush ? tr('event.double', { n: RUSH_BOOST, time: rush }) : `+${brief(cash, lang)}`;
@@ -30,6 +30,7 @@ export function Action({ remote, busy }: { remote: { collect(): void }; busy: bo
   const take = () => {
     const done = busy ? null : store.collect();
     if (!done) return;
+    sound(done.kind);
     const next = { kind: done.kind, gift: giftOf(done.kind, done.cash) };
     last.current = null;
     setWon(next);
@@ -50,7 +51,8 @@ export function Action({ remote, busy }: { remote: { collect(): void }; busy: bo
     if (!kind) told.current = false;
     else if (!busy && !told.current) {
       told.current = true;
-      say(tr('event.say', { name: tr(`event.${kind}`), gift }));
+      // le pilote la fera tout seul un peu plus tard : le redire toutes les minutes n'apprendrait rien
+      if (!autoOn(store.get().state, 'chores')) say(tr('event.say', { name: tr(`event.${kind}`), gift }));
     }
   }, [kind, busy]);
 

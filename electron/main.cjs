@@ -16,6 +16,12 @@ function open() {
   });
   win.once('ready-to-show', () => win?.show());
   win.on('closed', () => { win = null; });
+  // fenêtre réduite : la partie continue, mais la musique et le dessin de la carte se reposent
+  const tell = (reduced) => { void win?.webContents.executeJavaScript(`dispatchEvent(new CustomEvent('app-reduced', { detail: ${reduced} }))`).catch(() => {}); };
+  win.on('minimize', () => tell(true));
+  win.on('hide', () => tell(true));
+  win.on('restore', () => tell(false));
+  win.on('show', () => tell(false));
   // le jeu ne navigue nulle part ; un lien s'ouvre dans le navigateur
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void shell.openExternal(url); return { action: 'deny' }; });

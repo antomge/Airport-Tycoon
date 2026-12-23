@@ -14,7 +14,11 @@ export const AGAIN_MS = 400;
  */
 export function useOnce(act: () => boolean): (e: Event) => void {
   const last = useRef(-Infinity);
-  return ({ timeStamp }) => { if (timeStamp - last.current >= AGAIN_MS && act()) last.current = timeStamp; };
+  return (e) => {
+    // un toucher ignoré ne doit pas non plus s'entendre : voir App
+    if (e.timeStamp - last.current < AGAIN_MS) e.stopPropagation();
+    else if (act()) last.current = e.timeStamp;
+  };
 }
 
 /** Trois étoiles, dont `on` déjà prises. */

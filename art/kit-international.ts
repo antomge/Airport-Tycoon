@@ -38,15 +38,15 @@ export function shell(m: Model, dawn: number[], deep: number): void {
 }
 
 /** Passerelle : un couloir vitré sur piliers part du mur vers le tarmac. Sans `arms`, il finit par une rotonde ; sinon, un bras vitré tourne vers chaque porte de l'avion. */
-export function jetty(m: Model, axis: 'x' | 'y', ends: number[], arms?: number[]): void {
+export function jetty(m: Model, axis: 'x' | 'y', ends: number[], arms?: number[], hue = violet): void {
   const end = Math.min(...ends), swap = axis === 'x', lean = (far: boolean): Mat => M('#f8f6fd', { tex: (x, y, z, nx, _ny, nz) => {
     const [u, side] = far === swap ? [y, nx > .9] : [x, nx < .9];
-    if (nz > .9) return mod(u, 14) < 1.2 ? violet : undefined;
-    return side || nz < -.9 ? (z > 12.4 && z < 17.6 ? (mod(u, 7) < 1.2 ? undefined : r.glass) : z < 11 ? violet : undefined) : z > 12 && z < 18 ? r.glass : undefined;
+    if (nz > .9) return mod(u, 14) < 1.2 ? hue : undefined;
+    return side || nz < -.9 ? (z > 12.4 && z < 17.6 ? (mod(u, 7) < 1.2 ? undefined : r.glass) : z < 11 ? hue : undefined) : z > 12 && z < 18 ? r.glass : undefined;
   } });
   const box = (a0: number, b0: number, z0: number, a1: number, b1: number, z1: number, mat: Mat) => (swap ? m.box(b0, a0, z0, b1, a1, z1, mat) : m.box(a0, b0, z0, a1, b1, z1, mat));
   const leg = (a: number, b: number, w: number) => { box(a - w, b - w, 0, a + w, b + w, 9.6, C.steel); box(a - w - 1.6, b - w - 1.6, 0, a + w + 1.6, b + w + 1.6, 1.6, C.dark); };
-  const drum = (a: number, b: number) => m.cyl('z', swap ? b : a, swap ? a : b, 7.4, 9, 20.4, M('#f8f6fd', { tex: (x, y, z, _nx, _ny, nz) => { const [p, q] = swap ? [x - b, y - a] : [x - a, y - b]; return nz > .9 ? (hypot(p, q) > 6 ? violet : undefined) : z > 12 && z < 17.6 ? (mod(atan2(q, p) * 4, 2) < .4 ? undefined : r.glass) : undefined; } }));
+  const drum = (a: number, b: number) => m.cyl('z', swap ? b : a, swap ? a : b, 7.4, 9, 20.4, M('#f8f6fd', { tex: (x, y, z, _nx, _ny, nz) => { const [p, q] = swap ? [x - b, y - a] : [x - a, y - b]; return nz > .9 ? (hypot(p, q) > 6 ? hue : undefined) : z > 12 && z < 17.6 ? (mod(atan2(q, p) * 4, 2) < .4 ? undefined : r.glass) : undefined; } }));
   box(-5, end + (arms ? 0 : 8), 9.6, 5, -1, 19.6, lean(false));
   if (!arms) drum(0, end + 3);
   leg(0, end + 3, 2.2); leg(0, end * .45, 1.4);

@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { View } from '../app/types.ts';
 import type { Lang } from '../content/i18n.ts';
-import { dailyMiles, dailyReady, missionOf } from '../sim/index.ts';
+import { autoOn, dailyMiles, dailyReady, missionOf } from '../sim/index.ts';
 import type { MissionKind } from '../sim/types.ts';
 import { AwardsPage, awardWaits } from './Awards.tsx';
 import { Dialog } from './Dialog.tsx';
@@ -16,11 +16,11 @@ import { useParty } from './Row.tsx';
 const PAGES = ['missions', 'awards', 'market'] as const;
 type Page = (typeof PAGES)[number];
 
-/** Les pages où une récompense attend. La boutique ne réclame jamais rien. */
-const waits = ({ state, today }: View): Record<Page, boolean> => ({
-  missions: dailyReady(state, today) || state.missions.some((m) => missionOf(state, m).ready),
-  awards: awardWaits(state), market: false,
-});
+/** Les pages où une récompense attend. La boutique ne réclame jamais rien, et ce que le pilote prend tout seul non plus. */
+function waits({ state, today }: View): Record<Page, boolean> {
+  const mine = !autoOn(state, 'chores');
+  return { missions: dailyReady(state, today) || (mine && state.missions.some((m) => missionOf(state, m).ready)), awards: mine && awardWaits(state), market: false };
+}
 
 export function GoalsScreen({ onClose }: { onClose(): void }) {
   const { store, lang, tr } = useEnv();
@@ -72,11 +72,12 @@ function MissionsPage() {
 }
 
 function DailyCard() {
-  const { store, tr, trn, say } = useEnv(), party = useParty();
+  const { store, tr, trn, say, sound } = useEnv(), party = useParty();
   const { ready, miles } = useShown(store, (v) => ({ ready: dailyReady(v.state, v.today), miles: dailyMiles(v.state) }))!;
   const claim = useOnce(() => {
     const got = store.claimDaily();
     if (got === null) return false;
+    sound('reward');
     party.start(`+${trn('miles.n', got)}`, got);
     say(tr('goals.said', { what: `${tr('daily.title')},`, miles: `+${trn('miles.n', got)}` }));
     return true;
@@ -100,12 +101,13 @@ function shownOf({ state }: View, index: number, lang: Lang) {
 }
 
 function MissionCard({ index }: { index: number }) {
-  const { store, lang, tr, trn, say } = useEnv(), party = useParty();
+  const { store, lang, tr, trn, say, sound } = useEnv(), party = useParty();
   const m = useShown(store, (v) => shownOf(v, index, lang));
   // la mission suivante prend la même place : le second toucher d'un double toucher ne doit pas la viser
   const claim = useOnce(() => {
     const got = store.claimMission(index);
     if (got === null) return false;
+    sound('reward');
     party.start(`+${trn('miles.n', got)}`, got);
     say(tr('goals.said', { what: tr('mission.done'), miles: `+${trn('miles.n', got)}` }));
     return true;

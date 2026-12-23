@@ -15,7 +15,10 @@ export interface Goal {
   ready: boolean;
 }
 
-/** Où en est le joueur vers l'aéroport suivant. Vaut aussi pour le dernier aéroport de l'étape. */
+/** Le dernier objectif du dernier aéroport est atteint. */
+export const isFinished = (s: GameState): boolean => { const { ready, next } = goalOf(s); return ready && !next; };
+
+/** Où en est le joueur vers l'aéroport suivant, ou vers le tout dernier objectif. */
 export function goalOf(s: GameState): Goal {
   const air = airportOf(s), services = air.elements.filter((e) => e.family === 'service');
   const servicesReady = services.filter((e) => (s.levels[e.id] ?? 0) >= air.goalServiceLevel).length;

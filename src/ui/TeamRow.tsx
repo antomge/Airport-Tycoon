@@ -7,23 +7,25 @@ import type { TeamId } from '../sim/types.ts';
 import { count } from './format.ts';
 import { useEnv, useShown } from './env.ts';
 import { NOTHING } from './gain.ts';
+import { CALM_MS } from './pilot.ts';
 import { BuyButton, Frame, Wait, offerOf, useParty } from './Row.tsx';
 import { TAB_OF } from './tabs.ts';
 
-function shownOf({ state }: View, id: TeamId, lang: Lang) {
+function shownOf({ state }: View, id: TeamId, lang: Lang, tended: boolean) {
   const gain = teamGain(state, id);
-  return offerOf({ level: state.team[id], n: 1, cost: teamCost(state, id), gain, idle: gain < NOTHING }, state.cash, lang);
+  return offerOf({ level: state.team[id], n: 1, cost: teamCost(state, id), gain, idle: gain < NOTHING }, state.cash, lang, tended);
 }
 
-export function TeamRow({ id, open, onPick }: { id: TeamId; open: boolean; onPick(): void }) {
-  const { store, lang, tr, say } = useEnv(), { family, perLevel } = TEAM[id];
-  const shown = useShown(store, (v) => shownOf(v, id, lang))!, party = useParty();
+export function TeamRow({ id, open, tended, onPick }: { id: TeamId; open: boolean; tended: boolean; onPick(): void }) {
+  const { store, lang, tr, say, sound } = useEnv(), { family, perLevel } = TEAM[id];
+  const shown = useShown(store, (v) => shownOf(v, id, lang, tended), tended ? CALM_MS : 0)!, party = useParty();
   const { level, idle } = shown, name = tr(`team.${id}`);
   const effect = (at: number) => tr('team.effect', { what: tr(`tab.${TAB_OF[family]}`), n: count(Math.round(perLevel * at * 100), lang) });
 
   const hire = () => {
     if (!store.hire(id)) return false;
     party.start(level === 0 ? tr('row.hired') : null, level + 1);
+    sound(level === 0 ? 'hire' : 'buy');
     say(level === 0 ? tr('buy.hired', { name }) : tr('buy.done', { name, level: store.get().state.team[id] }));
     return true;
   };

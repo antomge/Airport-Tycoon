@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { count, countdown, counter, duration, money, percent, price, rate, tally } from './format.ts';
+import { brief, count, countdown, counter, duration, money, percent, price, rate, tally } from './format.ts';
 
 /** espace fine insécable */
 const F = '\u202f', H = '\u00a0';
@@ -49,6 +49,22 @@ describe('money', () => {
     expect(money(-50, 'fr')).toBe(`\u221250${F}$`);
     expect(money(Infinity, 'en')).toBe('$∞');
   });
+});
+
+test('jusqu’à 1e300, tout reste court, lisible et de plus en plus grand', () => {
+  for (const lang of ['fr', 'en'] as const) {
+    const seen = new Set<string>();
+    for (let e = 4; e <= 300; e++) {
+      const text = brief(1.24 * 10 ** e, lang);
+      expect(text.length, text).toBeLessThanOrEqual(8);
+      // la carte ne sait dessiner que ces caractères : voir GLYPH_NAMES dans art/people.ts
+      expect(text, text).toMatch(/^[\d.,\s$]+(k|K|M|Md|B|T|[a-z]{2})?\$?$/);
+      expect(rate(1.24 * 10 ** e, lang, true).length).toBeLessThanOrEqual(11);
+      expect(count(1.24 * 10 ** e, lang).length).toBeLessThanOrEqual(7);
+      seen.add(text);
+    }
+    expect(seen.size).toBe(297);
+  }
 });
 
 test('count court : milliers abrégés dès 10 000', () => {

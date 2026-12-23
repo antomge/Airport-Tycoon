@@ -15,12 +15,12 @@ const gilt = ramp('#f0c463', { glow: '#ffd98a' }), go = ramp('#4cc26a', { glow: 
 /* ---------- lettres lumineuses ---------- */
 const FONT: Record<string, string[]> = {
   A: ['.##.', '#..#', '####', '#..#', '#..#'], B: ['###.', '#..#', '###.', '#..#', '###.'], D: ['###.', '#..#', '#..#', '#..#', '###.'], E: ['###', '#..', '##.', '#..', '###'], F: ['###', '#..', '##.', '#..', '#..'], G: ['.###', '#...', '#.##', '#..#', '.###'], I: ['#', '#', '#', '#', '#'], K: ['#..#', '#.#.', '##..', '#.#.', '#..#'],
-  N: ['#..#', '##.#', '#.##', '#..#', '#..#'], P: ['###.', '#..#', '###.', '#...', '#...'], R: ['###.', '#..#', '###.', '#.#.', '#..#'], S: ['.##', '#..', '.#.', '..#', '##.'], T: ['###', '.#.', '.#.', '.#.', '.#.'], U: ['#..#', '#..#', '#..#', '#..#', '.##.'], Y: ['#.#', '#.#', '.#.', '.#.', '.#.'], 1: ['.#', '##', '.#', '.#', '.#'], ' ': ['.', '.', '.', '.', '.'],
+  N: ['#..#', '##.#', '#.##', '#..#', '#..#'], P: ['###.', '#..#', '###.', '#...', '#...'], R: ['###.', '#..#', '###.', '#.#.', '#..#'], S: ['.##', '#..', '.#.', '..#', '##.'], T: ['###', '.#.', '.#.', '.#.', '.#.'], U: ['#..#', '#..#', '#..#', '#..#', '.##.'], Y: ['#.#', '#.#', '.#.', '.#.', '.#.'], H: ['#..#', '#..#', '####', '#..#', '#..#'], O: ['.##.', '#..#', '#..#', '#..#', '.##.'], L: ['#..', '#..', '#..', '#..', '###'], 1: ['.#', '##', '.#', '.#', '.#'], ' ': ['.', '.', '.', '.', '.'],
 };
 const letters = (text: string): string[] => [0, 1, 2, 3, 4].map((k) => [...text].map((c) => FONT[c]![k]!).join('.'));
 export const wide = (text: string): number => letters(text)[0]!.length;
 /** `k` : pixels par point ; `u` : position le long de la façade, en pixels d'écran */
-const text = (t: string, u0: number, z0: number, c: number, k = 1) => { const rows = letters(t); return (u: number, z: number): number | undefined => rows[floor(5 - (z - z0) / k)]?.[floor((u - u0) / k)] === '#' ? c : undefined; };
+export const text = (t: string, u0: number, z0: number, c: number, k = 1) => { const rows = letters(t); return (u: number, z: number): number | undefined => rows[floor(5 - (z - z0) / k)]?.[floor((u - u0) / k)] === '#' ? c : undefined; };
 
 /* ---------- mobilier de face ---------- */
 /** bloc tourné de 45°, face à celui qui regarde : `u` va de gauche à droite en pixels d'écran, `w` vers l'avant en unités */
@@ -36,28 +36,28 @@ const flights = (m: Model, w: number, h: number, z: number) => {
 };
 
 /** conteneur à bagages d'avion : une caisse au pan coupé */
-const crate = (m: Model, x: number, y: number, c: Mat) => m.at(x, y, 0, (q) => { q.ext('x', [[-4, 1.4], [4, 1.4], [4, 9], [-1.4, 9], [-4, 6]], -4, 4, M('#dfe3ee', { tex: (a, _b, z, nx, _ny, nz) => nz > .9 ? undefined : z > 3.4 && z < 5.4 ? c.r : nx > .9 ? undefined : mod(a, 4) < .7 ? r.steel : undefined })); q.box(-4.6, -4.6, .4, 4.6, 4.6, 1.4, C.dark); });
+export const crate = (m: Model, x: number, y: number, c: Mat) => m.at(x, y, 0, (q) => { q.ext('x', [[-4, 1.4], [4, 1.4], [4, 9], [-1.4, 9], [-4, 6]], -4, 4, M('#dfe3ee', { tex: (a, _b, z, nx, _ny, nz) => nz > .9 ? undefined : z > 3.4 && z < 5.4 ? c.r : nx > .9 ? undefined : mod(a, 4) < .7 ? r.steel : undefined })); q.box(-4.6, -4.6, .4, 4.6, 4.6, 1.4, C.dark); });
 
 /* ---------- duty free ---------- */
-const BOTTLES = ['#ff8fb8', '#ffd257', '#b79bff', '#7fe3d8', '#ff9d6b', '#f4f0ff'].map((c) => ramp(c, { glow: c }));
+export const BOTTLES = ['#ff8fb8', '#ffd257', '#b79bff', '#7fe3d8', '#ff9d6b', '#f4f0ff'].map((c) => ramp(c, { glow: c }));
 /** étagère rétroéclairée, garnie de flacons */
-const shelves = (w: number, h: number): Mat => M('#fff6e0', { glow: '#ffe9b8', tex: (x, _y, z, _nx, ny) => {
+export const shelves = (w: number, h: number): Mat => M('#fff6e0', { glow: '#ffe9b8', tex: (x, _y, z, _nx, ny) => {
   if (ny < .9 || x < 1 || x > w - 1 || z < 2.4) return gilt;
   const k = mod(z - 2.4, 6), q = floor(x / 3.4), tall = 2.2 + hash(q, floor((z - 2.4) / 6)) * 2.4;
   return k < .9 ? gilt : mod(x, 3.4) > .9 && k < .9 + tall ? BOTTLES[floor(hash(q + 3, floor((z - 2.4) / 6) * 5) * 6)] : z > h - 1 ? gilt : undefined;
 } });
 /** flacon géant, bouchon doré */
-const perfume = (m: Model, c: string, s = 1) => { m.box(-3.4 * s, -2.2 * s, 0, 3.4 * s, 2.2 * s, 8 * s, M(c, { glow: c, tex: (x, _y, z, _nx, ny) => ny > .9 && z > 2.4 * s && z < 5.4 * s && abs(x) < 2 * s ? r.white : z > 6.8 * s ? S(ramp(c, { glow: c }), 1) : undefined })); m.box(-1.2 * s, -1.2 * s, 8 * s, 1.2 * s, 1.2 * s, 9.6 * s, C.white); m.box(-1.8 * s, -1.8 * s, 9.6 * s, 1.8 * s, 1.8 * s, 12.4 * s, gold); };
+export const perfume = (m: Model, c: string, s = 1) => { m.box(-3.4 * s, -2.2 * s, 0, 3.4 * s, 2.2 * s, 8 * s, M(c, { glow: c, tex: (x, _y, z, _nx, ny) => ny > .9 && z > 2.4 * s && z < 5.4 * s && abs(x) < 2 * s ? r.white : z > 6.8 * s ? S(ramp(c, { glow: c }), 1) : undefined })); m.box(-1.2 * s, -1.2 * s, 8 * s, 1.2 * s, 1.2 * s, 9.6 * s, C.white); m.box(-1.8 * s, -1.8 * s, 9.6 * s, 1.8 * s, 1.8 * s, 12.4 * s, gold); };
 /** présentoir rond : plateau blanc, flacons et lumière */
 const island = (m: Model, x: number, y: number, k: number) => m.at(x, y, 0, (q) => { q.cyl('z', 0, 0, 4.4, 0, 5, M('#fffaf0', { tex: (_x, _y, z) => z < 1.2 ? violet : undefined })); q.cyl('z', 0, 0, 5, 5, 6, M('#f7c245')); for (let i = 0; i < 5; i++) { const a = i * 1.257 + k; q.box(cos(a) * 3 - .9, sin(a) * 3 - .9, 6, cos(a) * 3 + .9, sin(a) * 3 + .9, 8.4 + (i + k) % 3, M(['#ff8fb8', '#ffd257', '#b79bff', '#7fe3d8', '#ff9d6b'][(i + k) % 5]!, { glow: ['#ff8fb8', '#ffd257', '#b79bff', '#7fe3d8', '#ff9d6b'][(i + k) % 5]! })); } });
 /** lustre : des anneaux de lumière */
-const chandelier = (m: Model, z: number, s = 1) => { m.cyl('z', 0, 0, 5 * s, z, z + 1.2, M('#f7c245', { tex: (x, y) => mod(atan2(y, x) * 3, 1) < .5 ? flash.r : undefined })); m.ell(0, 0, z - .8, 2.4 * s, 2.4 * s, 2.4 * s, flash); };
+export const chandelier = (m: Model, z: number, s = 1) => { m.cyl('z', 0, 0, 5 * s, z, z + 1.2, M('#f7c245', { tex: (x, y) => mod(atan2(y, x) * 3, 1) < .5 ? flash.r : undefined })); m.ell(0, 0, z - .8, 2.4 * s, 2.4 * s, 2.4 * s, flash); };
 
 /* ---------- parking ---------- */
 /** rampe en colimaçon : la bande sombre monte en spirale */
-const helix = (m: Model, h: number, R = 13) => {
-  m.cyl('z', 0, 0, R, 0, h, M('#f8f6fd', { tex: (x, y, _z, _nx, _ny, nz) => nz < .9 ? undefined : hypot(x, y) > R - 1.6 ? undefined : hypot(x, y) < 4 ? violet : ramp('#7c879c') }));
-  const p = m.p.at(-1)!, turn: Tex = (x, y, z, _nx, _ny, nz) => { if (nz > .9) return hypot(x, y) > R - 1.6 ? undefined : hypot(x, y) < 4 ? violet : mod(atan2(y, x) * 4, 2) < .5 ? r.yellow : ramp('#7c879c'); const k = mod(z - (atan2(y, x) + PI) / PI * 12, 12); return k < 4 ? (mod(atan2(y, x) * 8, 4) < .8 ? r.steel : S(r.dark, -1)) : k < 5.4 ? violet : undefined; };
+export const helix = (m: Model, h: number, R = 13, hue = violet) => {
+  m.cyl('z', 0, 0, R, 0, h, M('#f8f6fd', { tex: (x, y, _z, _nx, _ny, nz) => nz < .9 ? undefined : hypot(x, y) > R - 1.6 ? undefined : hypot(x, y) < 4 ? hue : ramp('#7c879c') }));
+  const p = m.p.at(-1)!, turn: Tex = (x, y, z, _nx, _ny, nz) => { if (nz > .9) return hypot(x, y) > R - 1.6 ? undefined : hypot(x, y) < 4 ? hue : mod(atan2(y, x) * 4, 2) < .5 ? r.yellow : ramp('#7c879c'); const k = mod(z - (atan2(y, x) + PI) / PI * 12, 12); return k < 4 ? (mod(atan2(y, x) * 8, 4) < .8 ? r.steel : S(r.dark, -1)) : k < 5.4 ? hue : undefined; };
   p.m = { ...p.m, tex: turn };
 };
 

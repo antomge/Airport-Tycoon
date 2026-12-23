@@ -2,35 +2,48 @@
 import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
 import { TEXTS } from '../content/i18n.ts';
-import { move, perk } from '../sim/index.ts';
+import { autoOn, move, perk } from '../sim/index.ts';
 import type { AirportId, OfflineReport, PlaneId } from '../sim/types.ts';
 import { Art, Dialog } from './Dialog.tsx';
 import { useEnv, useShown } from './env.ts';
-import { count, duration, money } from './format.ts';
+import { count, duration, money, tally } from './format.ts';
 import { goalOf } from './goal.ts';
-import { Button, Icon, Prize, Switch } from './parts.tsx';
+import { Button, Icon, Prize, Switch, Volume } from './parts.tsx';
 
 /** le plus bel avion de chaque aéroport, pour le décor des fenêtres */
 const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody', hub: 'superjumbo', megahub: 'supersonic' };
 
 export function OfflineScreen({ report }: { report: OfflineReport }) {
-  const { store, airport, lang, tr } = useEnv();
-  const time = duration(report.countedSec, lang), close = () => store.closeOffline();
+  const { store, airport, lang, tr, trn, sound } = useEnv(), { bought, moves, wings } = report;
+  // au toucher plutôt qu'à l'ouverture : avant un premier geste, aucun son n'est permis
+  const time = duration(report.countedSec, lang), close = () => { store.closeOffline(); sound('welcome'); };
   return (
     <Dialog title={tr('offline.title')} onClose={close} art={<Art sky="night" icon={PLANE_OF[airport]} />}
       actions={<Button onClick={close}>{tr('offline.go')}</Button>}>
       <p>{report.capped ? tr('offline.capped', { away: duration(report.awaySec, lang), time }) : tr('offline.text', { time })}</p>
       <Prize label={tr('offline.cash')} value={`+${money(report.cash, lang)}`} />
-      <ul class="facts">
-        <li><Icon name="pax" /><span><b>{count(Math.floor(report.pax), lang)}</b>{tr('offline.pax')}</span></li>
-        <li><Icon name="planes" /><span><b>{count(Math.floor(report.flights), lang)}</b>{tr('offline.flights')}</span></li>
-      </ul>
+      <div class="facts">
+        <ul>
+          <li><Icon name="pax" /><span><b>{count(Math.floor(report.pax), lang)}</b>{tr('offline.pax')}</span></li>
+          <li><Icon name="planes" /><span><b>{count(Math.floor(report.flights), lang)}</b>{tr('offline.flights')}</span></li>
+        </ul>
+        {bought + moves + wings > 0 && (
+          <div class="auto-facts">
+            <h3><Icon name="autopilot" />{tr('offline.auto')}</h3>
+            <ul>
+              {bought > 0 && <li><Icon name="auto-build" /><span><b>{count(bought, lang)}</b>{trn('offline.bought', bought)}</span></li>}
+              {wings > 0 && <li><Icon name="wing" /><span><b>+{tally(wings, lang)}</b>{trn('offline.wings', wings)}</span></li>}
+              {moves + wings > 0 && <li class="here"><Icon name={PLANE_OF[airport]} /><span><b>{tr(`airport.${airport}`)}</b>{moves ? trn('offline.moves', moves) : tr('offline.here')}</span></li>}
+            </ul>
+          </div>
+        )}
+      </div>
     </Dialog>
   );
 }
 
-/** L'objectif de l'aéroport : en cours, prêt à déménager, ou fin du contenu, dont la suite est l'Envol. */
-export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boolean; onClose(): void; onMoved(): void; onFlight(): void }) {
+/** L'objectif de l'aéroport : en cours, ou prêt à déménager. Le dernier, une fois atteint, a son propre écran : EndScreen. */
+export function GoalScreen({ onClose, onMove, onFlight }: { onClose(): void; onMove(): void; onFlight(): void }) {
   const { store, airport, lang, tr } = useEnv();
   const goal = useShown(store, ({ state }) => {
     if (state.airport !== airport) return null;
@@ -38,7 +51,7 @@ export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boo
     return {
       next: g.next, ready: g.ready, level: g.level, servicesReady: g.servicesReady, services: g.services,
       earned: money(g.earned, lang), target: money(g.target, lang), part: Math.floor(g.progress * 100) / 100,
-      budget: money(g.ready ? move(state)?.cash ?? 0 : 0, lang), total: money(state.earnedTotal, lang),
+      budget: money(g.ready ? move(state)?.cash ?? 0 : 0, lang), auto: autoOn(state, 'move'),
       team: Object.values(state.team).some((level) => level > 0), start: Math.max(1, perk(state, 'levels')),
     };
   });
@@ -52,15 +65,10 @@ export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boo
 
   if (!goal.next) {
     return (
-      <Dialog title={tr(goal.ready ? 'end.title' : 'end.titleSoon')} onClose={onClose} shield={sudden ? 350 : 0}
-        art={<Art sky="dusk" icon={PLANE_OF[airport]} party={goal.ready} />}
-        actions={goal.ready ? (
-          <><Button tone="plain" onClick={onClose}>{tr('end.go')}</Button><Button onClick={onFlight}>{tr('end.fly')}</Button></>
-        ) : (
-          <><Button tone="plain" onClick={onFlight}>{tr('end.fly')}</Button><Button onClick={onClose}>{tr('ok')}</Button></>
-        )}>
-        <p>{tr(goal.ready ? 'end.text' : 'end.textSoon')}</p>
-        {goal.ready ? <Prize label={tr('end.earned')} value={goal.total} /> : goals}
+      <Dialog title={tr('end.titleSoon')} onClose={onClose} art={<Art sky="dusk" icon={PLANE_OF[airport]} />}
+        actions={<><Button tone="plain" onClick={onFlight}>{tr('end.fly')}</Button><Button onClick={onClose}>{tr('ok')}</Button></>}>
+        <p>{tr('end.textSoon')}</p>
+        {goals}
       </Dialog>
     );
   }
@@ -81,7 +89,7 @@ export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boo
     return (
       <Dialog title={tr('move.titleSoon', { name })} onClose={onClose} art={<Art sky="day" icon={PLANE_OF[goal.next]} />}
         actions={<Button onClick={onClose}>{tr('ok')}</Button>}>
-        <p>{tr('move.textSoon')}</p>
+        <p>{tr(goal.auto ? 'move.auto' : 'move.textSoon')}</p>
         {goals}
         {news}
       </Dialog>
@@ -91,7 +99,7 @@ export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boo
     <Dialog title={tr('move.title', { name })} onClose={onClose} art={<Art sky="dusk" icon={PLANE_OF[goal.next]} />}
       actions={<>
         <Button tone="plain" onClick={onClose}>{tr('later')}</Button>
-        <Button onClick={() => { if (store.move()) onMoved(); }}>{tr('move.go')}</Button>
+        <Button onClick={onMove}>{tr('move.go')}</Button>
       </>}>
       {goal.next !== 'aerodrome' && <p>{tr(`move.${goal.next}`, { level: goal.start })}{goal.team && ` ${tr('move.team')}`}</p>}
       <Prize label={tr('move.budget')} value={goal.budget} />
@@ -158,7 +166,7 @@ export function NoSaveScreen({ onClose }: { onClose(): void }) {
 
 /** Réglages, et la remise à zéro qui demande deux confirmations. */
 export function SettingsScreen({ onClose, onReset }: { onClose(): void; onReset(): void }) {
-  const { store, tr } = useEnv();
+  const { store, tr, sound } = useEnv();
   const { settings, unsaved } = useShown(store, (v) => ({ settings: v.settings, unsaved: v.save === 'unavailable' }))!;
   const [asked, setAsked] = useState(0);
 
@@ -195,10 +203,13 @@ export function SettingsScreen({ onClose, onReset }: { onClose(): void; onReset(
           ))}
         </div>
       </div>
+      <Volume icon="music" label={tr('settings.music')} value={settings.music} onChange={(music) => store.setSettings({ music })} />
+      {/* un achat, au nouveau volume : le bruit qu'on entendra le plus */}
+      <Volume icon="sound" label={tr('settings.sound')} value={settings.sound} onChange={(v) => { store.setSettings({ sound: v }); sound('buy'); }} />
       <Switch on={settings.reducedMotion} label={tr('settings.motion')} text={tr('settings.motionText')}
-        onChange={(reducedMotion) => store.setSettings({ reducedMotion })} />
+        onPress={() => { store.setSettings({ reducedMotion: !settings.reducedMotion }); sound('switch'); }} />
       <Switch on={settings.eco} label={tr('settings.eco')} text={tr('settings.ecoText')}
-        onChange={(eco) => store.setSettings({ eco })} />
+        onPress={() => { store.setSettings({ eco: !settings.eco }); sound('switch'); }} />
       <p class="aside" data-alert={unsaved || undefined}>{tr(unsaved ? 'settings.unsaved' : 'settings.saved')}</p>
       <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>
     </Dialog>

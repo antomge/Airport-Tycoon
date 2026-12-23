@@ -1,21 +1,25 @@
 /** Prise en main : quelle étape afficher, et quel bouton montrer. Rien ici ne touche à l'écran. */
 import type { View } from '../app/types.ts';
 import type { Key } from '../content/i18n.ts';
-import { airportOf, costOf, elementOf, goalsOpen, takeOffAdvised } from '../sim/index.ts';
+import { airportOf, autoOpen, costOf, elementOf, goalsOpen, takeOffAdvised } from '../sim/index.ts';
 import type { ElementId } from '../sim/types.ts';
 import { nextUp, pays } from './gain.ts';
 import { TAB_OF, type TabId } from './tabs.ts';
 
-/** Les cinq étapes, dans l'ordre où le joueur en a besoin, puis deux découvertes, bien plus tard : une phrase chacune, une seule fois. */
-export const GUIDE = { checkin: 0, plane: 1, goal: 2, slow: 3, vending: 4, goals: 5, flight: 6 } as const;
+/** Les cinq étapes, dans l'ordre où le joueur en a besoin, puis trois découvertes, bien plus tard : une phrase chacune, une seule fois. `end` n'a pas de bulle : c'est la fête du dernier objectif, à ne montrer qu'une fois elle aussi. */
+export const GUIDE = { checkin: 0, plane: 1, goal: 2, slow: 3, vending: 4, goals: 5, flight: 6, auto: 7, end: 8 } as const;
 /** la prise en main est finie */
 export const GUIDE_END = GUIDE.goals;
 /** il n'y a plus rien à découvrir */
-export const GUIDE_DONE = GUIDE.flight + 1;
+export const GUIDE_DONE = GUIDE.end + 1;
 
 /** L'étape en cours, en sautant ce que le joueur a déjà fait, dans n'importe quel ordre. */
 export function guideStep({ state: s, alert }: Pick<View, 'state' | 'alert'>): number {
-  if (s.tutorialStep >= GUIDE_END) return Math.min(s.tutorialStep, GUIDE_DONE);
+  if (s.tutorialStep >= GUIDE_END) {
+    const step = Math.min(s.tutorialStep, GUIDE_DONE);
+    // des Ailes : il s'est déjà envolé, conseillé ou non
+    return step === GUIDE.flight && s.wings > 0 ? GUIDE.auto : step;
+  }
   if (s.airport !== 'aerodrome') return GUIDE_END;
   const improved = (id: ElementId) => (s.levels[id] ?? 0) > elementOf(s, id).startLevel;
   // La règle du plus lent s'explique au premier goulot ou au premier « +0 $/s ». S'ils ne sont pas venus à temps, on ne retient pas la boutique pour lui.
@@ -61,6 +65,7 @@ export function guideCue({ state, flow, alert }: Pick<View, 'state' | 'flow' | '
   if (step === GUIDE.goal) return { text: 'tuto.goal', target: 'goal', ok: true };
   if (step === GUIDE.goals && goalsOpen(state)) return { text: 'tuto.goals', target: 'goals', ok: true };
   if (step === GUIDE.flight && tab !== 'flight' && takeOffAdvised(state)) return { text: 'tuto.flight', target: 'tab-flight', ok: true };
+  if (step === GUIDE.auto && autoOpen(state, 'build')) return { text: 'tuto.auto', target: tab === 'flight' ? 'auto' : 'tab-flight', ok: true };
   if (step === GUIDE.vending && affords('vending')) {
     return tab === 'shops'
       ? { text: 'tuto.vending', target: 'buy-vending', ok: false }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { AWARDS, DAILY, GOALS_FROM, MISSIONS, MISSIONS_AT_ONCE } from '../content/goals.ts';
-import { awardOf, buy, claimDaily, claimMission, claimStar, collect, computeFlow, countOf, createState, dailyMiles, dailyReady, goalsOpen, hire, missionOf, move, offline, play, refill, rewardWaits, tick } from './index.ts';
+import { awardOf, buy, claimDaily, claimMission, claimStar, collect, completion, computeFlow, countOf, createState, dailyMiles, dailyReady, goalsOpen, hire, missionOf, move, offline, play, refill, rewardWaits, tick } from './index.ts';
 import type { AwardId, CountId, GameState, Mission, MissionKind } from './index.ts';
 import { testState, useRoundNumbers } from './fixture.ts';
 
@@ -155,6 +155,23 @@ describe('succès', () => {
     // compteurs illisibles : jamais une étoile gratuite
     expect(claimStar(vip(NaN), 'vip')).toBeNull();
     expect(claimStar(vip(three, 7), 'vip')).toBeNull();
+  });
+
+  test('un palier relevé par une mise à jour ne reprend rien : l’étoile déjà prise reste, et la suivante s’attend normalement', () => {
+    const [, second, third] = AWARDS.bag.steps, had = (bag: number, stars: number) => state({ stats: { ...createState(0).stats, bag }, stars: { ...createState(0).stars, bag: stars } });
+    // deux étoiles prises quand il en fallait moins
+    const s = had(second - 1, 2);
+    expect(awardOf(s, 'bag')).toEqual({ value: second - 1, stars: 2, reached: 2, next: third, part: (second - 1) / third });
+    expect(claimStar(s, 'bag')).toBeNull();
+    expect(claimStar(had(third, 2), 'bag')!.state.stars.bag).toBe(3);
+    // tout était pris : plus rien à attendre, et le succès reste plein
+    const all = had(1, 3);
+    expect(awardOf(all, 'bag')).toMatchObject({ stars: 3, reached: 3, next: null, part: 1 });
+    expect(claimStar(all, 'bag')).toBeNull();
+    // le repère ne s'allume pas pour rien, et le jeu ne recule pas
+    for (const one of [s, all]) expect(rewardWaits({ ...one, missions: [], daily: { day: 5, count: 1 } }, 5)).toBe(false);
+    expect(completion(all).done).toBe(completion(had(third, 3)).done);
+    expect(completion(had(third, 9)).done).toBe(completion(all).done);
   });
 
   test('ni un déménagement ni un achat n’en retirent', () => {

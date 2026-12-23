@@ -11,14 +11,14 @@ export const PLANES = {
   turboprop: { L: 54, R: 5, span: 56, g: 3, chord: 9, eng: 11 },
   jet: { L: 74, R: 6, span: 66, g: 4.6, chord: 17, eng: 13, low: true },
   widebody: { L: 112, R: 8.4, span: 106, g: 6.4, chord: 30, eng: 18, low: true, jumbo: true },
-  // PROVISOIRE
-  superjumbo: { L: 128, R: 10, span: 120, g: 7, chord: 34, eng: 20, low: true, jumbo: true },
+  superjumbo: { L: 128, R: 10, span: 120, g: 7, chord: 38, eng: 23, low: true, jumbo: true, decks: 2 },
   supersonic: SUPERSONIC,
 } satisfies Record<string, PlaneSpec>;
 
 /** Avion au nez vers +x, roues à z = 0. `prop` : angle des hélices. */
 export function plane(spec: PlaneSpec, prop: number): Model {
   if (spec.delta) return supersonic(spec);
+  if (spec.decks) return superjumbo(spec);
   if (spec.jumbo) return jumbo(spec);
   if (spec.low) return jet(spec);
   const { L, R: q, span, g, chord, eng, nose } = spec, m = new Model(), cz = g + q, hx = L * .27, white = part('tip', '#f8f6f1');
@@ -184,4 +184,54 @@ function blades(m: Model, x: number, y: number, z: number, R: number, a: number)
     const c = cos(a + i * PI / 2), s = sin(a + i * PI / 2);
     m.ext('x', [[y + c * R - s * w, z + s * R + c * w], [y - c * R - s * w, z - s * R + c * w], [y - c * R + s * w, z - s * R - c * w], [y + c * R + s * w, z + s * R - c * w]], x, x + .7, mat);
   }
+}
+
+/** Très gros-porteur : deux ponts complets de bout en bout, un front haut, des ailes de goéland et une épine de couleur du nez à la dérive. */
+function superjumbo({ L, R: q, span, g, chord, eng = 0 }: PlaneSpec): Model {
+  const m = new Model(), cz = g + q, hx = L * .28, livery = { ...C.white, r: LIVERY.main }, steel = S(C.steel.r, 1), deck = cz + q * .86, qd = q * .9, half = span / 2;
+  const doors = [40, 27, -8, -hx + 4];
+  const skin: Tex = (x, y, z) => {
+    const v = z - cz, w = z - deck, wave = -q * .58 + max(0, -4 - x) * .5;
+    // l'épine : une bande de couleur sur le dos, qui s'élargit vers la dérive
+    const spine = q * (.2 + max(0, 30 - x) * .006);
+    if (w > qd * .3 && abs(y) < spine) return LIVERY.main;
+    if (w > qd * .3 && abs(y) < spine + 1.5) return LIVERY.band;
+    if (v < wave) return LIVERY.main;
+    if (v < wave + 1.7) return LIVERY.band;
+    // poste de pilotage entre les deux ponts, en bandeau
+    if (x > hx + 8 && v > q * .5 && v < q * .84) return r.dglass;
+    if (abs(y) > q * .5) {
+      for (const d of doors) if (abs(x - d) < 1.6) { if (v > -q * .34 && v < q * .4) return v > q * .06 && v < q * .28 ? r.glass : steel; if (d !== doors[1] && w > -qd * .1 && w < qd * .58) return w > qd * .22 && w < qd * .42 ? r.glass : steel; }
+      if (mod(x, 2.6) < 1.5 && x > -hx - 6 && x < hx + 7 && ((v > q * .04 && v < q * .04 + 1.8) || (w > qd * .2 && w < qd * .2 + 1.8))) return r.glass;
+    }
+    return skinAt(x, v, q);
+  };
+  const body = M('#f8f6f1', { tex: skin }), plain = wingMat('#e4eaf2', half), tail = tailMat('#d5dce6');
+  const wing: Mat = { ...plain, tex: (x, y, z, a, b, c) => { const k = abs(y) / half; return k > .5 && k < .56 ? LIVERY.band : k > .58 && k < .76 ? LIVERY.main : k > .78 && k < .81 ? LIVERY.band : plain.tex!(x, y, z, a, b, c); } };
+  m.cyl('x', 0, cz, q, -hx, hx, body); m.cyl('x', 0, deck, qd, -hx, hx, body); m.box(-hx, -q * .94, cz, hx, q * .94, deck, body);
+  m.ell(hx, 0, cz, L * .2, q, q, body); m.ell(hx, 0, deck, L * .15, qd, qd, body); m.ell(hx, 0, (cz + deck) / 2, L * .19, q * .95, q * .95, body);
+  m.ell(-hx, 0, cz + q * .3, L * .21, q * .95, q * .8, body); m.ell(-hx, 0, deck, L * .22, qd * .96, qd * .86, body);
+  const wz = cz - q * .6, lead = (y: number) => chord * .66 - y * .66;
+  m.box(-chord * .55, -q * .88, cz - q * 1.03, chord * .64, q * .88, cz - q * .4, tail);
+  for (const s of [1, -1]) {
+    const tip = lead(half), knee = half * .42;
+    // aile en deux pans : le premier large et montant, le second effilé
+    m.slab([[lead(0), 0, wz], [-chord * .56, 0, wz], [-chord * .64, s * knee, wz + 2.4], [lead(knee), s * knee, wz + 2.4]], [0, 0, 2.6], wing);
+    m.slab([[lead(knee), s * knee, wz + 2.4], [-chord * .64, s * knee, wz + 2.4], [tip - 7, s * half, wz + 4], [tip, s * half, wz + 4]], [0, 0, 1.9], wing);
+    m.ext('y', [[tip, wz + 4], [tip - 7, wz + 4], [tip - 13, wz + 16], [tip - 9.4, wz + 16]], s * half - .8, s * half + .8, livery); m.ext('y', [[tip - 1, wz + 4.4], [tip - 6, wz + 4.4], [tip - 8, wz - .6]], s * half - .8, s * half + .8, livery);
+    for (const [y, R] of [[eng, 5], [eng * 1.8, 4.5]] as const) {
+      const ex = lead(y), h = wz + 1 - R * .8;
+      m.box(ex - 8, s * y - .7, h, ex + 1, s * y + .7, wz + 2.6, C.steel);
+      m.cyl('x', s * y, h, R, ex - 5, ex + 7.4, { ...C.white, tex: (x) => x > ex + 5.6 ? r.steel : x > ex + .6 ? LIVERY.main : x > ex - .8 ? LIVERY.band : x < ex - 3.4 ? S(r.steel, -1) : undefined });
+      m.ell(ex + 7.3, s * y, h, .9, R * .8, R * .8, C.ink); m.ell(ex + 7.7, s * y, h, .9, R * .26, R * .26, C.white);
+    }
+    m.ext('z', [[-L * .355, 0], [-L * .47, 0], [-L * .53, s * span * .2], [-L * .465, s * span * .2]], deck, deck + 1.6, tail);
+    for (const x of [-11, -6, -1]) m.cyl('y', x, 2.4, 2.4, s * q * .62 - 1.8, s * q * .62 + 1.8, C.rubber);
+    m.box(-7, s * q * .62 - .7, 2, -5, s * q * .62 + .7, cz - q * .5, C.steel);
+  }
+  const root = deck + qd * .5, height = L * .22;
+  m.ext('y', [[-L * .24, root], [-L * .47, root], [-L * .54, root + height], [-L * .45, root + height]], -1.3, 1.3, { ...livery, tex: (x, _y, z) => { const h = (z - root) / height, k = h + (x + L * .4) / (L * .3); return h > .86 || (k > .1 && k < .22) || (k > .34 && k < .46) ? LIVERY.band : undefined; } });
+  m.cyl('y', hx + 2, 2.1, 2.1, -1.9, 1.9, C.rubber);
+  m.box(hx + 1.2, -.7, 1.8, hx + 2.8, .7, cz - q * .5, C.steel);
+  return m;
 }

@@ -17,14 +17,19 @@ const start = Object.values(AIRPORTS).find((a) => a.id === import.meta.env.VITE_
 const store = createStore(webPlatform(start && `essai-${start}`), start && ((now) => arrival(start, now)));
 await store.start();
 
+let scene: SceneHandle | null = null;
 const audio = createAudio();
 // un doigt n'autorise le son qu'en se levant ; une souris ou une touche, en appuyant
 for (const kind of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(kind, () => audio.wake(), { capture: true, passive: true });
-const hush = () => audio.hush(document.hidden);
-document.addEventListener('visibilitychange', hush);
-hush();
+/** version PC, fenêtre réduite : la page se croit toujours visible, c'est la fenêtre qui prévient */
+let reduced = false;
+const rest = () => {
+  audio.hush(document.hidden || reduced);
+  scene?.sleep(reduced);
+};
+document.addEventListener('visibilitychange', rest);
+addEventListener('app-reduced', (e) => { reduced = (e as CustomEvent<boolean>).detail; rest(); });
 
-let scene: SceneHandle | null = null;
 let place: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const ui = mountUI(root, store, {
   base,
@@ -57,3 +62,4 @@ try {
 }
 store.subscribe(show);
 show();
+rest();

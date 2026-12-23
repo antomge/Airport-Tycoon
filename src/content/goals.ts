@@ -20,20 +20,23 @@ export const MISSIONS: Record<MissionKind, MissionDef> = {
 
 /**
  * Les succès racontent toute la partie : trois étoiles chacun, jamais perdues. La première tombe le premier jour,
- * la deuxième en quelques jours, la troisième en semaines.
+ * la deuxième en quelques jours, la troisième en semaines, presque toujours au mégahub.
+ * Le million de vols donne le rythme des 100 % : le nombre de vols ne dépend que des avions possédés, donc du temps,
+ * et prend six à sept semaines à tout le monde, pilote automatique ou non. Les petites actions demandent du jeu ouvert :
+ * leur dernier palier prend deux semaines à qui passe cinq fois par jour, et deux mois à qui passe trois fois cinq minutes.
  */
 export const AWARDS: Record<AwardId, AwardDef> = {
-  pax: { id: 'pax', count: 'pax', steps: [10_000, 1e9, 5e12], miles: [5, 20, 60] },
-  flights: { id: 'flights', count: 'flights', steps: [300, 20_000, 250_000], miles: [5, 20, 60] },
-  earned: { id: 'earned', count: 'earnedTotal', steps: [1e6, 1e18, 1e32], miles: [5, 20, 60] },
+  pax: { id: 'pax', count: 'pax', steps: [10_000, 1e9, 2e16], miles: [5, 20, 60] },
+  flights: { id: 'flights', count: 'flights', steps: [300, 20_000, 1_000_000], miles: [5, 20, 60] },
+  earned: { id: 'earned', count: 'earnedTotal', steps: [1e6, 1e18, 1e81], miles: [5, 20, 60] },
   airports: { id: 'airports', count: 'airports', steps: [2, 4, 6], miles: [10, 30, 100] },
-  vip: { id: 'vip', count: 'vip', steps: [3, 20, 100], miles: [5, 20, 60] },
-  bag: { id: 'bag', count: 'bag', steps: [8, 60, 300], miles: [5, 20, 60] },
-  rush: { id: 'rush', count: 'rush', steps: [5, 40, 200], miles: [5, 20, 60] },
-  service: { id: 'service', count: 'service', steps: [50, 150, 300], miles: [5, 20, 60] },
-  shops: { id: 'shops', count: 'shops', steps: [1, 5, 7], miles: [5, 20, 60] },
-  team: { id: 'team', count: 'team', steps: [3, 60, 140], miles: [5, 20, 60] },
-  takeoffs: { id: 'takeoffs', count: 'takeoffs', steps: [1, 3, 8], miles: [15, 40, 100] },
+  vip: { id: 'vip', count: 'vip', steps: [3, 20, 60], miles: [5, 20, 60] },
+  bag: { id: 'bag', count: 'bag', steps: [8, 50, 180], miles: [5, 20, 60] },
+  rush: { id: 'rush', count: 'rush', steps: [5, 30, 120], miles: [5, 20, 60] },
+  service: { id: 'service', count: 'service', steps: [50, 150, 600], miles: [5, 20, 60] },
+  shops: { id: 'shops', count: 'shops', steps: [1, 5, 11], miles: [5, 20, 60] },
+  team: { id: 'team', count: 'team', steps: [3, 60, 420], miles: [5, 20, 60] },
+  takeoffs: { id: 'takeoffs', count: 'takeoffs', steps: [1, 3, 16], miles: [15, 40, 100] },
 };
 
 /** Récompense du jour : une semaine qui tourne. Manquer un jour ne fait rien perdre. */

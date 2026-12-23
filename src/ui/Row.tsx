@@ -10,6 +10,7 @@ import { useEnv, useShown } from './env.ts';
 import { NOTHING } from './gain.ts';
 import { useHold } from './hold.ts';
 import { Icon } from './parts.tsx';
+import { CALM_MS } from './pilot.ts';
 
 /** durée d'affichage de « ×2 ! » et « Ouvert ! » */
 const CHEER_MS = 1400;
@@ -27,20 +28,21 @@ export interface Offer {
   /** part du prix déjà en caisse, par pas de 5 % */
   part: number;
 }
-export function offerOf(o: { level: number; n: number; cost: number; gain: number; idle: boolean }, cash: number, lang: Lang): Offer {
+/** `tended` : le pilote dépense l'argent à mesure qu'il rentre. Montrer ce qu'il y a en caisse ferait clignoter chaque bouton. */
+export function offerOf(o: { level: number; n: number; cost: number; gain: number; idle: boolean }, cash: number, lang: Lang, tended: boolean): Offer {
   const can = cash >= o.cost;
   return {
     level: o.level, n: o.n, idle: o.idle, can, cost: price(o.cost, lang), gain: rate(o.gain, lang, o.level > 0),
-    part: can ? 100 : Math.floor((cash / o.cost) * 20) * 5,
+    part: can ? 100 : tended ? 0 : Math.floor((cash / o.cost) * 20) * 5,
   };
 }
 
 /** Tout ce que la fiche montre, déjà arrondi : tant que rien de ceci ne change, elle n'est pas redessinée. */
-function shownOf({ state, flow, alert, qty }: View, { id, family }: ElementDef, lang: Lang) {
+function shownOf({ state, flow, alert, qty }: View, { id, family }: ElementDef, lang: Lang, tended: boolean) {
   const level = state.levels[id] ?? 0, n = countFor(state, id, qty), gain = gainOf(state, id, n), idle = family === 'service' && gain < NOTHING;
   const held = idle ? blockersOf(state, flow, id) : null, first = held?.steps[0] ?? null;
   return {
-    ...offerOf({ level, n, cost: costOf(state, id, n), gain, idle }, state.cash, lang), slow: alert === id,
+    ...offerOf({ level, n, cost: costOf(state, id, n), gain, idle }, state.cash, lang, tended), slow: alert === id && !tended,
     /** pourquoi l'achat ne rapporte rien : ce qu'il faut améliorer d'abord */
     first, planes: first !== null && elementOf(state, first).family === 'plane',
     /** étapes à égalité avec celle-ci, à améliorer avec elle ; 0 : elle n'a qu'à attendre */
@@ -56,6 +58,8 @@ interface RowProps {
   def: ElementDef;
   /** fiche dépliée */
   open: boolean;
+  /** le pilote s'en occupe : plus d'alerte, et une fiche qui ne change que deux fois par seconde */
+  tended: boolean;
   /** change quand la carte désigne cette fiche : relance l'éclat */
   lit: number;
   onPick(): void;
@@ -63,9 +67,9 @@ interface RowProps {
   onBought(before: number, after: number, was: Was): void;
 }
 
-export function Row({ def, open, lit, onPick, onBought }: RowProps) {
+export function Row({ def, open, tended, lit, onPick, onBought }: RowProps) {
   const { store, airport, lang, tr, nameOf, shortOf } = useEnv();
-  const { id } = def, shown = useShown(store, (v) => (v.state.airport === airport ? shownOf(v, def, lang) : null));
+  const { id } = def, shown = useShown(store, (v) => (v.state.airport === airport ? shownOf(v, def, lang, tended) : null), tended ? CALM_MS : 0);
   const party = useParty();
   if (!shown) return null;
 
@@ -74,6 +78,8 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
   const { does } = shown, long = does.length + String(level).length;
   const buy = () => {
     const { state, flow, alert } = store.get(), before = state.levels[id] ?? 0;
+    // le pilote vient de déménager : ce toucher visait l'ancien aéroport
+    if (state.airport !== airport) return true;
     const was: Was = alert === id ? 'slow' : flow.bottleneck === id ? 'next' : null;
     if (!store.buy(id)) return false;
     const after = store.get().state.levels[id] ?? 0, boost = 2 ** (milestone(after) - milestone(before));
@@ -186,12 +192,14 @@ interface BuyProps {
   missing(): number;
 }
 export function BuyButton({ id, offer: { level, n, can, cost, gain, idle, part }, verb, label, buy, missing }: BuyProps) {
-  const { lang, tr, say } = useEnv();
+  const { lang, tr, say, sound } = useEnv();
   const button = useRef<HTMLButtonElement>(null), fresh = level === 0;
 
-  const fire = () => {
-    if (buy()) return;
+  const fire = (held: boolean) => {
+    // la main reste posée et l'argent manque : on attend qu'il rentre, sans rien reprocher
+    if (buy() || held) return;
     const cash = missing();
+    sound('no');
     if (cash > 0) say(tr('buy.missing', { cash: price(cash, lang) }));
     const el = button.current;
     if (el && !el.dataset.no) {

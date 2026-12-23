@@ -1,39 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { V1, V2 } from '../src/app/fake.ts';
-import { encode, MAIN_KEY, VERSION } from '../src/app/save.ts';
 import { AIRPORTS } from '../src/content/airports.ts';
 import { WING_UNIT } from '../src/content/envol.ts';
 import { DECORS } from '../src/content/market.ts';
-import { createState } from '../src/sim/index.ts';
-import type { AirportId, GameState } from '../src/sim/types.ts';
+import { buyButton, colors, expect, noErrors, open, problems, row, saved, spilled, stored, test, twice, watch } from './kit.ts';
 
-/** ouvre le jeu et vérifie qu'aucune erreur n'apparaît pendant tout le test */
-const problems = new WeakMap<Page, string[]>();
-test.beforeEach(({ page }) => watch(page));
-test.afterEach(({ page }) => expect(problems.get(page)).toEqual([]));
-function watch(page: Page): void {
-  const list: string[] = [];
-  problems.set(page, list);
-  page.on('console', (m) => { if (m.type() === 'error') list.push(m.text()); });
-  page.on('pageerror', (e) => list.push(e.message));
-}
-const buyButton = (page: Page, id: string) => page.locator(`[data-guide="buy-${id}"]`);
-const row = (page: Page, id: string) => page.locator(`[data-row="${id}"]`);
-async function open(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(row(page, 'checkin')).toBeVisible();
-}
-/** Couleurs différentes dans la carte : 1 = écran vide. Sur un écran très rapide, la carte ne se redessine pas à chaque image : on en lit plusieurs. */
-const colors = async (page: Page) => { let most = 0; for (let i = 0; i < 6 && most < 2; i++) most = await glance(page); return most; };
-const glance = (page: Page) => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => {
-  const src = document.querySelector<HTMLCanvasElement>('#scene')!, c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  g.drawImage(src, 0, 0, 64, 64);
-  const d = g.getImageData(0, 0, 64, 64).data, seen = new Set<number>();
-  for (let i = 0; i < d.length; i += 4) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
-  ok(seen.size);
-})));
+noErrors();
 
 test('démarre vite, avec la carte et les menus', async ({ page }) => {
   const t0 = Date.now();
@@ -99,15 +71,6 @@ const free = (page: Page) => page.evaluate(() => {
   return { x0: wide ? nav.right : 0, x1: wide ? sheet.left : innerWidth, y0: hud.bottom + 50, y1: wide ? innerHeight : sheet.top };
 });
 
-/** place une sauvegarde avant l'ouverture */
-async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number, more: Partial<GameState> = {}): Promise<void> {
-  const now = Date.now(), levels = Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level]));
-  const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false, music: 0.5, sound: 0.7 }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99, ...more } });
-  await stored(page, raw);
-}
-const stored = (page: Page, raw: string) =>
-  page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
-
 test('déménage vers l’aéroport régional et le garde après rechargement', async ({ page }) => {
   await saved(page, 'aerodrome', 26, 400_000, 260_000);
   await open(page);
@@ -144,14 +107,6 @@ test('déménage du national à l’international, avec sa douane et ses gros-po
   await page.locator('#tab-planes').click();
   await expect(row(page, 'widebody')).toBeVisible();
 });
-
-/** deux touchers rapprochés au même endroit, comme un doigt pressé */
-async function twice(page: Page, selector: string): Promise<void> {
-  const { x, y, width, height } = (await page.locator(selector).boundingBox())!;
-  await page.mouse.click(x + width / 2, y + height / 2);
-  await page.waitForTimeout(90);
-  await page.mouse.click(x + width / 2, y + height / 2);
-}
 
 test('l’Envol : jamais par un double toucher, et ses Ailes restent après rechargement', async ({ page }) => {
   await saved(page, 'international', 60, 1e24, 1e24, { earnedTotal: 400 * WING_UNIT, miles: 12 });
@@ -297,23 +252,9 @@ test('une partie de la deuxième version s’ouvre sans rien perdre, avec ses su
   await expect(page.locator('[data-claim="airports"]')).toBeVisible();
 });
 
-/** textes dessinés hors de leur bouton, de leur fiche ou de leur pastille */
-const spilled = (page: Page) => page.evaluate(() => {
-  const out: string[] = [], walk = document.createTreeWalker(document.querySelector('.ui')!, NodeFilter.SHOW_TEXT);
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    const el = n.parentElement!, frame = el.closest('.buy, .purse, .goal-bar, .nav button, .info, .hint, .qty button, .act, .wait, .mini, .claim, .pay, .wings-side, .fly, .worth, .pages button, .prize span')?.getBoundingClientRect();
-    if (!frame || !n.textContent!.trim() || el.closest('.sr, .cheer') || getComputedStyle(el).visibility === 'hidden') continue;
-    const r = document.createRange();
-    r.selectNodeContents(n);
-    const t = r.getBoundingClientRect();
-    if (t.width && (t.left < frame.left - 1 || t.right > frame.right + 1)) out.push(`${n.textContent} (${Math.round(t.left)}-${Math.round(t.right)} dans ${Math.round(frame.left)}-${Math.round(frame.right)})`);
-  }
-  return out;
-});
-
 test('tient à l’écran avec les plus grands nombres du jeu', async ({ page }) => {
   // objectif déjà rempli : sinon sa fenêtre s'ouvrirait en plein milieu
-  await saved(page, 'international', 300, 9.87e35, 4e28, { team: { services: 40, shops: 40, runway: 40 }, earnedTotal: 9e33, wings: 45_678, miles: 98_765, boost: 28_000, daily: { day: 0, count: 6 } });
+  await saved(page, 'megahub', 900, 9.87e95, AIRPORTS.megahub.goal * 2, { team: { services: 40, shops: 40, runway: 40 }, earnedTotal: 9e99, wings: 987_654_321, miles: 98_765, boost: 28_000, daily: { day: 0, count: 6 } });
   await open(page);
   for (const tab of ['services', 'shops', 'planes', 'team']) {
     await page.locator(`#tab-${tab}`).click();

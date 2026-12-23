@@ -1,6 +1,7 @@
 import { AIRPORTS } from '../content/airports.ts';
 import { FIRST_EVENT, RUSH_BOOST } from '../content/events.ts';
 import { BOOST_FACTOR } from '../content/market.ts';
+import { pilot, working } from './auto.ts';
 import { airportOf, computeFlow } from './economy.ts';
 import { perk, takeOffOpen, wingsAhead } from './envol.ts';
 import { missionOf } from './goals.ts';
@@ -46,17 +47,20 @@ export function tick(s: GameState, dtSec: number): GameState {
   };
 }
 
-/** Crédite l'absence, jusqu'au plafond. Les petites actions n'existent que jeu ouvert : celle en cours ne survit qu'à une courte pause, sauf le VIP, qui s'achète en Miles et attend donc le joueur. Une horloge reculée ne rapporte ni ne retire rien. */
+const alone = (s: GameState, sec: number) => { const state = tick(s, sec); return { state, cash: state.cash - s.cash, moves: 0 }; };
+
+/** Crédite l'absence, jusqu'au plafond. Les petites actions n'existent que jeu ouvert : celle en cours ne survit qu'à une courte pause, sauf le VIP, qui s'achète en Miles et attend donc le joueur. Une horloge reculée ne rapporte ni ne retire rien. Le pilote automatique, lui, continue tant que l'absence est payée. */
 export function offline(s: GameState, now: number, capSec = offlineCap(s)): { state: GameState; report: OfflineReport } {
   if (!Number.isFinite(now)) now = s.lastSeen;
   const awaySec = Math.max(0, (now - s.lastSeen) / 1000) || 0, countedSec = Math.min(awaySec, capSec);
-  const after = tick(s, countedSec);
+  const { state: after, cash, moves } = working(s) ? pilot(s, countedSec, false) : alone(s, countedSec);
   return {
     state: {
       ...after, playedSec: s.playedSec, lastSeen: now,
       event: s.event?.kind === 'vip' ? s.event : s.event && awaySec < s.event.left ? { ...s.event, left: s.event.left - awaySec } : null,
     },
-    report: { awaySec, countedSec, cash: after.cash - s.cash, pax: after.pax - s.pax, flights: after.flights - s.flights, capped: awaySec > capSec, bought: 0, moves: 0, wings: 0 },
+    report: { awaySec, countedSec, cash, pax: after.pax - s.pax, flights: after.flights - s.flights, capped: awaySec > capSec,
+      bought: after.stats.bought - s.stats.bought, moves, wings: after.wings - s.wings },
   };
 }
 

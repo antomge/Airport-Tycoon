@@ -60,10 +60,14 @@ export function claimMission(s: GameState, index: number): { state: GameState; m
   return { state: pay({ ...next, missions: s.missions.map((old, i) => (i === index ? fresh : old)) }, m.miles), miles: m.miles };
 }
 
-/** Où en est un succès. `stars` : récupérées ; `reached` : méritées ; `next` : palier suivant à mériter, null si tout est fait. */
+/**
+ * Où en est un succès. `stars` : récupérées ; `reached` : méritées ; `next` : palier suivant à mériter, null si tout est fait.
+ * Une étoile prise le reste, même si une version plus récente du jeu demande davantage : elle compte comme méritée.
+ */
 export function awardOf(s: GameState, id: AwardId): { value: number; stars: number; reached: number; next: number | null; part: number } {
-  const { count, steps } = AWARDS[id], value = countOf(s, count), reached = steps.filter((n) => value >= n).length, next = steps[reached] ?? null;
-  return { value, stars: s.stars[id], reached, next, part: next === null ? 1 : value / next };
+  const { count, steps } = AWARDS[id], value = countOf(s, count), stars = Math.min(s.stars[id], steps.length);
+  const reached = Math.max(stars, steps.filter((n) => value >= n).length), next = steps[reached] ?? null;
+  return { value, stars, reached, next, part: next === null ? 1 : value / next };
 }
 
 /** Prend une étoile à la fois, dans l'ordre. */
@@ -86,7 +90,7 @@ export function claimDaily(s: GameState, today: number): { state: GameState; mil
 export function completion(s: GameState): { done: number; all: number; part: number } {
   const airports = Object.keys(AIRPORTS).length, awards = Object.values(AWARDS), sold = Object.values(DECORS).filter((d) => d.miles > 0);
   const all = awards.reduce((sum, a) => sum + a.steps.length, 0) + sold.length + airports - 1;
-  const done = awards.reduce((sum, a) => sum + s.stars[a.id], 0) + sold.filter((d) => s.decor.owned.includes(d.id)).length + Math.min(airports, s.stats.airports) - 1;
+  const done = awards.reduce((sum, a) => sum + awardOf(s, a.id).stars, 0) + sold.filter((d) => s.decor.owned.includes(d.id)).length + Math.min(airports, s.stats.airports) - 1;
   return { done, all, part: done / all };
 }
 

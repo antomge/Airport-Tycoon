@@ -4,10 +4,11 @@ import { AIRPORTS } from '../content/airports.ts';
 import { AWARDS, GOALS_FROM, MISSIONS } from '../content/goals.ts';
 import { TEXTS, t } from '../content/i18n.ts';
 import { BOOST_FACTOR, BOOST_MAX_SEC, BOOSTS, DECORS } from '../content/market.ts';
-import { eventCash, awardOf, createState, dailyMiles } from '../sim/index.ts';
+import { eventCash, awardOf, completion, createState, dailyMiles } from '../sim/index.ts';
 import type { AwardId, BoostId, DecorId, GameState, Mission, MissionKind } from '../sim/types.ts';
 import type { DemoOptions } from './demoStore.ts';
-import { money } from './format.ts';
+import { shares } from './End.tsx';
+import { money, percent } from './format.ts';
 import { GUIDE, GUIDE_DONE } from './guide.ts';
 import { levels, setup } from './harness.ts';
 import { AGAIN_MS } from './reward.tsx';
@@ -241,11 +242,164 @@ describe('succès', () => {
     expect(card('award-flights').textContent).not.toMatch(/\+\d/);
   });
 
-  test('un aéroport qui n’existe pas encore est annoncé comme tel', () => {
-    const known = Object.keys(AIRPORTS).length, at = AWARDS.airports.steps.findIndex((n) => n > known);
-    if (at < 0) return;
-    open({ airport: 'international', levels: levels('international', 1), stats: { ...createState(0).stats, airports: known }, stars: { ...createState(0).stars, airports: at } }, 'awards');
-    expect(card('award-airports').textContent).toContain(t('fr', 'award.soon'));
+  test('chaque étoile demande un aéroport qui existe', () => {
+    expect(Math.max(...AWARDS.airports.steps)).toBeLessThanOrEqual(Object.keys(AIRPORTS).length);
+  });
+});
+
+describe('jeu terminé', () => {
+  const PAID = (Object.keys(DECORS) as DecorId[]).filter((id) => DECORS[id].miles > 0);
+  const whole = () => page().querySelector<HTMLElement>('.whole')!, zero = createState(0);
+  /** il ne manque qu'une étoile, déjà méritée */
+  const ALMOST: Partial<GameState> = {
+    airport: 'megahub', levels: levels('megahub', 20), flights: AWARDS.flights.steps[2], tutorialStep: GUIDE_DONE,
+    stars: { ...Object.fromEntries(AWARD_IDS.map((id) => [id, 3])) as GameState['stars'], flights: 2 },
+    stats: { ...zero.stats, airports: 6 }, decor: { ...zero.decor, owned: PAID },
+  };
+  const finish = () => { const all = open(ALMOST, 'awards'); click(claim('flights')!); return all; };
+
+  test('le pourcentage et ce qui compte dedans ne se contredisent jamais', () => {
+    for (const [n, own, places] of [[0, 0, 1], [1, 3, 2], [2, 9, 5], [3, 10, 6]] as const) {
+      const some = { stars: Object.fromEntries(AWARD_IDS.map((id) => [id, n])) as GameState['stars'], decor: { ...zero.decor, owned: PAID.slice(0, own) }, stats: { ...zero.stats, airports: places } }, state = { ...zero, ...some };
+      const { stars, decor, airports } = shares(state), { done, all: every } = completion(state);
+      expect(stars[0] + decor[0] + airports[0] - 1).toBe(done);
+      expect(stars[1] + decor[1] + airports[1] - 1).toBe(every);
+      open(some, 'awards');
+      expect(whole().textContent).toContain(percent(done / every, 'fr'));
+      expect(whole().textContent).toContain(stars.join(' / '));
+      expect(whole().textContent).toContain(decor.join(' / '));
+      expect(whole().textContent).toContain(airports.join(' / '));
+      unmount();
+    }
+  });
+
+  test('la dernière étoile : d’abord la sienne, puis une fête, une seule fois, et un repère qui reste', () => {
+    const { store } = finish();
+    expect(dialog()!.textContent).toContain('Objectifs');
+    wait(1000);
+    expect(dialog()!.textContent).toContain(t('fr', 'full.text'));
+    // le second toucher d'un double toucher ne la referme pas
+    click($('.actions .btn'));
+    expect(dialog()!.textContent).toContain(t('fr', 'full.text'));
+    wait(1000);
+    click($('.actions .btn'));
+    // on revient là où on était
+    expect(dialog()!.textContent).toContain('Objectifs');
+    wait(600);
+    key(dialog()!, 'Escape');
+    patch(store, { playedSec: 1 });
+    wait(3000);
+    expect(dialog()).toBeNull();
+    // une récompense à prendre ne cache pas l'étoile
+    expect(pill()!.querySelector('.medal')).not.toBeNull();
+    expect(pill()!.querySelector('.dot')).not.toBeNull();
+    patch(store, { missions: [mission('pax', 1e18)] });
+    expect(pill()!.getAttribute('aria-label')).toMatch(/terminé à 100/);
+  });
+
+  test('une partie déjà terminée s’ouvre sans fête, avec son repère', () => {
+    mount({ today: TODAY, state: { ...OPEN, ...ALMOST, stars: { ...ALMOST.stars!, flights: 3 } } });
+    wait(3000);
+    expect(dialog()).toBeNull();
+    expect(pill()!.querySelector('.medal')).not.toBeNull();
+    click(pill()!);
+    wait(600);
+    click(tab('awards'));
+    expect(whole().textContent).toMatch(/100\s%/);
+  });
+
+  test('avant 100 %, aucun repère', () => {
+    mount({ today: TODAY, state: { ...OPEN, ...ALMOST, flights: 0 } });
+    expect(pill()!.querySelector('.medal')).toBeNull();
+  });
+});
+
+describe('le dernier objectif', () => {
+  const { goal, goalServiceLevel } = AIRPORTS.megahub;
+  const LAST: Partial<GameState> = { airport: 'megahub', levels: levels('megahub', goalServiceLevel), playedSec: 5000, tutorialStep: GUIDE.end, stats: { ...createState(0).stats, airports: 6 } };
+  const reach = (s: Partial<GameState> = {}) => { const all = mount({ state: { ...LAST, earnedHere: goal * 0.999, ...s } }); patch(all.store, { earnedHere: goal, playedSec: 5000.1 }); wait(1000); return all; };
+  const title = t('fr', 'end.title'), button = (name: 'end.go' | 'end.fly') => [...page().querySelectorAll<HTMLElement>('.actions .btn')].find((b) => b.textContent === t('fr', name))!;
+
+  test('atteint en jouant : une vraie fin, ce qu’il reste pour les 100 %, et le jeu continue', () => {
+    const { store } = reach();
+    expect(dialog()!.textContent).toContain(title);
+    expect(dialog()!.querySelector('.whole')!.textContent).toMatch(/Jeu terminé à \d+\s%/);
+    click(button('end.go'));
+    expect(dialog()).not.toBeNull();
+    wait(1000);
+    click(button('end.go'));
+    expect(dialog()).toBeNull();
+    patch(store, { playedSec: 5001 });
+    wait(3000);
+    expect(dialog()).toBeNull();
+    expect($('.goal').textContent).toContain('Objectif atteint');
+  });
+
+  test('une seule fois dans toute la partie, même après un autre Envol', () => {
+    const { store } = reach();
+    wait(1000);
+    click(button('end.go'));
+    patch(store, { earnedHere: 0 });
+    patch(store, { earnedHere: goal, playedSec: 5002 });
+    wait(3000);
+    expect(dialog()).toBeNull();
+    // mais on peut la revoir quand on veut
+    click($('.goal'));
+    expect(dialog()!.textContent).toContain(title);
+  });
+
+  test('jamais en chargeant une partie', () => {
+    const { store } = mount({ state: { ...LAST, earnedHere: goal } });
+    wait(3000);
+    expect(dialog()).toBeNull();
+    unmount();
+    const other = mount();
+    patch(other.store, { ...LAST, earnedHere: goal, playedSec: 90_000 });
+    wait(3000);
+    expect(dialog()).toBeNull();
+    expect(store.get().state.tutorialStep).toBe(GUIDE.end);
+  });
+
+  test('une fenêtre est ouverte : la fête attend qu’on la ferme', () => {
+    const { store } = mount({ state: { ...LAST, earnedHere: goal * 0.999 } });
+    click($('.gear'));
+    patch(store, { earnedHere: goal, playedSec: 5000.1 });
+    wait(3000);
+    expect(dialog()!.textContent).toContain('Réglages');
+    key(dialog()!, 'Escape');
+    expect(dialog()!.textContent).toContain(title);
+  });
+
+  test('le joueur regardait son objectif : la fin s’ouvre là, et pas deux fois', () => {
+    const { store } = mount({ state: { ...LAST, earnedHere: goal * 0.999 } });
+    click($('.goal'));
+    expect(dialog()!.textContent).toContain(t('fr', 'end.textSoon'));
+    patch(store, { earnedHere: goal, playedSec: 5000.1 });
+    expect(dialog()!.textContent).toContain(title);
+    wait(3000);
+    click(button('end.go'));
+    wait(3000);
+    expect(dialog()).toBeNull();
+  });
+
+  test('le pilote s’envole pendant la fête : elle reste ouverte, sans erreur', () => {
+    const { store } = reach({ wings: 1e6, auto: { build: false, grow: false, chores: false, move: false, fly: true } });
+    const { stats } = store.get().state;
+    patch(store, { airport: 'aerodrome', levels: levels('aerodrome', 1), earnedHere: 0, wings: 2e6, stats: { ...stats, takeoffs: 1 } });
+    expect(dialog()!.textContent).toContain(title);
+    wait(1000);
+    click(button('end.fly'));
+    expect(dialog()).toBeNull();
+    expect($('#tab-flight').getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('objectif en cours : dit ce qui manque, et propose l’Envol', () => {
+    mount({ state: { ...LAST, earnedHere: goal / 2 } });
+    expect($('.goal').textContent).toMatch(/Dernier objectif.*50/);
+    click($('.goal'));
+    expect(dialog()!.textContent).toContain(t('fr', 'end.textSoon'));
+    click(button('end.fly'));
+    expect($('#tab-flight').getAttribute('aria-selected')).toBe('true');
   });
 });
 

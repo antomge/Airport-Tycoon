@@ -4,7 +4,7 @@ import { visualStage } from '../sim/index.ts';
 import type { AirportId, ElementId, EventKind, ServiceId, ShopId } from '../sim/types.ts';
 import { clamp } from './camera.ts';
 import type { Rect } from './format.ts';
-import { PLANS, type AirportPlan, type Pt, type StandPlan } from './routes.ts';
+import { PLANS, type AirportPlan, type MetroPlan, type Pt, type StandPlan } from './routes.ts';
 import type { SceneInput } from './types.ts';
 
 /** Tout ce qui bouge. Illustre les chiffres du jeu sans jamais les calculer. */
@@ -21,7 +21,7 @@ export interface Sink {
 }
 /** personnes à l'écran, au plus : par défaut, et pendant un rush sur la plus grande carte */
 const PEOPLE = 40;
-export const MAX_PEOPLE = 100;
+export const MAX_PEOPLE = 120;
 const WALK = 14, FLOOR = 1, WALKERS = 16;
 /** pendant un rush : pas plus rapide, passages plus fréquents */
 const HURRY = 1.6, RUSH = 1.9;
@@ -32,9 +32,10 @@ const SLOW = 1.35;
 const WALKING = Array.from({ length: WALKERS * 12 }, (_, i) => `p${Math.floor(i / 12)}.${Math.floor(i / 6) % 2}${Math.floor(i / 3) % 2}${i % 3}`), STEP = [0, 1, 0, 2], ON_FLOOR: SpriteOptions = { bias: 1.2 };
 
 type Lane = 'departures' | 'arrivals' | 'apron' | 'coach';
-/** 'line' : attend dans la file du car. `near` : déjà au bout de la file, il y prend rang. */
-type Stop = { k: 'go'; to: Pt[] } | { k: 'queue'; service: ServiceId; near?: boolean } | { k: 'shop'; id: ShopId } | { k: 'browse' } | { k: 'line' };
-interface Walker { look: number; x: number; y: number; path: Pt[]; stops: Stop[]; lane: Lane; shop: ShopId | null; wait: number; dist: number; dx: number; dy: number }
+/** 'line' : attend dans la file du car. `near` : déjà au bout de la file, il y prend rang. 'ride' : attend sa rame ; 'board' : y monte ; 'pass' : patiente à la descente tant que la file suivante est pleine. */
+type Stop = { k: 'go'; to: Pt[] } | { k: 'queue'; service: ServiceId; near?: boolean } | { k: 'shop'; id: ShopId } | { k: 'browse' } | { k: 'line' } | { k: 'ride' } | { k: 'board' } | { k: 'pass'; service: ServiceId };
+/** `track` : voie de la rame qu'il attend ou qui l'emporte ; `spot` : sa place sur le quai ; `aboard` : on ne le voit plus */
+interface Walker { look: number; x: number; y: number; path: Pt[]; stops: Stop[]; lane: Lane; shop: ShopId | null; wait: number; dist: number; dx: number; dy: number; track: number; spot: Pt | null; aboard: boolean }
 /** file d'un service ; un service traversé dans les deux sens en a deux */
 interface Queue { service: ServiceId; line: Walker[]; timer: number; slots: Pt[]; before: Pt[]; after: Pt[] }
 type Way = 'departures' | 'arrivals';
@@ -70,6 +71,8 @@ export class Life {
   /** secondes de marche entre l'entrée et chaque file, selon le circuit */
   private readonly reach: Record<'departures' | 'arrivals', Partial<Record<ServiceId, number>>>;
   private belt = 0;
+  /** par voie du train : secondes avant la prochaine descente */
+  private readonly doors: number[];
   private readonly earned: Partial<Record<string, number>> = {};
   private readonly random: () => number;
   private readonly id: AirportId;
@@ -94,6 +97,7 @@ export class Life {
     this.stands = this.plan.stands.map((plan, i) => ({ plan, t: Math.min(parked(plan) + 2 + i * plan.loop / this.plan.stands.length, leave(plan) - .5), owned: false, boarded: 0 }));
     this.crowd = this.plan.people ?? PEOPLE;
     this.road = roads(this.plan);
+    this.doors = (this.plan.metro?.tracks ?? []).map(() => 0);
     this.reach = { departures: this.walkTimes('departures'), arrivals: this.walkTimes('arrivals') };
   }
 
@@ -121,6 +125,7 @@ export class Life {
     if (this.event?.kind !== 'bag') this.belt += dt;
     if (this.vip) this.flyVip(this.vip, dt);
     for (const r of this.road) drive(r, dt, this.random);
+    this.doors.forEach((d, i) => { this.doors[i] = Math.max(0, d - dt); });
     this.unload(dt);
     const { flow } = input;
     this.spawnLane('departures', dt, flow.departures);
@@ -250,7 +255,7 @@ export class Life {
   private spot(id: ElementId): [number, number, number] | null {
     const { plan } = this, stand = plan.stands.find((s) => s.plane === id);
     if (stand) return [stand.x, stand.y, 24];
-    const at = id === 'customs' ? plan.center : plan.queues[id as ServiceId]?.[0] ?? plan.shops[id as ShopId] ?? (id === 'baggage' ? plan.pile?.[0] : undefined);
+    const at = plan.spots?.[id] ?? (id === 'customs' ? plan.center : undefined) ?? plan.queues[id as ServiceId]?.[0] ?? plan.shops[id as ShopId] ?? (id === 'baggage' ? plan.pile?.[0] : undefined);
     return at ? [at[0], at[1], 20] : null;
   }
 
@@ -269,9 +274,9 @@ export class Life {
       if (this.invited && this.walkers.some((w) => w.lane === 'coach')) return; // les touristes du car d'abord
       return this.add(lane, plan.street.in[0]!, [{ k: 'go', to: plan.street.in.slice(1) }, ...this.journey(this.chain(lane))]);
     }
-    const stops: Stop[] = this.chain(lane).map((service) => ({ k: 'queue', service })), shop = this.pickShop(lane), bridge = this.pickBridge();
+    const stops: Stop[] = this.chain(lane).map((service) => ({ k: 'queue', service })), bridge = this.pickBridge();
     // avec un couloir, on passe devant les boutiques avant de prendre ses bagages
-    if (shop) stops.splice(plan.aisle === undefined ? stops.length : 0, 0, { k: 'shop', id: shop });
+    this.shopping(stops, this.pickShop(lane), plan.aisle === undefined ? stops.length : 0);
     this.add(lane, bridge?.[0] ?? [this.gateX('in'), -3], [{ k: 'go', to: bridge?.slice(1) ?? plan.after.land ?? this.foot('in') }, ...stops, { k: 'go', to: plan.street.out }]);
   }
   /** services à file visible d'un circuit */
@@ -279,9 +284,15 @@ export class Life {
   /** un départ : les services, une boutique peut-être, puis l'avion */
   private journey(chain: ServiceId[]): Stop[] {
     const { plan } = this, x = this.gateX('out'), shop = this.pickShop('departures'), bridge = this.pickBridge();
-    const stops: Stop[] = chain.map((service) => ({ k: 'queue', service }));
-    if (shop) stops.splice(-1, 0, { k: 'shop', id: shop });
+    const stops = chain.flatMap((service): Stop[] => [{ k: 'queue', service }, ...(service === plan.metro?.needs ? [{ k: 'ride' } as const] : [])]);
+    this.shopping(stops, shop, stops.length - 1);
     return [...stops, { k: 'go', to: bridge ? [...(plan.toBridge ?? []), ...[...bridge].reverse()] : plan.foot ? [...(plan.toBridge ?? []), ...this.foot('out').reverse(), [x, -3]] : [[x, 1], [x, -3]] }];
+  }
+  /** glisse la visite d'une boutique dans le voyage : juste avant le service voulu par le plan, sinon à l'étape `usual` */
+  private shopping(stops: Stop[], shop: ShopId | null, usual: number): void {
+    if (!shop) return;
+    const when = this.plan.when?.[shop], at = when === 'end' ? stops.length : when ? stops.findIndex((s) => s.k === 'queue' && s.service === when) : -1;
+    stops.splice(at < 0 ? usual : at, 0, { k: 'shop', id: shop });
   }
   /** à pied entre la porte de la piste et le couloir */
   private foot(way: 'in' | 'out'): Pt[] { const x = this.gateX(way); return (this.plan.foot ?? []).map(([, y]): Pt => [x, y]); }
@@ -304,15 +315,17 @@ export class Life {
       far = stands.map(({ bridge }) => { const path = bridge ?? this.foot('in'), [x, y] = path[0]!, way = this.around({ x, y }, [...path.slice(1), goal]); return way.reduce((sum, p, i) => sum + Math.hypot(p[0] - (way[i - 1]?.[0] ?? x), p[1] - (way[i - 1]?.[1] ?? y)), 0); }).reduce((a, b) => a + b, 0) / stands.length * .6;
       at = goal;
     }
-    for (const s of this.chain(lane)) { const q = this.queue(lane, s); go(q.before); go([q.slots[0]!]); times[s] = far / WALK; go(q.after); }
+    for (const s of this.chain(lane)) { const q = this.queue(lane, s); go(q.before); go([q.slots[0]!]); times[s] = far / WALK; go(q.after); const m = this.plan.metro; if (m?.needs === s) { far += WALK * (m.ride + m.stay + (m.ride + m.stay) / m.tracks.length); at = m.out[0]; go(m.out); } }
     return times;
   }
   /** On n'envoie personne si la file du service qui limite va déborder : les places devant lui, plus ceux qu'il aura servis le temps d'y arriver. */
   private room(lane: 'departures' | 'arrivals'): boolean {
-    const each = this.each(lane);
-    return this.chain(lane).every((s) => {
+    const each = this.each(lane), chain = this.chain(lane), ride = this.plan.metro ? chain.indexOf(this.plan.metro.needs) : -1;
+    return chain.every((s, i) => {
       const { line, slots } = this.queue(lane, s), coming = this.walkers.filter((w) => line.includes(w) || (this.queue(this.way(w), s).line === line && w.stops.some((q) => q.k === 'queue' && q.service === s))).length;
-      return coming < slots.length - 3 + this.reach[lane][s]! / each;
+      // quand ça bloque après le train, on retient un peu plus tôt : le trop-plein attendrait devant le train au lieu du service qui limite
+      const early = ride >= 0 && i > ride && !chain.slice(0, i).some((q) => (this.input!.flow.load[q] ?? 0) >= .999);
+      return coming < slots.length - (early ? 5 : 3) + this.reach[lane][s]! / each;
     });
   }
   /** secondes entre deux passagers servis là où ça bloque */
@@ -331,7 +344,7 @@ export class Life {
   }
   private add(lane: Lane, at: Pt, stops: Stop[]): void {
     const shop = stops.find((s) => s.k === 'shop');
-    this.walkers.push({ look: Math.floor(this.random() * WALKERS), x: at[0], y: at[1], path: [], stops, lane, shop: shop?.k === 'shop' ? shop.id : null, wait: 0, dist: this.random() * 9, dx: 0, dy: 0 });
+    this.walkers.push({ look: Math.floor(this.random() * WALKERS), x: at[0], y: at[1], path: [], stops, lane, shop: shop?.k === 'shop' ? shop.id : null, wait: 0, dist: this.random() * 9, dx: 0, dy: 0, track: 0, spot: null, aboard: false });
   }
 
   private serve(q: Queue, dt: number): void {
@@ -351,6 +364,44 @@ export class Life {
     q.line.forEach((w, i) => { if (i < slots.length) w.path.push(slots[i]!); });
   }
 
+  /* ---------- le train entre les terminaux ---------- */
+
+  /** les voyageurs qui attendent une rame ou en descendent tiennent chacun leur place */
+  private place(spots: Pt[], w: Walker): Pt {
+    const free = spots.find((p) => !this.walkers.some((o) => o !== w && !o.aboard && o.track === w.track && o.spot === p));
+    return free ?? spots[Math.floor(this.random() * spots.length)]!;
+  }
+  /** la voie dont la rame ouvrira ses portes la première, avec le temps d'y aller */
+  private nextTrack(m: MetroPlan): number {
+    const wait = m.tracks.map((_, i) => { const { quay, left, next } = metroAt(m, i, this.t); return quay === 'from' && left > 4 ? 0 : next; });
+    return wait.indexOf(Math.min(...wait));
+  }
+  /** où l'on franchit la porte de la rame : la plus proche de sa place */
+  private carDoor(m: MetroPlan, i: number, spot: Pt, quay: 'from' | 'to'): Pt {
+    const { axis } = m.tracks[i]!, n = this.cars(m), mid = metroStop(m, quay, n), along = m.along === 'x' ? 0 : 1, a = spot[along], b = spot[1 - along]!, across = axis + Math.sign(b - axis) * 5;
+    let door = 1e9;
+    for (let c = 0; c < n; c++) for (const s of [-1, 1]) { const at = mid + (c - (n - 1) / 2) * CAR_LENGTH + s * CAR_DOOR; if (Math.abs(at - a) < Math.abs(door - a)) door = at; }
+    return along ? [across, door] : [door, across];
+  }
+  private cars(m: MetroPlan): number { return Math.max(1, m.cars[visualStage(this.input?.levels[m.needs] ?? 0)] ?? 1); }
+  /** à bord : il descend à son tour, une fois la rame à l'autre quai */
+  private travel(w: Walker): void {
+    const m = this.plan.metro!, { quay, left } = metroAt(m, w.track, this.t);
+    if (quay !== 'to' || (this.doors[w.track]! > 0 && left > .5)) return;
+    this.doors[w.track] = .3;
+    w.spot = this.place(m.tracks[w.track]!.land, w);
+    w.aboard = false;
+    [w.x, w.y] = this.carDoor(m, w.track, w.spot, 'to');
+    w.path = [w.spot];
+    const next = w.stops.find((s) => s.k === 'queue');
+    w.stops.unshift(...(next?.k === 'queue' ? [{ k: 'pass', service: next.service } as const] : []), { k: 'go', to: m.out });
+  }
+  /** reste-t-il une place dans la file, en comptant ceux qui s'y rendent ? */
+  private roomIn(way: Way, service: ServiceId): boolean {
+    const q = this.queue(way, service);
+    return q.line.length + this.walkers.filter((o) => { const next = o.stops.find((s) => s.k !== 'go'); return !o.aboard && next?.k === 'queue' && next.service === service && this.queue(this.way(o), service) === q && !this.queues.some((k) => k.line.includes(o)); }).length < q.slots.length;
+  }
+
   /** Terminal en angle : d'une aile à l'autre, on suit le couloir par ses coudes au lieu de couper à travers le hall. */
   private around(w: { x: number; y: number }, path: Pt[]): Pt[] {
     const { bend } = this.plan, out: Pt[] = [];
@@ -368,6 +419,7 @@ export class Life {
 
   /** faux quand le personnage quitte la carte */
   private walk(w: Walker, dt: number): boolean {
+    if (w.aboard) { this.travel(w); return true; }
     if (w.wait > 0) {
       w.wait -= dt;
       if (w.wait <= 0 && w.shop) { const [x, y] = this.plan.shops[w.shop]!; this.pop(w.shop, x, y - 4, 20); w.shop = null; }
@@ -385,7 +437,20 @@ export class Life {
         else if (next.k === 'shop') {
           const at = this.plan.shops[next.id]!, { aisle, via } = this.plan, way: Pt[] = via?.[next.id] ?? (aisle === undefined ? [] : [[at[0], aisle]]);
           w.path = this.around(w, [...way, at]);
-          w.stops.unshift({ k: 'browse' }, { k: 'go', to: [...way].reverse() });
+          if (this.plan.stays?.includes(next.id)) w.stops = [{ k: 'browse' }];
+          else w.stops.unshift({ k: 'browse' }, { k: 'go', to: [...way].reverse() });
+        } else if (next.k === 'ride') {
+          const m = this.plan.metro!;
+          if (!w.spot) { w.track = this.nextTrack(m); w.spot = this.place(m.tracks[w.track]!.wait, w); w.path = [w.spot]; w.stops.unshift(next); continue; }
+          const { quay, left } = metroAt(m, w.track, this.t);
+          if (quay !== 'from' || left < 1.4 || left > m.stay - .7) { w.stops.unshift(next); return true; }
+          w.path = [this.carDoor(m, w.track, w.spot, 'from')];
+          w.stops.unshift({ k: 'board' });
+        } else if (next.k === 'board') { w.spot = null; w.aboard = true; return true; }
+        else if (next.k === 'pass') {
+          if (!this.roomIn(this.way(w), next.service)) { w.stops.unshift(next); return true; }
+          w.spot = null;
+          continue;
         } else if (next.k === 'browse') { w.wait = 2.2; return true; }
         else if (next.k === 'line') {
           const rank = this.walkers.filter((o) => o.lane === 'coach').indexOf(w), slot = this.plan.coach.line[rank]!;
@@ -457,7 +522,9 @@ export class Life {
     for (const s of this.stands) this.drawPlane(out, s, stage(s.plan.plane));
     this.drawEvent(out);
     this.traffic(out);
+    this.drawMetro(out);
     for (const w of this.walkers) {
+      if (w.aboard) continue;
       const z = level(plan, w.x, w.y);
       const sx = w.dx - w.dy, sy = w.dx + w.dy, moving = w.dx !== 0 || w.dy !== 0, waiting = !moving && w.lane !== 'apron';
       const frame = moving ? STEP[Math.floor(w.dist / 2.2) & 3]! : 0;
@@ -521,13 +588,28 @@ export class Life {
     const { bridge, cabs = bridge ? [{ at: [bridge[0]![0], s.plan.y + 20] as Pt, along: 'x' as const }] : [] } = s.plan, D = leave(s.plan);
     // les embouts des passerelles s'avancent vers les portes de l'avion garé
     const away = 5.4 * (1 - (s.owned ? ease((s.t - parked(s.plan)) / 1.6) * (1 - ease((s.t - D + 1.8) / 1.6)) : 0));
-    for (const { at: [x, y], along } of cabs) if (along === 'x') out.sprite('cab', x + away, y, 0, { bias: .3 }); else out.sprite('caby', x, y + away, 0, { bias: .3 });
+    for (const { at: [x, y], along } of cabs) { const [dx, dy] = CAB_AWAY[along]; out.sprite(CAB_NAME[along], x + away * dx, y + away * dy, 0, { bias: .3 }); }
     const p = s.owned && s.t > 0 && flight(s.t, s.plan, this.plan.runway);
     if (!p) return;
     const yaw = Math.round(p.yaw / (Math.PI / 24)), pitch = yaw ? 0 : Math.max(0, Math.min(3, Math.round(p.pitch * 16))), name = `${s.plan.plane}.${yaw}.${pitch}`;
     // en vol, l'ombre s'écarte de l'avion, du côté opposé au soleil
     out.shadow(`${name}.0.sh`, p.x + p.z * .529, p.y - p.z * .23, 0, 0);
     out.sprite(`${name}.${p.spin && PROPELLERS.has(s.plan.plane) ? Math.floor(this.t * 24) & 1 : 0}`, p.x, p.y, p.z, { livery: stage - 1 + LIVERY_OF[s.plan.plane], plane: true });
+  }
+
+  /** une rame par voie, sur son viaduc */
+  private drawMetro(out: Sink): void {
+    const { metro: m } = this.plan, st = m ? visualStage(this.input!.levels[m.needs] ?? 0) : 0;
+    if (!m || !st) return;
+    const n = this.cars(m), look = st > 3 ? 1 : 0;
+    m.tracks.forEach(({ axis }, i) => {
+      const { s } = metroAt(m, i, this.t, n);
+      for (let c = 0; c < n; c++) {
+        const at = s + (c - (n - 1) / 2) * CAR_LENGTH, name = `metro${look}${n === 1 ? 3 : c === 0 ? 0 : c === n - 1 ? 2 : 1}.${m.along}`, [x, y] = m.along === 'x' ? [at, axis] : [axis, at];
+        out.shadow(`${name}.sh`, x, y, m.z, m.z);
+        out.sprite(name, x, y, m.z, { bias: .4 });
+      }
+    });
   }
 
   private traffic(out: Sink): void {
@@ -541,10 +623,24 @@ export class Life {
     }
   }
 }
-/** hauteur du sol : le plancher du terminal est un peu plus haut que la rue */
-function level({ terminal: { x0, x1, y1 }, wing, floor }: AirportPlan, x: number, y: number): number {
-  if (floor) return floor(x, y) ? FLOOR : 0;
+/** hauteur du sol : le plancher du terminal est un peu plus haut que la rue, un quai plus haut encore */
+export function level({ terminal: { x0, x1, y1 }, wing, floor }: AirportPlan, x: number, y: number): number {
+  if (floor) { const on = floor(x, y); return typeof on === 'number' ? on : on ? FLOOR : 0; }
   return y > 0 && x > x0 && ((x < x1 && y < y1) || (wing && x < wing.x1 && y < wing.y1)) ? FLOOR : 0;
+}
+
+/* ---------- le train ---------- */
+/** longueur d'une voiture, attelage compris */
+export const CAR_LENGTH = 25;
+/** ses deux portes, de part et d'autre du milieu (voir art/metro.ts) */
+export const CAR_DOOR = 5.2;
+/** milieu d'une rame à quai, le long de la voie */
+const metroStop = ({ from, to }: MetroPlan, quay: 'from' | 'to', cars: number): number => quay === 'from' ? from + Math.sign(to - from) * cars * CAR_LENGTH / 2 : to - Math.sign(to - from) * cars * CAR_LENGTH / 2;
+/** La rame de la voie `i` à l'instant t : son milieu le long de la voie, à quel quai elle se trouve, combien de secondes il lui reste là où elle est (ou en route), et dans combien elle reviendra au départ. Les rames se partagent le temps : elles se croisent au milieu. */
+export function metroAt(m: MetroPlan, i: number, t: number, cars = 1): { s: number; quay: 'from' | 'to' | null; left: number; next: number } {
+  const half = m.ride + m.stay, period = half * 2, at = mod(t + i * period / m.tracks.length, period), leg = at % half, there = at >= half;
+  const a = metroStop(m, there ? 'to' : 'from', cars), b = metroStop(m, there ? 'from' : 'to', cars), stopped = leg < m.stay;
+  return { s: stopped ? a : a + (b - a) * ease((leg - m.stay) / m.ride), quay: stopped ? (there ? 'to' : 'from') : null, left: stopped ? m.stay - leg : half - leg, next: period - at };
 }
 
 /* ---------- la rue ---------- */
@@ -600,6 +696,8 @@ function drive(r: Road, dt: number, random: () => number): void {
   }
 }
 
+/** bouts mobiles des passerelles : image, et sens où ils reculent quand l'avion n'est pas là */
+const CAB_NAME = { x: 'cab', y: 'caby', u: 'cabu', v: 'cabv' } as const, CAB_AWAY = { x: [1, 0], y: [0, 1], u: [-Math.SQRT1_2, Math.SQRT1_2], v: [Math.SQRT1_2, -Math.SQRT1_2] } as const;
 const LIVERY_OF = { tourism: 0, turboprop: 5, jet: 10, widebody: 15, superjumbo: 20, supersonic: 25 } as const, PROPELLERS = new Set(['tourism', 'turboprop']);
 /** instant où l'avion est garé */
 export const parked = (s: StandPlan): number => 9 + (s.taxi ?? 0);

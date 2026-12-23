@@ -5,6 +5,22 @@ import type { AirportDef, ElementDef, ElementId, Flow, GameState, PlaneDef, Plan
 
 export const airportOf = (s: GameState): AirportDef => AIRPORTS[s.airport];
 
+/** Les éléments d'un aéroport triés par famille, une fois pour toutes. `perMin` : vols par minute de chaque avion. */
+export interface Shape { services: ServiceDef[]; shops: ShopDef[]; planes: PlaneDef[]; perMin: number[]; departs: boolean[]; arrives: boolean[] }
+const shapes = new WeakMap<AirportDef, Shape>();
+export function shapeOf(air: AirportDef): Shape {
+  let shape = shapes.get(air);
+  if (!shape) {
+    const services = air.elements.filter((e) => e.family === 'service'), planes = air.elements.filter((e) => e.family === 'plane');
+    shape = {
+      services, planes, shops: air.elements.filter((e) => e.family === 'shop'), perMin: planes.map((p) => (p.stands * 60) / p.turnaroundSec),
+      departs: services.map((e) => air.departures.includes(e.id)), arrives: services.map((e) => air.arrivals.includes(e.id)),
+    };
+    shapes.set(air, shape);
+  }
+  return shape;
+}
+
 export function elementOf(s: GameState, id: ElementId): ElementDef {
   const def = airportOf(s).elements.find((e) => e.id === id);
   if (!def) throw new Error(`${id} n'existe pas dans ${s.airport}`);
@@ -24,7 +40,11 @@ export function visualStage(level: number): 0 | 1 | 2 | 3 | 4 | 5 {
   return level <= 0 ? 0 : (Math.min(4, milestone(level)) + 1) as 1 | 2 | 3 | 4 | 5;
 }
 
-const output = (level: number) => level * 2 ** milestone(level);
+/** Rendement par niveau, retenu une fois calculé : le pilote automatique s'en sert des milliers de fois de suite. */
+const OUTPUT: number[] = [];
+export function output(level: number): number {
+  return OUTPUT[level] ?? (Number.isInteger(level) && level >= 0 && level < 5000 ? (OUTPUT[level] = level * 2 ** milestone(level)) : level * 2 ** milestone(level));
+}
 
 /** Les avions forment une seule étape : le type à améliorer est le moins cher. */
 function planeToImprove(s: GameState): PlaneId | null {
@@ -36,16 +56,56 @@ const seatsOf = (air: AirportDef, capacity: Flow['capacity']) =>
   air.elements.reduce((sum, e) => sum + (e.family === 'plane' ? capacity[e.id] ?? 0 : 0), 0);
 
 /** Rendement d'une famille grâce à son responsable : 1 = normal. */
-export const boostOf = (s: GameState, family: ElementDef['family']): number =>
-  Object.values(TEAM).reduce((boost, t) => (t.family === family ? boost + t.perLevel * s.team[t.id] : boost), 1);
+export function boostOf(s: GameState, family: ElementDef['family']): number {
+  const id = family === 'service' ? 'services' : family === 'shop' ? 'shops' : 'runway';
+  return 1 + TEAM[id].perLevel * s.team[id];
+}
+
+/** L'aéroport en quelques nombres par minute, sans les Ailes : ce qui peut partir, ce qui peut arriver, les places, les taxes, les achats par passager. */
+export interface Sheet { leave: number; land: number; seats: number; fees: number; sales: number }
+export function sheetOf(s: GameState, levels = s.levels, team = s.team): Sheet {
+  const { services, shops, planes, perMin, departs, arrives } = shapeOf(airportOf(s));
+  const staff = 1 + TEAM.services.perLevel * team.services, sellers = 1 + TEAM.shops.perLevel * team.shops, runway = 1 + TEAM.runway.perLevel * team.runway;
+  let leave = Infinity, land = Infinity, seats = 0, fees = 0, sales = 0;
+  for (let i = 0; i < services.length; i++) {
+    const e = services[i]!, cap = e.capacity * output(levels[e.id] ?? 0) * staff;
+    if (departs[i] && cap < leave) leave = cap;
+    if (arrives[i] && cap < land) land = cap;
+  }
+  for (let i = 0; i < planes.length; i++) {
+    const p = planes[i]!, often = perMin[i]! * output(levels[p.id] ?? 0) * runway;
+    seats += often * p.seats;
+    fees += often * p.landingFee;
+  }
+  for (const e of shops) sales += e.buyRate * e.basket * output(levels[e.id] ?? 0) * sellers;
+  return { leave, land, seats, fees, sales };
+}
+/** Dollars par minute, sans les Ailes. */
+export function earn({ ticket, arrivalTax }: AirportDef, leave: number, land: number, seats: number, fees: number, sales: number): number {
+  const departures = Math.min(leave, seats), arrivals = Math.min(land, seats);
+  return departures * ticket + arrivals * arrivalTax + fees + (departures + arrivals) * sales;
+}
+/** Le revenu seul, le même que celui de `computeFlow` : pour comparer des milliers d'achats, celui-ci est bien plus rapide. */
+export function incomeOf(s: GameState, levels = s.levels, team = s.team): number {
+  const { leave, land, seats, fees, sales } = sheetOf(s, levels, team);
+  return (earn(airportOf(s), leave, land, seats, fees, sales) * (1 + WING_BONUS * s.wings)) / 60;
+}
+
+/** Le dernier calcul fait pour ces niveaux : rien ne change entre deux achats, et la boucle, les menus et le pilote le redemandent sans cesse. */
+const flows = new WeakMap<GameState['levels'], { team: GameState['team']; wings: number; air: AirportDef; flow: Flow }>();
 
 /** Débits et revenus pour un état donné. Le service le plus lent limite tout son circuit. */
 export function computeFlow(s: GameState): Flow {
-  const air = airportOf(s);
+  const { levels, team, wings } = s, air = airportOf(s), kept = flows.get(levels);
+  if (kept?.team === team && kept.wings === wings && kept.air === air) return kept.flow;
+  const flow = flowOf(s, air);
+  flows.set(levels, { team, wings, air, flow });
+  return flow;
+}
+
+function flowOf(s: GameState, air: AirportDef): Flow {
   const level = (id: ElementId) => s.levels[id] ?? 0;
-  const services = air.elements.filter((e): e is ServiceDef => e.family === 'service');
-  const shops = air.elements.filter((e): e is ShopDef => e.family === 'shop');
-  const planes = air.elements.filter((e): e is PlaneDef => e.family === 'plane' && level(e.id) > 0);
+  const { services, shops, planes: all } = shapeOf(air), planes = all.filter((p) => level(p.id) > 0);
 
   const capacity: Flow['capacity'] = {}, runway = boostOf(s, 'plane'), staff = boostOf(s, 'service'), sellers = boostOf(s, 'shop');
   for (const e of services) capacity[e.id] = e.capacity * output(level(e.id)) * staff;
@@ -128,13 +188,13 @@ export function blockersOf(s: GameState, { capacity, departures, arrivals }: Flo
 }
 
 const nextCost = (e: ElementDef, level: number) => e.baseCost * e.growth ** level;
+/** Prix de `count` niveaux au-delà de `level`. */
+const priceOf = (e: ElementDef, level: number, count: number): number => (nextCost(e, level) * (e.growth ** count - 1)) / (e.growth - 1);
 
-export function costOf(s: GameState, id: ElementId, count: number): number {
-  const e = elementOf(s, id);
-  return (nextCost(e, s.levels[id] ?? 0) * (e.growth ** count - 1)) / (e.growth - 1);
-}
+export const costOf = (s: GameState, id: ElementId, count: number): number => priceOf(elementOf(s, id), s.levels[id] ?? 0, count);
 
-function payable(s: GameState, e: ElementDef, level: number): number {
+/** Le plus de niveaux que la caisse peut payer, un au moins. */
+export function payable(s: GameState, e: ElementDef, level: number): number {
   let n = Math.max(1, Math.floor(Math.log((s.cash * (e.growth - 1)) / nextCost(e, level) + 1) / Math.log(e.growth)));
   // le logarithme se trompe parfois d'un niveau dans un sens ou dans l'autre
   while (n > 1 && costOf(s, e.id, n) > s.cash) n--;
@@ -163,18 +223,25 @@ export function countFor(s: GameState, id: ElementId, qty: Qty): number {
 }
 
 /** Renvoie le nouvel état, ou null si l'argent manque ou si l'élément n'existe pas ici. */
-export function buy(s: GameState, id: ElementId, count: number): GameState | null {
-  if (!Number.isInteger(count) || count < 1 || !airportOf(s).elements.some((e) => e.id === id)) return null;
-  const cost = costOf(s, id, count);
-  if (!(cost <= s.cash)) return null;
-  const before = s.levels[id] ?? 0, after = before + count, levels = { ...s.levels, [id]: after }, { stats } = s;
-  const { family } = elementOf(s, id), open = airportOf(s).elements.filter((e) => e.family === 'shop' && (levels[e.id] ?? 0) > 0).length;
-  return {
-    ...s, cash: s.cash - cost, levels, stats: {
-      ...stats, bought: stats.bought + count, milestones: stats.milestones + milestone(after) - milestone(before),
-      service: family === 'service' ? Math.max(stats.service, after) : stats.service, shops: Math.max(stats.shops, open),
-    },
-  };
+export const buy = (s: GameState, id: ElementId, count: number): GameState | null => buyAll(s, [[id, count]]);
+
+/** Plusieurs achats d'un coup : tous, ou aucun. */
+export function buyAll(s: GameState, buys: readonly (readonly [id: ElementId, count: number])[]): GameState | null {
+  const { elements } = airportOf(s), levels = { ...s.levels };
+  let { cash, stats: { bought, milestones, service } } = s;
+  for (const [id, count] of buys) {
+    const e = elements.find((e) => e.id === id);
+    if (!e || !Number.isInteger(count) || count < 1) return null;
+    const before = levels[id] ?? 0, after = before + count, cost = priceOf(e, before, count);
+    if (!(cost <= cash)) return null;
+    cash -= cost;
+    levels[id] = after;
+    bought += count;
+    milestones += milestone(after) - milestone(before);
+    if (e.family === 'service') service = Math.max(service, after);
+  }
+  const open = elements.filter((e) => e.family === 'shop' && (levels[e.id] ?? 0) > 0).length;
+  return { ...s, cash, levels, stats: { ...s.stats, bought, milestones, service, shops: Math.max(s.stats.shops, open) } };
 }
 
 /** Dollars par seconde gagnés en plus après l'achat. */

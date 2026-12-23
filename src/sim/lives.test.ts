@@ -1,6 +1,6 @@
 /** Des semaines de jeu : premier Envol, retours, Miles, étoiles, pour un joueur qui passe cinq fois par jour. */
 import { expect, test } from 'vitest';
-import { AWARDS } from '../content/goals.ts';
+import { AIRPORTS } from '../content/airports.ts';
 import { DECORS } from '../content/market.ts';
 import { bonusOf } from './index.ts';
 import type { AwardId } from './index.ts';
@@ -64,26 +64,41 @@ test('un Envol conseillé rapporte plus que rester : il coûte d’abord, puis d
   }
 });
 
+test('le grand hub en fin de première semaine, après un ou deux Envols ; le mégahub en deux à quatre semaines', () => {
+  const day = (game: typeof month, airport: 'hub' | 'megahub') => game.steps.find((s) => s.state.airport === airport)!;
+  for (const game of [month, active]) {
+    expect(hours(day(game, 'hub').at) / 24).toBeGreaterThan(4.5);
+    expect(hours(day(game, 'hub').at) / 24).toBeLessThan(8);
+    expect([1, 2]).toContain(day(game, 'hub').state.stats.takeoffs);
+  }
+  expect(hours(day(month, 'megahub').at) / 24).toBeGreaterThan(12);
+  expect(hours(day(month, 'megahub').at) / 24).toBeLessThan(28);
+});
+
 test('un mois d’Envols conseillés : ni emballement, ni impasse', () => {
   const all = flights(month.steps), last = month.steps.at(-1)!.state;
-  expect(all.length).toBeGreaterThanOrEqual(6);
-  expect(all.length).toBeLessThanOrEqual(12);
-  for (const { before, after } of all) {
+  expect(all.length).toBeGreaterThanOrEqual(8);
+  expect(all.length).toBeLessThanOrEqual(20);
+  for (const [i, { before, after }] of all.entries()) {
+    const times = bonusOf(after.wings) / bonusOf(before.wings);
     // conseillé veut dire au moins ×2,5, et une absence ne le fait pas exploser
-    expect(bonusOf(after.wings) / bonusOf(before.wings)).toBeGreaterThanOrEqual(2.5);
-    expect(bonusOf(after.wings) / bonusOf(before.wings)).toBeLessThan(5);
+    expect(times).toBeGreaterThanOrEqual(2.5);
+    if (before.airport === 'international') expect(times).toBeLessThan(5);
+    // chaque nouvel aéroport fait faire un bond, puis les Envols redeviennent mesurés : le dernier ne vaut plus dix fois le précédent
+    if (i === all.length - 1) expect(times).toBeLessThan(10);
   }
-  expect(last.earnedTotal).toBeLessThan(1e40);
-  // Deux semaines bien remplies ; ensuite l'international s'essouffle (le grand hub prendra la suite), mais aucun jour n'est vide.
-  for (let day = 0; day < 30; day++) expect(month.steps.filter((s) => s.id && Math.floor(s.at / 1440) === day).length, `jour ${day + 1}`).toBeGreaterThanOrEqual(day < 14 ? 60 : 1);
+  expect(last.earnedTotal).toBeLessThan(1e100);
+  // au bout d'un mois sans pilote, il reste à acheter à chaque visite, et le jeu n'est pas fini
+  for (let day = 0; day < 30; day++) expect(month.steps.filter((s) => s.id && Math.floor(s.at / 1440) === day).length, `jour ${day + 1}`).toBeGreaterThanOrEqual(60);
+  expect(last.earnedHere).toBeLessThan(AIRPORTS.megahub.goal);
 });
 
 test('les missions tombent à chaque visite au début, puis ralentissent sans jamais se bloquer', () => {
   const perDay = (gains: typeof calm.gains, day: number) => gains.filter((g) => g.from === 'mission' && Math.floor(g.at / 24) === day).length;
   for (const { gains } of [calm, busy]) for (let day = 0; day < 7; day++) {
-    // par visite : deux à six
-    expect(perDay(gains, day) / 5, `jour ${day + 1}`).toBeGreaterThanOrEqual(2);
-    expect(perDay(gains, day) / 5, `jour ${day + 1}`).toBeLessThanOrEqual(6);
+    // par visite : deux à six, puis au moins une ; un peu plus le jour où l'on arrive au grand hub
+    expect(perDay(gains, day) / 5, `jour ${day + 1}`).toBeGreaterThanOrEqual(day < 5 ? 2 : 1);
+    expect(perDay(gains, day) / 5, `jour ${day + 1}`).toBeLessThanOrEqual(7);
   }
   for (let day = 7; day < 30; day++) expect(perDay(calm.gains, day), `jour ${day + 1}`).toBeGreaterThanOrEqual(1);
 });
@@ -109,13 +124,12 @@ test('les étoiles : la première le premier jour, la deuxième en quelques jour
     expect(when(busy.gains, award, 3), award).toBe(Infinity);
   }
   expect(when(calm.gains, 'takeoffs', 1)).toBeLessThan(4);
-  for (const award of ['pax', 'flights', 'earned', 'service', 'team', 'takeoffs'] as const) {
+  for (const award of ['airports', 'shops', 'team'] as const) {
     expect(when(calm.gains, award, 3), award).toBeGreaterThan(10);
     expect(when(calm.gains, award, 3), award).toBeLessThan(30);
   }
-  // les deux derniers aéroports n'existent pas encore
-  expect(AWARDS.airports.steps[2]).toBe(6);
-  expect(when(calm.gains, 'airports', 3)).toBe(Infinity);
+  // un mois ne suffit pas pour tout : il reste de quoi revenir
+  for (const award of ['pax', 'flights', 'earned', 'service', 'takeoffs'] as const) expect(when(calm.gains, award, 3), award).toBe(Infinity);
 });
 
 test('les boosts aident sans vider le jeu, et « maintenant » ne bat jamais « deux heures »', () => {

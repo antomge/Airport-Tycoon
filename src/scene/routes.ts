@@ -1,4 +1,4 @@
-import type { AirportId, PlaneId, ServiceId, ShopId } from '../sim/types.ts';
+import type { AirportId, ElementId, PlaneId, ServiceId, ShopId } from '../sim/types.ts';
 import { hub } from './plans/hub.ts';
 import { international } from './plans/international.ts';
 import { line } from './plans/line.ts';
@@ -19,8 +19,31 @@ export interface StandPlan {
   taxi?: number;
   /** longue voie : part du chemin où il s'arrête en repartant, le temps que la piste se libère */
   hold?: number;
-  /** bouts mobiles des passerelles, quand il y en a plusieurs : le point fixe, et l'axe où ils s'avancent */
-  cabs?: { at: Pt; along: 'x' | 'y' }[];
+  /** bouts mobiles des passerelles, quand il y en a plusieurs : le point fixe, et l'axe où ils s'avancent. 'u' : de gauche à droite à l'écran, 'v' : de droite à gauche. */
+  cabs?: { at: Pt; along: 'x' | 'y' | 'u' | 'v' }[];
+}
+/**
+ * Navette automatique entre deux quais, sur des voies droites et parallèles, une rame par voie. Ceux que le service `needs` a servis
+ * suivent `after[needs]` jusqu'au quai, y attendent la prochaine rame, montent, descendent à l'autre bout et repartent par `out`.
+ */
+export interface MetroPlan {
+  needs: ServiceId;
+  /** sens des voies */
+  along: 'x' | 'y';
+  /** hauteur du quai et du tablier */
+  z: number;
+  /** par voie : son axe (l'autre coordonnée), les places où l'on attend au départ, et celles où l'on patiente en descendant */
+  tracks: { axis: number; wait: Pt[]; land: Pt[] }[];
+  /** où s'arrête la tête de la rame, au quai de départ puis au quai d'arrivée */
+  from: number;
+  to: number;
+  /** secondes de trajet, et d'arrêt à chaque quai */
+  ride: number;
+  stay: number;
+  /** voitures par rame à chaque stade, de 0 à 5 */
+  cars: number[];
+  /** du quai d'arrivée vers le service suivant */
+  out: Pt[];
 }
 export interface AirportPlan {
   /** taille de la carte, et pixel où se trouve le point (0, 0, 0) */
@@ -55,8 +78,8 @@ export interface AirportPlan {
   bend?: { north: Pt; west: Pt; air(x: number, y: number): boolean };
   /** chemin de la porte de la piste au couloir, pour les avions sans passerelle (tout droit par défaut) */
   foot?: Pt[];
-  /** ce qui est sur le plancher du terminal, quand il n'est pas rectangulaire */
-  floor?(x: number, y: number): boolean;
+  /** ce qui est sur le plancher du terminal, quand il n'est pas rectangulaire ; un nombre donne la hauteur d'un quai ou d'une rampe */
+  floor?(x: number, y: number): boolean | number;
   /** points de passage juste avant une file */
   before?: Partial<Record<ServiceId, Pt[]>>;
   /** points de passage juste après un service ('land' : à la descente d'avion) */
@@ -74,6 +97,14 @@ export interface AirportPlan {
   staff: { at: Pt; needs: ServiceId | ShopId; look: number; from?: number; to?: number }[];
   street: { in: Pt[]; out: Pt[] };
   belt?: { path: Pt[]; needs: ServiceId };
+  /** le train entre les terminaux */
+  metro?: MetroPlan;
+  /** une boutique se visite juste avant ce service, ou à la toute fin ('end') : par défaut, avant l'embarquement au départ, et d'abord à l'arrivée */
+  when?: Partial<Record<ShopId, ServiceId | 'end'>>;
+  /** boutiques dont on ne revient pas : l'hôtel garde ses clients */
+  stays?: ShopId[];
+  /** point qui représente un élément (repère de goulot, étincelles), quand ce n'est ni sa file ni sa vitrine */
+  spots?: Partial<Record<ElementId, Pt>>;
   /** tournée des chariots à bagages */
   train?: { path: Pt[]; needs: ServiceId };
   /** axe des deux voies de la route */

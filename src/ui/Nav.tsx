@@ -1,17 +1,18 @@
 /** Les cinq onglets : en bas sur téléphone, à gauche sur grand écran. */
 import type { View } from '../app/types.ts';
 import { TEAM } from '../content/team.ts';
-import { airportOf, costOf, elementOf, takeOffAdvised, teamCost, teamOpen } from '../sim/index.ts';
+import { airportOf, autoOn, costOf, elementOf, takeOffAdvised, teamCost, teamOpen } from '../sim/index.ts';
 import { useEnv, useShown } from './env.ts';
 import { Icon } from './parts.tsx';
+import { tends } from './pilot.ts';
 import { TABS, TAB_OF, isLocked, type TabId } from './tabs.ts';
 
-/** Ce que les onglets signalent : une nouveauté à portée de bourse, le bon moment pour s'envoler, et l'endroit du goulot. */
+/** Ce que les onglets signalent : une nouveauté à portée de bourse, le bon moment pour s'envoler, et l'endroit du goulot. Rien de ce que le pilote fait déjà. */
 function signs({ state, alert }: View) {
-  const opens = (id: TabId) => airportOf(state).elements.some((e) =>
+  const opens = (id: TabId) => !tends(state, id) && airportOf(state).elements.some((e) =>
     TAB_OF[e.family] === id && !state.levels[e.id] && costOf(state, e.id, 1) <= state.cash);
-  const team = teamOpen(state) && Object.values(TEAM).some(({ id }) => !state.team[id] && teamCost(state, id) <= state.cash);
-  return { shops: opens('shops'), planes: opens('planes'), team, flight: takeOffAdvised(state), teamShut: isLocked('team', state), flightShut: isLocked('flight', state), slow: alert && TAB_OF[elementOf(state, alert).family] };
+  const team = teamOpen(state) && !tends(state, 'team') && Object.values(TEAM).some(({ id }) => !state.team[id] && teamCost(state, id) <= state.cash);
+  return { shops: opens('shops'), planes: opens('planes'), team, flight: takeOffAdvised(state) && !autoOn(state, 'fly'), teamShut: isLocked('team', state), flightShut: isLocked('flight', state), slow: alert && !autoOn(state, 'build') && TAB_OF[elementOf(state, alert).family] };
 }
 
 /** `seen` : le conseil de s'envoler a déjà été vu, inutile d'insister. */

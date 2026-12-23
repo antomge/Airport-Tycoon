@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
+import type { SoundId } from '../audio/types.ts';
 import type { AirportId, ElementId, GameState } from '../sim/types.ts';
 import { mountUI } from './App.tsx';
 import { demoStore, type DemoOptions, type DemoStore } from './demoStore.ts';
@@ -34,10 +35,14 @@ export function setup() {
     page: () => root,
     mount(o: DemoOptions = {}) {
       const store = demoStore({ ...o, state: { tutorialStep: GUIDE_END, ...o.state } });
-      const onFocus = vi.fn<(id: ElementId) => void>(), onInsets = vi.fn();
+      const onFocus = vi.fn<(id: ElementId) => void>(), onInsets = vi.fn(), onSound = vi.fn<(id: SoundId) => void>();
       let ui = { select: (_: ElementId) => {}, collect: () => {} };
-      act(() => { ui = mountUI(root, store, { base: './', onFocus, onInsets }); });
-      return { store, onFocus, onInsets, ui };
+      act(() => { ui = mountUI(root, store, { base: './', onFocus, onInsets, onSound }); });
+      return {
+        store, onFocus, onInsets, ui,
+        /** les effets demandés depuis la dernière lecture */
+        heard: () => onSound.mock.calls.splice(0).map(([id]) => id),
+      };
     },
     dialog: () => root.querySelector<HTMLElement>('[role=dialog]'),
     actions: () => all('.actions .btn'),

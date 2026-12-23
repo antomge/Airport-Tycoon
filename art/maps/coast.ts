@@ -30,12 +30,12 @@ export function palm(m: Model, s = 1): void {
   });
 }
 
-function sailboat(m: Model, c: string): void {
+export function sailboat(m: Model, c: string): void {
   m.ext('z', [[-8, -2.4], [5, -2.4], [9.4, 0], [5, 2.4], [-8, 2.4]], 0, 2.6, M('#fbfaff', { tex: (_x, _y, z, _nx, _ny, nz) => nz > .9 ? C.wood.r : z < 1 ? ramp(c) : undefined }));
   m.box(-.4, -.3, 2.6, .4, .3, 25, C.steel);
   m.ext('y', [[-.8, 4], [-.8, 24], [-8, 4.6]], -.4, .4, M('#fbfaff')); m.ext('y', [[1, 4], [1, 21], [8, 4]], -.4, .4, M(c, { tex: (_x, _y, z) => mod(z, 6) < 2.4 ? r.white : undefined }));
 }
-function motorboat(m: Model, c: string): void {
+export function motorboat(m: Model, c: string): void {
   m.ext('z', [[-7, -2.6], [4, -2.6], [8.4, 0], [4, 2.6], [-7, 2.6]], 0, 3, M('#fbfaff', { tex: (_x, _y, z, _nx, _ny, nz) => nz < .9 && z < 1.4 ? ramp(c) : undefined }));
   m.box(-4, -1.8, 3, 2, 1.8, 5.6, M('#fbfaff', { tex: (_x, _y, z, _nx, _ny, nz) => nz < .9 && z > 3.8 ? r.dglass : undefined }));
 }

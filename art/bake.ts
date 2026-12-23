@@ -15,6 +15,7 @@ import { megahub } from './maps/megahub.ts';
 import { national } from './maps/national.ts';
 import { regional } from './maps/regional.ts';
 import { GLYPH_NAMES, glyph, person, type Look, type PersonSprites } from './people.ts';
+import { metroCar } from './metro.ts';
 import { plane, PLANES, vip } from './planes.ts';
 import { turned } from './kit.ts';
 import { png } from './png.ts';
@@ -62,16 +63,26 @@ export class Sheet {
   }
 }
 
-/** range des rectangles en étagères, renvoie la hauteur utilisée */
+/** range des rectangles au plus bas, le long d'une ligne d'horizon : on essaie quelques ordres et on garde le plus compact. Renvoie la hauteur utilisée. */
 function pack(rects: Rect[], width: number): number {
-  let x = 0, y = 0, shelf = 0;
-  for (const r of [...rects].sort((a, b) => b.h - a.h)) {
-    if (x + r.w > width) { x = 0; y += shelf; shelf = 0; }
-    r.x = x; r.y = y;
-    x += r.w;
-    shelf = Math.max(shelf, r.h);
+  const orders = [(a: Rect, b: Rect) => b.h - a.h || b.w - a.w, (a: Rect, b: Rect) => b.w * b.h - a.w * a.h, (a: Rect, b: Rect) => Math.max(b.w, b.h) - Math.max(a.w, a.h), (a: Rect, b: Rect) => b.w + b.h - a.w - a.h], heights = orders.map((o) => settle(rects, width, o)), best = heights.indexOf(Math.min(...heights));
+  return best === orders.length - 1 ? heights[best]! : settle(rects, width, orders[best]!);
+}
+function settle(rects: Rect[], width: number, order: (a: Rect, b: Rect) => number): number {
+  const top = new Int32Array(width);
+  let height = 0;
+  for (const r of [...rects].sort(order)) {
+    let best = 1e9, at = 0;
+    for (let x = 0; x + r.w <= width; x++) {
+      let y = 0, last = x;
+      for (let i = x; i < x + r.w; i++) if (top[i]! >= y) { y = top[i]!; last = i; if (y >= best) break; }
+      if (y < best) { best = y; at = x; } else x = last; // tant que cette colonne est dessous, rien de mieux
+    }
+    r.x = at; r.y = best;
+    top.fill(best + r.h, at, at + r.w);
+    height = Math.max(height, best + r.h);
   }
-  return y + shelf;
+  return height;
 }
 
 const mapDepth = (z: number) => (z + 4) * 2;
@@ -171,6 +182,7 @@ export const STAFF: Look[] = [
 ];
 export const WALKERS = 16;
 
+const twin = (name: string, yaw: number): boolean => (name === 'widebody' || name === 'superjumbo' || name === 'supersonic') && yaw > 6 && yaw % 2 === 1;
 function sprites(): Record<string, Sprite> {
   const out: Record<string, Sprite> = {};
   const model = (f: (m: Model) => void) => { const m = new Model(); f(m); return m; };
@@ -178,7 +190,8 @@ function sprites(): Record<string, Sprite> {
     const m = plane(spec, f * Math.PI / 4), size = Math.ceil(Math.max(spec.L, spec.span) * .75 + 24);
     // un avion ne tourne pas plus que la direction de ses places
     const most = Math.round(Math.max(...Object.values(PLANS).flatMap((p) => p.stands.filter((s) => s.plane === name).map((s) => s.yaw ?? quarter))) / (2 * Math.PI) * YAWS);
-    for (let y = 0; y <= most; y++) for (let p = 0; p < (y ? 1 : 4); p++) out[`${name}.${y}.${p}.${f}`] = sprite(m, { yaw: y * 2 * Math.PI / YAWS, pitch: p / 16, size });
+    // au-delà de 45°, un gros avion ne tourne plus que d'un cran sur deux : l'image voisine sert aux deux
+    for (let y = 0; y <= most; y++) if (!twin(name, y)) for (let p = 0; p < (y ? 1 : 4); p++) out[`${name}.${y}.${p}.${f}`] = sprite(m, { yaw: y * 2 * Math.PI / YAWS, pitch: p / 16, size });
   }
   ['#ff6d57', '#f8f6f1', '#4b93e6', '#ffc93a'].forEach((c, i) => [0, 1].forEach((d) => { out[`car${i}.${d}`] = sprite(CAR.car(c), { yaw: d * Math.PI, size: 26 }); }));
   const gold = vip();
@@ -187,6 +200,9 @@ function sprites(): Record<string, Sprite> {
   [false, true].forEach((long, i) => { out[`shuttle${i}.0`] = sprite(CAR.shuttle(long), { size: 44 }); });
   out.cab = sprite(model(cab), { size: 30 });
   out.caby = sprite(model((m) => turned(m, 0, 0, 0, cab)), { size: 30 });
+  // embouts des passerelles de face, puis les voitures du train automatique
+  out.cabu = sprite(model(cab), { yaw: Math.PI * .75, size: 30 }); out.cabv = sprite(model(cab), { yaw: -Math.PI / 4, size: 30 });
+  for (const look of [0, 1]) for (const kind of [0, 1, 2, 3]) { const car = metroCar(look, kind); out[`metro${look}${kind}.x`] = sprite(car, { size: 36 }); out[`metro${look}${kind}.y`] = sprite(car, { yaw: quarter, size: 36 }); }
   [0, 1].forEach((d) => { out[`bus.${d}`] = sprite(CAR.bus(), { yaw: d * Math.PI, size: 42 }); });
   [CAR.tug(), CAR.cart(0), CAR.cart(1)].forEach((m, i) => [0, 1, 2, 3].forEach((d) => { out[`train${i}.${d}`] = sprite(m, { yaw: d * quarter, size: 20 }); }));
   ['#ff6d57', '#4b93e6', '#ffc93a', '#8c5bb5', '#ad7446', '#1fb3a7'].forEach((c, i) => { out[`bag${i}`] = sprite(model((m) => P.suitcase(m, M(c))), { size: 12 }); });
@@ -212,7 +228,7 @@ function sprites(): Record<string, Sprite> {
 
 /** embout mobile de la passerelle : cabine blanche et soufflet sombre côté avion */
 function cab(m: Model): void {
-  m.box(-8, -4.4, 9.8, 0, 4.4, 18.6, M('#f4f7fb', { tex: (x, _y, z, _nx, ny, nz) => nz > .9 ? (x < -5.4 ? r.ink : undefined) : x < -5.4 ? (Math.floor(x * 1.2) & 1 ? r.ink : r.dark) : ny > .9 && z > 12 && z < 17 ? r.glass : undefined }));
+  m.box(-8, -4.4, 9.8, 0, 4.4, 18.6, M('#f4f7fb', { tex: (x, _y, z, _nx, ny, nz) => nz > .9 ? (x < -5.4 ? r.ink : undefined) : x < -5.4 ? (Math.floor(x * 1.2) & 1 ? r.ink : r.dark) : Math.abs(ny) > .9 && z > 12 && z < 17 ? r.glass : undefined }));
   m.box(-9.6, -4.8, 9.4, -8, 4.8, 19, C.ink);
 }
 /** la valise coincée : plus grosse que les autres, elle clignote en clair */
@@ -268,6 +284,7 @@ function bakeSprites(): { atlas: string; rects: Record<string, SpriteRect> } {
   }
   const width = 1024, height = pack(drawn.map((d) => d.rect), width), sheet = new Sheet(width, height);
   for (const { rect, pts, step } of drawn) for (let i = 0; i < pts.length; i += step) sheet.put(rect.x + pts[i]! - rect.ox, rect.y + pts[i + 1]! - rect.oy, step === 4 ? pts[i + 3]! : 0, 0, step === 4 ? (pts[i + 2]! + 4) * 4 : 16);
+  for (const name of Object.keys(PLANES)) for (let y = 1; rects[`${name}.${y + 1}.0.0`]; y++) if (twin(name, y)) for (const end of ['', '.sh']) rects[`${name}.${y}.0.0${end}`] = rects[`${name}.${y + 1}.0.0${end}`]!;
   return { atlas: save('atlas', png(sheet.a, width, height, 3)), rects };
 }
 
