@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { View } from '../app/types.ts';
 import type { Lang } from '../content/i18n.ts';
-import { blockerOf, costOf, countFor, elementOf, gainOf, milestone, nextMilestone } from '../sim/index.ts';
+import { blockersOf, costOf, countFor, elementOf, gainOf, milestone, nextMilestone } from '../sim/index.ts';
 import type { ElementDef } from '../sim/types.ts';
 import { count, price, rate } from './format.ts';
 import { useEnv, useShown } from './env.ts';
@@ -38,11 +38,13 @@ export function offerOf(o: { level: number; n: number; cost: number; gain: numbe
 /** Tout ce que la fiche montre, déjà arrondi : tant que rien de ceci ne change, elle n'est pas redessinée. */
 function shownOf({ state, flow, alert, qty }: View, { id, family }: ElementDef, lang: Lang) {
   const level = state.levels[id] ?? 0, n = countFor(state, id, qty), gain = gainOf(state, id, n), idle = family === 'service' && gain < NOTHING;
-  const first = idle ? blockerOf(state, flow, id) : null;
+  const held = idle ? blockersOf(state, flow, id) : null, first = held?.steps[0] ?? null;
   return {
     ...offerOf({ level, n, cost: costOf(state, id, n), gain, idle }, state.cash, lang), slow: alert === id,
-    /** pourquoi l'achat ne rapporte rien : ce qu'il faut améliorer d'abord, ou en même temps si les deux sont à égalité */
-    first, tied: first !== null && flow.load[id] === 1, planes: first !== null && elementOf(state, first).family === 'plane',
+    /** pourquoi l'achat ne rapporte rien : ce qu'il faut améliorer d'abord */
+    first, planes: first !== null && elementOf(state, first).family === 'plane',
+    /** étapes à égalité avec celle-ci, à améliorer avec elle ; 0 : elle n'a qu'à attendre */
+    tied: held?.tied ? held.steps.length : 0,
     does: family === 'service' ? count(flow.capacity[id] ?? 0, lang) : rate(flow.byElement[id] ?? 0, lang),
   };
 }
@@ -90,7 +92,7 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
         <BuyButton id={id} offer={shown} verb={tr('buy.open')} label={tr(level === 0 ? 'buy.openLabel' : 'buy.upLabel', { name })} buy={buy} missing={missing} />
         {slow && <span class="slow px" data-guide="slow" aria-hidden="true"><i>!</i>{tr('row.slow')}</span>}
       </>}
-      more={level > 0 && <>{shown.first ? tr(shown.tied ? 'row.tie' : 'row.first', { name: nameOf(shown.first) }) : tr(`about.${id}`)} {tr('row.next', { level: next })}</>}>
+      more={level > 0 && <>{shown.first ? tr(shown.tied > 1 ? 'row.tieMany' : shown.tied ? 'row.tie' : 'row.first', { name: nameOf(shown.first), n: shown.tied }) : tr(`about.${id}`)} {tr('row.next', { level: next })}</>}>
       {level === 0 ? (
         <>
           <span class="about">{tr(`about.${id}`)}</span>
@@ -105,7 +107,7 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
           </span>
           {/* sans gain, le prochain palier attendra : sa place sert à dire pourquoi */}
           {shown.first ? (
-            <Wait>{shown.planes ? tr(shown.tied ? 'row.tiedPlanes' : 'row.waitsPlanes') : tr(shown.tied ? 'row.tied' : 'row.waits', { name: shortOf(shown.first) })}</Wait>
+            <Wait>{shown.tied > 1 ? tr('row.tiedMany', { n: shown.tied }) : shown.planes ? tr(shown.tied ? 'row.tiedPlanes' : 'row.waitsPlanes') : tr(shown.tied ? 'row.tied' : 'row.waits', { name: shortOf(shown.first) })}</Wait>
           ) : (
             <span class="track-line">
               <span class="bar" aria-hidden="true"><i style={{ transform: `scaleX(${level / next})` }} /></span>

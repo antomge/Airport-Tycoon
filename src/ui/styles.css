@@ -127,7 +127,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .act-text > b { display: block; font-size: 1.0625rem; line-height: 1.2; font-weight: 800; white-space: nowrap; }
 .act .time { grid-column: 1 / -1; height: .375rem; margin-top: .25rem; background: var(--sun-d); }
 .act .time i { display: block; height: 100%; background: #fff; transform-origin: 0 0; transition: transform 1s linear; }
-.act.won { padding-bottom: .5rem; background: var(--navy); color: #fff; pointer-events: none; }
+/* retient les touchers : le second d'un double toucher ouvrirait une fiche de la carte */
+.act.won { padding-bottom: .5rem; background: var(--navy); color: #fff; touch-action: manipulation; }
 .act.won b { color: #ffe08a; }
 .act.gone { animation: leave .25s ease-in both; }
 

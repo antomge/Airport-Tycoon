@@ -67,13 +67,13 @@ function Team() {
   );
 }
 
-/** Une phrase courte. Dans les services, elle nomme toujours ce qui fera gagner plus, et la toucher y conduit. */
+/** Une phrase courte. Dans les services, elle dit toujours ce qui fera gagner plus, et la toucher y conduit. */
 function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
   const { store, airport, tr, shortOf } = useEnv();
-  const { slow, next, twin, home } = useShown(store, (v) => {
+  const { slow, next, other, n, home, planes } = useShown(store, (v) => {
     if (v.state.airport !== airport) return null;
-    const { next, twin } = nextUp(v);
-    return { slow: v.alert, next, twin, home: next && TAB_OF[elementOf(v.state, next).family] };
+    const steps = nextUp(v), [next, other] = steps, last = steps.at(-1), tabOf = (id?: ElementId) => id && TAB_OF[elementOf(v.state, id).family];
+    return { slow: v.alert, next, other, n: steps.length, home: tabOf(next), planes: tabOf(last) === 'planes' };
   }) ?? {};
   if (slow && (tab === 'services' || tab === home)) {
     return (
@@ -83,11 +83,14 @@ function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
       </button>
     );
   }
-  if (tab === 'services' && next) {
+  if (tab === 'services' && next && n) {
+    const name = shortOf(next);
     return (
       <button type="button" class="hint next" data-guide="next" onClick={() => onShow(next)}>
         <i class="px go" aria-hidden="true" />
-        <span>{home === 'planes' ? tr('hint.planesNext') : twin ? tr('hint.both', { name: shortOf(next), other: shortOf(twin) }) : tr('hint.next', { name: shortOf(next) })}</span>
+        <span>{n === 1 ? tr(planes ? 'hint.planesNext' : 'hint.next', { name })
+          : n === 2 ? (planes || !other ? tr('hint.bothPlanes', { name }) : tr('hint.both', { name, other: shortOf(other) }))
+            : tr(planes ? 'hint.allPlanes' : 'hint.all', { n: planes ? n - 1 : n })}</span>
       </button>
     );
   }

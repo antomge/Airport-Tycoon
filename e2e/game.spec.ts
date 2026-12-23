@@ -138,11 +138,26 @@ test('recrute un responsable', async ({ page }) => {
   await expect(page.locator('.list')).toContainText(/Niv\.\s1/);
 });
 
-test('petite action : le bouton donne sa récompense une seule fois', async ({ page }) => {
-  await saved(page, 'regional', 20, 0, 1000, { event: { kind: 'vip', left: 20 } });
+/** « 46,1 M$ » → 46 100 000 */
+const dollars = (text: string | null) => {
+  const [, n, unit = ''] = text!.match(/([\d\s.,]+?)\s*(k|M|Md|T)?\$/)!;
+  return Number(n!.replace(/\s/g, '').replace(',', '.')) * { '': 1, k: 1e3, M: 1e6, Md: 1e9, T: 1e12 }[unit]!;
+};
+
+test('petite action : un double toucher donne la récompense une fois, et ne traverse pas jusqu’à la carte', async ({ page }) => {
+  await saved(page, 'national', 20, 0, 1000, { event: { kind: 'vip', left: 20 } });
   await open(page);
-  await page.locator('.act[data-action="vip"]').click();
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.locator('#tab-planes').click();
+  const act = page.locator('.act[data-action="vip"]'), gift = dollars(await act.locator('b').textContent()), { x, y, width, height } = (await act.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await page.waitForTimeout(120);
+  await page.mouse.click(x + width / 2, y + height / 2);
   await expect(page.locator('.act.won')).toBeVisible();
+  const cash = dollars(await page.locator('.purse b').first().textContent());
+  expect(cash / gift).toBeGreaterThan(.99);
+  expect(cash / gift).toBeLessThan(1.5);
+  await expect(page.locator('#tab-planes')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.act')).toHaveCount(0, { timeout: 4000 });
 });
 
@@ -170,11 +185,36 @@ test('une partie de la première version s’ouvre sans rien perdre', async ({ p
   await expect(row(page, 'gate')).toContainText(/Niv\.\s51/);
 });
 
+/** textes dessinés hors de leur bouton, de leur fiche ou de leur pastille */
+const spilled = (page: Page) => page.evaluate(() => {
+  const out: string[] = [], walk = document.createTreeWalker(document.querySelector('.ui')!, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const el = n.parentElement!, frame = el.closest('.buy, .purse, .goal-bar, .nav button, .info, .hint, .qty button, .act, .wait')?.getBoundingClientRect();
+    if (!frame || !n.textContent!.trim() || el.closest('.sr, .cheer') || getComputedStyle(el).visibility === 'hidden') continue;
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    const t = r.getBoundingClientRect();
+    if (t.width && (t.left < frame.left - 1 || t.right > frame.right + 1)) out.push(`${n.textContent} (${Math.round(t.left)}-${Math.round(t.right)} dans ${Math.round(frame.left)}-${Math.round(frame.right)})`);
+  }
+  return out;
+});
+
 test('tient à l’écran avec les plus grands nombres du jeu', async ({ page }) => {
-  await saved(page, 'national', 200, 9.87e26, 4e10, { team: { services: 40, shops: 40, runway: 40 } });
+  // objectif déjà rempli : sinon sa fenêtre s'ouvrirait en plein milieu
+  await saved(page, 'national', 200, 9.87e26, 4e18, { team: { services: 40, shops: 40, runway: 40 } });
   await open(page);
-  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.hud *, .nav *, .row *')].filter((e) => !e.closest('.sr') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.className));
-  expect(cut).toEqual([]);
+  for (const tab of ['services', 'shops', 'planes', 'team']) {
+    await page.locator(`#tab-${tab}`).click();
+    for (const qty of await page.locator('.qty button').all()) {
+      await qty.click();
+      expect(await spilled(page), tab).toEqual([]);
+    }
+    expect(await spilled(page), tab).toEqual([]);
+  }
+  // le contrôle voit bien un débordement quand il y en a un
+  await page.addStyleTag({ content: '.purse b, .info .name, .buy b { font-size: 60px !important; }' });
+  expect((await spilled(page)).length).toBeGreaterThan(0);
+  await page.addStyleTag({ content: '.purse b, .info .name, .buy b { font-size: inherit !important; }' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 

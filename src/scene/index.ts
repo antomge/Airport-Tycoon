@@ -173,7 +173,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     gliding = moved;
     clock += still ? 0 : dt;
     if (still && !moved && !dirty) return;
-    life.update(still ? 0 : dt, input, gap);
+    life.update(still ? 0 : dt, input);
     paint();
   }
 

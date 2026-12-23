@@ -1,5 +1,5 @@
 import { createStore } from './app/store.ts';
-import { prepare } from './app/trial.ts';
+import { arrival } from './app/trial.ts';
 import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
 import { webPlatform } from './platform/web.ts';
@@ -13,10 +13,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = docu
 
 // Une version d'essai commence plus loin, dans une partie à part : la vraie sauvegarde n'est ni lue ni touchée.
 const start = Object.values(AIRPORTS).find((a) => a.id === import.meta.env.VITE_START)?.id;
-const platform = webPlatform(start && `essai-${start}`);
-// sans stockage, l'essai commence simplement au début
-if (start) await prepare(platform, start).catch(() => {});
-const store = createStore(platform);
+const store = createStore(webPlatform(start && `essai-${start}`), start && ((now) => arrival(start, now)));
 await store.start();
 
 let scene: SceneHandle | null = null;
@@ -35,8 +32,8 @@ canvas.after(note);
 const ready = (ok: boolean) => { note.hidden = ok; canvas.hidden = !ok; };
 
 function show(): void {
-  const { state, flow, alert, settings } = store.get();
-  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, event: state.event, rush: state.rush > 0, reducedMotion: settings.reducedMotion, eco: settings.eco });
+  const { state, flow, alert, collected, settings } = store.get();
+  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, event: state.event, collected, rush: state.rush > 0, reducedMotion: settings.reducedMotion, eco: settings.eco });
   const text = t(settings.lang, 'scene.none');
   if (note.textContent !== text) note.textContent = text;
 }

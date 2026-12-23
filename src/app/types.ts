@@ -17,6 +17,8 @@ export interface View {
   settings: Settings;
   qty: Qty;
   offline: OfflineReport | null;
+  /** petites actions réussies depuis l'ouverture du jeu : quand il augmente, le joueur vient d'en faire une */
+  collected: number;
   save: SaveStatus;
 }
 

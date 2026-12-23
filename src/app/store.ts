@@ -20,11 +20,13 @@ function merge(a: OfflineReport | null, b: OfflineReport): OfflineReport {
   };
 }
 
-export function createStore(p: Platform): Store {
-  let state: GameState = createState(p.now());
+/** `fresh` : la partie d'un nouveau joueur, et celle qu'on retrouve après avoir tout effacé. */
+export function createStore(p: Platform, fresh: (now: number) => GameState = createState): Store {
+  let state: GameState = fresh(p.now());
   let settings: Settings = { lang: p.language(), reducedMotion: p.prefersReducedMotion(), eco: false };
   let qty: Qty = 1;
   let report: OfflineReport | null = null;
+  let collected = 0;
   let status: SaveStatus = 'ok';
 
   let claim: Claim | null = null;
@@ -49,7 +51,7 @@ export function createStore(p: Platform): Store {
     if (view) return view;
     const flow = computeFlow(state);
     alert = alertOf(state, flow, alert);
-    return (view = { state, flow, alert, settings, qty, offline: report, save: status });
+    return (view = { state, flow, alert, settings, qty, offline: report, collected, save: status });
   };
   const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
   const setStatus = (next: SaveStatus) => { if (status !== next) { status = next; emit(); } };
@@ -164,7 +166,7 @@ export function createStore(p: Platform): Store {
         settings = file.settings;
         unsaved = false;
       } else if (!file && !keepMemory && !hasGame) {
-        state = createState(p.now());
+        state = fresh(p.now());
       }
       report = null;
       status = 'ok';
@@ -226,7 +228,7 @@ export function createStore(p: Platform): Store {
     }),
     reset: () => life(async () => {
       if (!running) return;
-      state = createState(p.now());
+      state = fresh(p.now());
       alert = null;
       report = null;
       emit();
@@ -268,6 +270,7 @@ export function createStore(p: Platform): Store {
       const done = running ? collect(state) : null;
       if (!done) return null;
       state = done.state;
+      collected++;
       emit();
       return { kind: done.kind, cash: done.cash };
     },

@@ -8,6 +8,8 @@ export interface SceneInput {
   alert: ElementId | null;
   /** petite action à montrer et à toucher */
   event: GameState['event'];
+  /** augmente quand le joueur réussit une petite action ; sinon, elle a simplement expiré */
+  collected: number;
   /** revenus doublés : la carte s'anime */
   rush: boolean;
   reducedMotion: boolean;

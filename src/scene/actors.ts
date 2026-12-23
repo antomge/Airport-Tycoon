@@ -51,6 +51,7 @@ export class Life {
   /** l'avion VIP : `t` depuis son approche (négatif = attend la piste), `gone` depuis son départ */
   private vip: { t: number; gone: number } | null = null;
   private event: { kind: EventKind; left: number } | null = null;
+  private collected = 0;
   private coach: Vehicle | null = null;
   /** la file du car peut entrer */
   private invited = false;
@@ -98,13 +99,12 @@ export class Life {
   /** personnes debout dans la file, sans celles qui marchent encore vers elle */
   queueLength(s: ServiceId): number { return this.queues.get(s)?.line.filter((w) => { const to = w.path.at(-1); return !to || Math.hypot(to[0] - w.x, to[1] - w.y) < 7; }).length ?? 0; }
 
-  /** `gap` : temps vraiment écoulé depuis l'image d'avant, plus long que `dt` quand le jeu était caché */
-  update(dt: number, input: SceneInput, gap = dt): void {
+  update(dt: number, input: SceneInput): void {
     if (this.input && !this.quiet && !input.reducedMotion) this.cheer(this.input.levels, input.levels);
     this.input = input;
     this.t += dt;
     this.busy = Math.max(0, this.busy - dt);
-    this.follow(input, gap);
+    this.follow(input);
     if (this.event?.kind !== 'bag') this.belt += dt;
     if (this.vip) this.flyVip(this.vip, dt);
     for (const r of this.road) drive(r, dt, this.random);
@@ -124,12 +124,13 @@ export class Life {
 
   /* ---------- petites actions ---------- */
 
-  private follow(input: SceneInput, gap: number): void {
-    const next = input.event, was = this.event;
+  private follow(input: SceneInput): void {
+    const next = input.event, was = this.event, done = input.collected > this.collected;
+    this.collected = input.collected;
     this.event = next && { ...next };
     if (was && (!next || next.kind !== was.kind || next.left > was.left + .5)) {
-      // elle s'arrête avant l'heure : le joueur l'a faite. Sinon, ou si le jeu était caché, elle s'en va sans rien dire.
-      this.finish(was.kind, was.left - gap > .5, input.reducedMotion);
+      // expirée, elle s'en va sans rien dire
+      this.finish(was.kind, done, input.reducedMotion);
     } else if (was || !next) return;
     if (next) this.begin(next.kind, input.reducedMotion || this.quiet || EVENTS[next.kind].stays - next.left > 1.5, input.reducedMotion);
   }

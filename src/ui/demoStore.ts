@@ -18,7 +18,7 @@ export interface DemoStore extends Store {
 export function demoStore(o: DemoOptions = {}): DemoStore {
   let state: GameState = { ...createState(0), ...o.state };
   let settings: Settings = { lang: 'fr', reducedMotion: false, eco: false, ...o.settings };
-  let qty: Qty = o.qty ?? 1, offline = o.offline ?? null, save: SaveStatus = o.save ?? 'ok';
+  let qty: Qty = o.qty ?? 1, offline = o.offline ?? null, save: SaveStatus = o.save ?? 'ok', collected = 0;
   let view: View | null = null, alert: View['alert'] = null, timer: ReturnType<typeof setInterval> | undefined;
   const fns = new Set<() => void>();
   const emit = () => { view = null; for (const fn of [...fns]) fn(); };
@@ -32,7 +32,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
       if (view) return view;
       const flow = computeFlow(state);
       alert = alertOf(state, flow, alert);
-      return (view = { state, flow, alert, settings, qty, offline, save });
+      return (view = { state, flow, alert, settings, qty, offline, collected, save });
     },
     subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },
     async start() { timer ??= setInterval(() => swap(play(state, 0.1)), 100); },
@@ -42,6 +42,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
     collect() {
       const done = collect(state);
       if (!done) return null;
+      collected++;
       swap(done.state);
       return { kind: done.kind, cash: done.cash };
     },

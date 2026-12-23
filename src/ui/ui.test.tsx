@@ -11,6 +11,7 @@ import type { AirportId, ElementId, EventKind, GameState, TeamId } from '../sim/
 import { mountUI } from './App.tsx';
 import { demoStore, type DemoOptions, type DemoStore } from './demoStore.ts';
 import { brief, rate } from './format.ts';
+import { nextUp } from './gain.ts';
 import { GUIDE, GUIDE_END, guideCue, guideStep } from './guide.ts';
 import { HOLD_EVERY_MS, HOLD_WAIT_MS } from './hold.ts';
 import { iconSize } from './layout.ts';
@@ -190,6 +191,32 @@ describe('fiches', () => {
     click(buyButton('checkin'));
     expect($('[data-row=checkin] .wait').textContent).toMatch(/^Attend\s: Porte$/);
     expect($('.hint').textContent).toMatch(/plus.*Porte\.$/);
+  });
+
+  test('à trois services à égalité ou plus : la phrase et les fiches disent de tous les améliorer', () => {
+    // 5 040 partout : 72 × 70, 63 × 80, 84 × 60 et 56 × 90
+    const { store } = mount({ state: { airport: 'regional', cash: 1e15, levels: { ...levels('regional', 90), checkin: 72, baggage: 63, security: 84, gate: 56 } } });
+    const before = store.get().flow.income, wait = (id: string) => $(`[data-row=${id}] .wait`).textContent;
+    expect($('.hint').textContent).toMatch(/les 4 services à égalité/);
+    for (const id of ['checkin', 'baggage', 'security', 'gate']) expect(wait(id)).toBe('À égalité avec 3 autres');
+    expect($('[data-row=checkin] .more, [data-row=checkin]').textContent).not.toContain('les deux');
+    click(buyButton('checkin'));
+    expect($('.hint').textContent).toMatch(/les 3 services à égalité/);
+    expect(wait('checkin')).toMatch(/^Attend\s: Bagages$/);
+    click(buyButton('baggage'));
+    expect($('.hint').textContent).toMatch(/Sûreté et Embarquement/);
+    click(buyButton('security'));
+    expect(store.get().flow.income).toBe(before);
+    click(buyButton('gate'));
+    expect(store.get().flow.income).toBeGreaterThan(before);
+  });
+
+  test('les avions à égalité avec les services : la phrase les nomme aussi', () => {
+    // aérodrome : avions 10 par niveau, accueil 6, bagages 8, porte 12, tous sous le premier palier
+    const { store } = mount({ state: { cash: RICH, levels: { checkin: 5, baggage: 9, gate: 9, vending: 0, tourism: 3 } } });
+    expect($('.hint').textContent).toMatch(/Accueil et tes avions/);
+    expect($('[data-row=checkin] .wait').textContent).toBe('À égalité avec tes avions');
+    expect(store.get().alert).toBeNull();
   });
 
   test('régler le goulot : l’alerte disparaît partout et la fiche le fête', () => {
@@ -399,9 +426,12 @@ describe('fenêtres', () => {
         for (const row of all('.row')) {
           expect(!!row.querySelector('.row-main .wait'), `${airport} ${spread} ${row.dataset.row}`).toBe(!!row.querySelector('.buy[data-idle]'));
         }
-        // ce que nomme la phrase du haut rapporte toujours, sauf quand il faut améliorer deux services à la fois
-        const named = root.querySelector(`[data-guide="buy-${store.get().flow.bottleneck}"]`);
-        if (named && !$('.hint').textContent!.includes(' et ')) expect(named.hasAttribute('data-idle')).toBe(false);
+        // un seul nom dans la phrase du haut : son bouton annonce un gain. Plusieurs : chacun dit qu'il est à égalité.
+        const steps = nextUp(store.get()), rows = steps.map((id) => root.querySelector(`[data-row="${id}"]`)).filter((r) => r !== null);
+        for (const r of rows) {
+          if (steps.length === 1) expect(r.querySelector('.buy[data-idle]')).toBeNull();
+          else expect(r.querySelector('.wait')!.textContent).toMatch(/^À égalité/);
+        }
         act(() => render(null, root));
       }
     }

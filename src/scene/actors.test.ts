@@ -10,7 +10,7 @@ import type { SceneInput } from './types.ts';
 const random = (seed = 1) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 function input(airport: AirportId, level: number, over: Partial<Record<ElementId, number>> = {}, more: Partial<SceneInput> = {}): SceneInput {
   const state = { ...createState(0), airport, levels: { ...Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level])), ...over } };
-  return { airport, levels: state.levels, flow: computeFlow(state), alert: null, event: null, rush: false, reducedMotion: false, eco: false, ...more };
+  return { airport, levels: state.levels, flow: computeFlow(state), alert: null, event: null, collected: 0, rush: false, reducedMotion: false, eco: false, ...more };
 }
 function run(life: Life, i: SceneInput, seconds: number, each?: () => void): void {
   for (let t = 0; t < seconds; t += .05) { life.update(.05, i); each?.(); }
@@ -164,7 +164,7 @@ describe('les petites actions', () => {
     life.settle(i);
     play(life, i, kind, 13);
     const calm = sparks(life);
-    life.update(.05, { ...i, rush: kind === 'rush' });
+    life.update(.05, { ...i, collected: 1, rush: kind === 'rush' });
     expect(sparks(life) - calm).toBe(24);
     expect(life.hotspots()).toEqual([]);
     run(life, i, 25);
@@ -187,13 +187,22 @@ describe('les petites actions', () => {
     expect(life.walkers.some((w) => w.lane === 'coach')).toBe(false);
   });
 
-  it.each(KINDS)('%s : perdue pendant que le jeu était caché, aucune étincelle', (kind) => {
+  it.each(KINDS)('%s : la carte ne devine pas, une action perdue en pleine attente ne se fête pas', (kind) => {
     const life = new Life('regional', random()), i = input('regional', 30);
     life.settle(i);
     play(life, i, kind, 6);
     const calm = sparks(life);
-    life.update(.05, i, 600);
+    life.update(.05, i);
     expect(sparks(life)).toBeLessThanOrEqual(calm);
+  });
+
+  it.each(KINDS)('%s : touchée à la toute dernière seconde, elle se fête quand même', (kind) => {
+    const life = new Life('regional', random()), i = input('regional', 30, {}, { collected: 4 });
+    life.settle(i);
+    play(life, i, kind, EVENTS[kind].stays - .1);
+    const calm = sparks(life);
+    life.update(.05, { ...i, collected: 5 });
+    expect(sparks(life) - calm).toBe(24);
   });
 
   it.each(airports)('%s : les touristes descendent un par un, attendent, puis entrent tous', (id) => {

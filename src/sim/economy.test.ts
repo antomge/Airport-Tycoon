@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { alertOf, blockerOf, buy, computeFlow, costOf, countFor, elementOf, gainOf, milestone, nextMilestone, visualStage } from './index.ts';
+import { alertOf, blockersOf, buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, slowestOf, visualStage } from './index.ts';
 import type { ElementId, GameState } from './index.ts';
 import { testState as state, useRoundNumbers } from './fixture.ts';
 
@@ -189,13 +189,45 @@ test('ce qui retient un service : l’autre étape qui limite son circuit', () =
   const blocker = (levels: GameState['levels'], id: ElementId) => {
     const s = state(levels);
     expect(gainOf(s, id, 1)).toBe(0);
-    return blockerOf(s, computeFlow(s), id);
+    const { steps, tied } = blockersOf(s, computeFlow(s), id)!;
+    return [...steps, tied];
   };
   // enregistrement 6, bagages 8, porte 12, avions 10
-  expect(blocker({}, 'gate')).toBe('checkin');
+  expect(blocker({}, 'gate')).toEqual(['checkin', false]);
   // enregistrement 24, porte 24 : aucun des deux ne débloque seul
-  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'gate')).toBe('checkin');
-  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'checkin')).toBe('gate');
+  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'gate')).toEqual(['checkin', true]);
+  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'checkin')).toEqual(['gate', true]);
   // les avions limitent tout, dans les deux sens
-  for (const id of ['checkin', 'baggage', 'gate'] as const) expect(blocker({ checkin: 9, baggage: 9, gate: 9 }, id)).toBe('tourism');
+  for (const id of ['checkin', 'baggage', 'gate'] as const) expect(blocker({ checkin: 9, baggage: 9, gate: 9 }, id)).toEqual(['tourism', false]);
+  // bagages 40, avions 40, enregistrement 18 : les bagages limitent les arrivées, mais ce sont les départs qui comptent d'abord
+  expect(blocker({ checkin: 3, baggage: 5, gate: 4, tourism: 4 }, 'baggage')).toEqual(['checkin', false]);
+});
+
+test('le conseil dit toujours vrai : améliorer tout ce qu’il nomme rapporte, dans chaque aéroport', () => {
+  let seed = 7, ties = 0;
+  const dice = (n: number) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  const income = (s: GameState, up: ElementId[] = []) => computeFlow({ ...s, levels: { ...s.levels, ...Object.fromEntries(up.map((id) => [id, s.levels[id]! + 1])) } }).income;
+  // débit de chaque service à chaque niveau, sans équipe
+  const airs = Object.values(AIRPORTS).map((air) => ({
+    air, services: air.elements.filter((e) => e.family === 'service').map((e) => ({
+      id: e.id, at: Array.from({ length: 160 }, (_, n) => computeFlow({ ...createState(0), airport: air.id, levels: { [e.id]: n + 1 } }).capacity[e.id]!),
+    })),
+  }));
+  for (let i = 0; i < 6000; i++) {
+    const { air, services } = airs[i % 3]!, team = { services: dice(4), shops: 0, runway: dice(4) };
+    // tous autour d'un même débit, pour tomber souvent sur des égalités
+    const goal = services[dice(services.length)]!.at[dice(120)]!;
+    const levels: GameState['levels'] = Object.fromEntries(air.elements.map((e) => [e.id, e.family === 'plane' ? 1 + dice(120) : 0]));
+    for (const { id, at } of services) levels[id] = Math.max(1, at.findIndex((c) => c >= goal) + 1) + (dice(5) === 0 ? 1 : 0);
+    const s: GameState = { ...createState(0), airport: air.id, levels, team }, flow = computeFlow(s), now = income(s), slowest = slowestOf(s, flow);
+    if (slowest.length > 2) ties++;
+    expect(income(s, slowest), JSON.stringify(levels)).toBeGreaterThan(now);
+    for (const e of air.elements) {
+      if (e.family !== 'service' || income(s, [e.id]) - now > 0.001) continue;
+      const { steps, tied } = blockersOf(s, flow, e.id)!;
+      expect(income(s, tied ? [...steps, e.id] : steps), `${e.id} ${JSON.stringify(levels)}`).toBeGreaterThan(now);
+    }
+  }
+  // le cas délicat, trois étapes ou plus à égalité, est bien passé par là
+  expect(ties).toBeGreaterThan(50);
 });

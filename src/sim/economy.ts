@@ -98,13 +98,29 @@ export function alertOf(s: GameState, { capacity, bottleneck }: Flow, before: El
   return slowest < second * (same ? ALERT_OFF : ALERT_ON) ? bottleneck : null;
 }
 
-/** Pour un service dont l'amélioration ne rapporte rien : l'autre étape qui limite son circuit, à améliorer d'abord. */
-export function blockerOf(s: GameState, { capacity, departures, arrivals }: Flow, id: ElementId): ServiceId | PlaneId | null {
+/** Aux arrondis du calcul près. */
+const within = (capacity: number, limit: number) => capacity <= limit * (1 + 1e-9);
+
+/** Les étapes qui limitent un circuit. À plusieurs, il faut toutes les améliorer pour gagner plus. Les avions n'en font qu'une. */
+function limiting(s: GameState, capacity: Flow['capacity'], chain: ServiceId[], limit: number): (ServiceId | PlaneId)[] {
+  const services = chain.filter((id) => within(capacity[id] ?? 0, limit));
+  const plane = within(seatsOf(airportOf(s), capacity), limit) ? planeToImprove(s) : null;
+  return plane ? [...services, plane] : services;
+}
+
+/** Les étapes les plus lentes du circuit des départs, celui qui fixe l'essentiel des revenus. */
+export const slowestOf = (s: GameState, { capacity, departures }: Flow) => limiting(s, capacity, airportOf(s).departures, departures);
+
+/**
+ * Pour un service dont l'amélioration ne rapporte rien : les autres étapes qui limitent son circuit.
+ * `tied` : il le limite lui aussi, il faut donc l'améliorer avec elles ; sinon, il doit les attendre.
+ */
+export function blockersOf(s: GameState, { capacity, departures, arrivals }: Flow, id: ElementId): { steps: (ServiceId | PlaneId)[]; tied: boolean } | null {
   const air = airportOf(s), circuits: [ServiceId[], number][] = [[air.departures, departures], [air.arrivals, arrivals]];
   for (const [chain, limit] of circuits) {
     if (!chain.some((step) => step === id)) continue;
-    const other = chain.find((step) => step !== id && (capacity[step] ?? 0) <= limit) ?? (seatsOf(air, capacity) <= limit ? planeToImprove(s) : null);
-    if (other) return other;
+    const all = limiting(s, capacity, chain, limit), steps = all.filter((step) => step !== id);
+    if (steps.length) return { steps, tied: steps.length < all.length };
   }
   return null;
 }

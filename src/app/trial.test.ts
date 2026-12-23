@@ -1,26 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { computeFlow } from '../sim/index.ts';
 import { fakePlatform } from './fake.ts';
-import { MAIN_KEY, decode } from './save.ts';
 import { createStore } from './store.ts';
-import { prepare } from './trial.ts';
+import { arrival } from './trial.ts';
+
+const open = async (platform: ReturnType<typeof fakePlatform>['platform'], airport: 'national' | 'regional') => {
+  const store = createStore(platform, (now) => arrival(airport, now));
+  await store.start();
+  return store;
+};
 
 describe('version d’essai', () => {
   it('commence au national avec une équipe et de quoi acheter', async () => {
-    const { platform } = fakePlatform();
-    await prepare(platform, 'national');
-    const store = createStore(platform);
-    await store.start();
-    const { state } = store.get();
+    const store = await open(fakePlatform().platform, 'national'), { state } = store.get();
     expect(state.airport).toBe('national');
     expect(state.team.services).toBeGreaterThan(0);
     expect(computeFlow(state).income).toBeGreaterThan(0);
     expect(store.buy('checkin')).toBe(true);
   });
-  it('ne remplace jamais une partie d’essai déjà commencée', async () => {
-    const { platform, mem } = fakePlatform();
-    await prepare(platform, 'national');
-    await prepare(platform, 'regional');
-    expect(decode(mem.data.get(MAIN_KEY)!)!.state.airport).toBe('national');
+  it('reprend la partie d’essai déjà commencée', async () => {
+    const { platform } = fakePlatform(), first = await open(platform, 'national');
+    first.buy('checkin');
+    await first.stop();
+    const { state } = (await open(platform, 'regional')).get();
+    expect([state.airport, state.levels.checkin]).toEqual(['national', 2]);
+  });
+  it('tout effacer ramène au départ de l’essai, pas à l’aérodrome', async () => {
+    const { platform } = fakePlatform(), store = await open(platform, 'national');
+    store.buy('checkin');
+    await store.reset();
+    expect([store.get().state.airport, store.get().state.levels.checkin]).toEqual(['national', 1]);
+    await store.stop();
+    expect((await open(platform, 'regional')).get().state.airport).toBe('national');
   });
 });
