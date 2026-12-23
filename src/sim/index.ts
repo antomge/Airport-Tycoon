@@ -3,4 +3,7 @@ export * from './economy.ts';
 export * from './progress.ts';
 export * from './team.ts';
 export * from './events.ts';
+export * from './envol.ts';
+export * from './goals.ts';
+export * from './market.ts';
 export * from './bot.ts';

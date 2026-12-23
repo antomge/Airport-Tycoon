@@ -61,7 +61,7 @@ function GoalBar({ onOpen }: { onOpen(): void }) {
       fill: levels ? g.servicesReady / g.services : Math.floor(g.progress * 100) / 100,
     };
   })!;
-  const name = tr(goal.next ? `airport.${goal.next}` : 'airport.international');
+  const name = tr(goal.next ? `airport.${goal.next}` : 'airport.hub');
   if (goal.ready && goal.next) {
     return (
       <button type="button" class="goal go btn px sun" data-guide="goal" onClick={onOpen}>

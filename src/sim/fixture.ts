@@ -9,7 +9,7 @@ import type { AirportDef, AirportId, BotOptions, BuyId, GameState } from './inde
 /** Au départ : 6 passagers par minute au départ, 8 à l'arrivée, 106 $ par minute. */
 const TEST_AIRPORT: AirportDef = {
   id: 'aerodrome', next: 'regional', startCash: 100, saleShare: 0.1, ticket: 10, arrivalTax: 2,
-  departures: ['checkin', 'baggage', 'gate'], arrivals: ['baggage'], goal: 1000, goalServiceLevel: 2, team: false,
+  departures: ['checkin', 'baggage', 'gate'], arrivals: ['baggage'], goal: 1000, goalServiceLevel: 2, team: false, takeOff: false,
   elements: [
     { family: 'service', id: 'checkin', startLevel: 1, baseCost: 8, growth: 1.1, capacity: 6 },
     { family: 'service', id: 'baggage', startLevel: 1, baseCost: 12, growth: 1.15, capacity: 8 },

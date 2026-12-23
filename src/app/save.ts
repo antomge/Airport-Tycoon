@@ -1,13 +1,15 @@
 /** Format de la sauvegarde et écriture prudente : une principale, une copie de secours. */
 import { AIRPORTS } from '../content/airports.ts';
 import { EVENTS } from '../content/events.ts';
+import { AWARDS, MISSIONS } from '../content/goals.ts';
+import { DECORS } from '../content/market.ts';
 import { TEAM } from '../content/team.ts';
-import { createState } from '../sim/index.ts';
-import type { GameState } from '../sim/types.ts';
+import { createState, rankOf } from '../sim/index.ts';
+import type { AirportId, GameState } from '../sim/types.ts';
 import type { KeyValue } from '../platform/types.ts';
 import type { Settings } from './types.ts';
 
-export const VERSION = 2;
+export const VERSION = 3;
 export interface SaveFile { v: typeof VERSION; savedAt: number; state: GameState; settings: Settings }
 
 export const MAIN_KEY = 'airport-tycoon:save';
@@ -31,21 +33,47 @@ const isAmount = (x: unknown): boolean => typeof x === 'number' && Number.isFini
 
 /** Une sauvegarde d'une ancienne version reçoit ce qui n'existait pas encore. Le reste est intact. */
 function upgrade(f: Record<string, unknown>): Record<string, unknown> {
-  if (f.v !== 1 || !isObject(f.state)) return f;
-  // v2 : équipe et petites actions
-  const { team, event, nextEvent, rush, seed } = createState(isAmount(f.savedAt) ? f.savedAt as number : 0);
-  return { ...f, v: VERSION, state: { ...f.state, team, event, nextEvent, rush, seed } };
+  if ((f.v !== 1 && f.v !== 2) || !isObject(f.state)) return f;
+  let { state } = f as { state: Record<string, unknown> };
+  const fresh = createState(isAmount(f.savedAt) ? f.savedAt as number : 0);
+  if (f.v === 1) {
+    // v2 : équipe et petites actions
+    const { team, event, nextEvent, rush, seed } = fresh;
+    state = { ...state, team, event, nextEvent, rush, seed };
+  }
+  // v3 : Envol, missions, succès, Miles. Les records déjà atteints comptent.
+  const { wings, miles, boost, missions, stars, daily, decor, stats } = fresh, levels = isObject(state.levels) ? state.levels : {};
+  const { elements = [] } = AIRPORTS[state.airport as AirportId] ?? {}, amounts = (o: unknown) => (isObject(o) ? Object.values(o).filter(isAmount) as number[] : []);
+  const of = (family: string) => amounts(Object.fromEntries(elements.filter((e) => e.family === family).map((e) => [e.id, levels[e.id]])));
+  return {
+    ...f, v: VERSION, state: {
+      ...state, wings, miles, boost, missions, stars, daily, decor, earnedRun: state.earnedTotal,
+      stats: {
+        ...stats, airports: Math.max(1, rankOf(state.airport as AirportId)), service: Math.max(0, ...of('service')),
+        shops: of('shop').filter((level) => level > 0).length, team: amounts(state.team).reduce((a, b) => a + b, 0),
+      },
+    },
+  };
 }
 
 const isTeam = (t: unknown): boolean => isObject(t) && Object.keys(TEAM).every((id) => isAmount(t[id]));
 const isEvent = (e: unknown): boolean => e === null || (isObject(e) && typeof e.kind === 'string' && Object.hasOwn(EVENTS, e.kind) && isAmount(e.left));
 
+const all = (o: unknown, keys: object): boolean => isObject(o) && Object.keys(keys).every((k) => isAmount(o[k]));
+const isMission = (m: unknown): boolean =>
+  isObject(m) && typeof m.kind === 'string' && Object.hasOwn(MISSIONS, m.kind) && isAmount(m.from) && isAmount(m.target) && m.target !== 0 && isAmount(m.miles);
+const isDecor = (id: unknown, slot?: string): boolean =>
+  typeof id === 'string' && Object.hasOwn(DECORS, id) && (!slot || DECORS[id as keyof typeof DECORS].slot === slot);
+
 function isState(s: unknown): boolean {
   return isObject(s)
     && typeof s.airport === 'string' && Object.hasOwn(AIRPORTS, s.airport)
-    && ['cash', 'earnedHere', 'earnedTotal', 'pax', 'flights', 'playedSec', 'tutorialStep', 'nextEvent', 'rush', 'seed'].every((k) => isAmount(s[k]))
+    && ['cash', 'earnedHere', 'earnedTotal', 'pax', 'flights', 'playedSec', 'tutorialStep', 'nextEvent', 'rush', 'seed', 'wings', 'miles', 'boost', 'earnedRun'].every((k) => isAmount(s[k]))
     && Number.isFinite(s.lastSeen) && isTeam(s.team) && isEvent(s.event)
-    && isObject(s.levels) && Object.values(s.levels).every(isAmount);
+    && isObject(s.levels) && Object.values(s.levels).every(isAmount)
+    && all(s.stats, createState(0).stats) && all(s.stars, AWARDS) && Array.isArray(s.missions) && s.missions.every(isMission)
+    && isObject(s.daily) && Number.isFinite(s.daily.day) && isAmount(s.daily.count)
+    && isObject(s.decor) && isDecor(s.decor.livery, 'livery') && isDecor(s.decor.style, 'style') && Array.isArray(s.decor.owned) && s.decor.owned.every((id) => isDecor(id));
 }
 
 function isSettings(s: unknown): boolean {

@@ -33,7 +33,7 @@ const ready = (ok: boolean) => { note.hidden = ok; canvas.hidden = !ok; };
 
 function show(): void {
   const { state, flow, alert, collected, settings } = store.get();
-  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, event: state.event, collected, rush: state.rush > 0, reducedMotion: settings.reducedMotion, eco: settings.eco });
+  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, event: state.event, collected, rush: state.rush > 0, livery: state.decor.livery, style: state.decor.style, reducedMotion: settings.reducedMotion, eco: settings.eco });
   const text = t(settings.lang, 'scene.none');
   if (note.textContent !== text) note.textContent = text;
 }

@@ -1,8 +1,8 @@
 /** Contrat entre les règles, la boucle, les menus et la scène. */
-export type AirportId = 'aerodrome' | 'regional' | 'national';
-export type ServiceId = 'parking' | 'checkin' | 'security' | 'gate' | 'baggage' | 'carousel';
-export type ShopId = 'vending' | 'coffee' | 'press' | 'cafe' | 'souvenirs';
-export type PlaneId = 'tourism' | 'turboprop' | 'jet';
+export type AirportId = 'aerodrome' | 'regional' | 'national' | 'international';
+export type ServiceId = 'parking' | 'checkin' | 'security' | 'customs' | 'gate' | 'baggage' | 'carousel';
+export type ShopId = 'vending' | 'coffee' | 'press' | 'cafe' | 'souvenirs' | 'dutyfree' | 'restaurant';
+export type PlaneId = 'tourism' | 'turboprop' | 'jet' | 'widebody';
 export type ElementId = ServiceId | ShopId | PlaneId;
 
 interface BaseDef<F extends string, I extends ElementId> {
@@ -78,7 +78,64 @@ export interface AirportDef {
   goalServiceLevel: number;
   /** l'équipe se recrute ici */
   team: boolean;
+  /** l'Envol est possible depuis cet aéroport */
+  takeOff: boolean;
 }
+
+/** Avantage permanent, débloqué par le nombre total d'Ailes. Pour un même genre, le plus grand compte. */
+export type PerkKind = 'cash' | 'offline' | 'levels' | 'team';
+export interface PerkDef {
+  wings: number;
+  kind: PerkKind;
+  /** cash : budget de départ multiplié ; offline : heures d'absence payées ; levels : niveau de départ des services ; team : niveau de départ de l'équipe */
+  value: number;
+}
+
+/** Compteurs de toute la vie du joueur. Rien ne les remet à zéro. Les cinq derniers retiennent un record. */
+export type StatId = 'bought' | 'milestones' | 'vip' | 'rush' | 'bag' | 'takeoffs' | 'airports' | 'service' | 'shops' | 'team';
+/** ce que missions et succès savent compter ; `events` : petites actions de toutes sortes */
+export type CountId = StatId | 'events' | 'pax' | 'flights' | 'earnedRun' | 'earnedTotal';
+
+export type MissionKind = 'earn' | 'pax' | 'flights' | 'buy' | 'events' | 'milestones';
+export interface MissionDef {
+  kind: MissionKind;
+  count: CountId;
+  /** taille : minutes du débit actuel, ou un nombre tel quel si `per` est nul */
+  per: 'income' | 'pax' | 'flights' | null;
+  size: [min: number, max: number];
+  miles: number;
+}
+export interface Mission {
+  kind: MissionKind;
+  /** valeur du compteur au début de la mission */
+  from: number;
+  target: number;
+  miles: number;
+}
+
+export type AwardId = 'pax' | 'flights' | 'earned' | 'airports' | 'vip' | 'bag' | 'rush' | 'service' | 'shops' | 'team' | 'takeoffs';
+export interface AwardDef {
+  id: AwardId;
+  count: CountId;
+  /** une étoile par palier */
+  steps: [number, number, number];
+  miles: [number, number, number];
+}
+
+/** Ce que les Miles achètent. `double` : revenus ×2 ; `warp` : du revenu tout de suite ; `vip` : appelle un avion VIP. */
+export type BoostId = 'double' | 'warp' | 'vip';
+export interface BoostDef {
+  id: BoostId;
+  miles: number;
+  /** secondes de revenus doublés, ou de revenus donnés tout de suite */
+  sec: number;
+}
+/** couleurs de la compagnie : tous les avions du joueur */
+export type LiveryId = 'house' | 'sunset' | 'lagoon' | 'candy' | 'night' | 'gold';
+/** couleur dominante du terminal */
+export type StyleId = 'original' | 'coral' | 'forest' | 'plum' | 'midnight' | 'royal';
+export type DecorId = LiveryId | StyleId;
+export type DecorDef = { miles: number } & ({ slot: 'livery'; id: LiveryId } | { slot: 'style'; id: StyleId });
 
 export interface GameState {
   airport: AirportId;
@@ -100,8 +157,22 @@ export interface GameState {
   nextEvent: number;
   /** secondes de rush restantes : revenus multipliés par RUSH_BOOST */
   rush: number;
-  /** hasard des petites actions */
+  /** hasard des petites actions et des missions */
   seed: number;
+  /** Ailes : +10 % de revenus chacune, pour toujours */
+  wings: number;
+  miles: number;
+  /** secondes restantes de revenus doublés, achetées en Miles */
+  boost: number;
+  /** gagné depuis le dernier Envol. `earnedTotal` devient si grand que les premiers dollars s'y perdent en arrondis. */
+  earnedRun: number;
+  stats: Record<StatId, number>;
+  missions: Mission[];
+  /** étoiles déjà récupérées, 0 à 3 */
+  stars: Record<AwardId, number>;
+  /** récompense du jour : dernier jour pris, et combien en tout */
+  daily: { day: number; count: number };
+  decor: { owned: DecorId[]; livery: LiveryId; style: StyleId };
 }
 
 export interface Flow {
@@ -116,7 +187,7 @@ export interface Flow {
   load: Partial<Record<ElementId, number>>;
   /** l'étape la plus lente, même de peu ; pour ce qui mérite une alerte, voir `alertOf` */
   bottleneck: ServiceId | PlaneId | null;
-  /** dollars par seconde, hors rush */
+  /** dollars par seconde, Ailes comprises, hors rush et boost */
   income: number;
   /** dollars par seconde rapportés par chaque boutique et avion */
   byElement: Partial<Record<ElementId, number>>;

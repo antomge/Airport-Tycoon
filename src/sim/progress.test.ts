@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { canMove, computeFlow, createState, goalProgress, move, offline, OFFLINE_CAP_SEC, tick } from './index.ts';
+import { canMove, computeFlow, createState, goalProgress, move, offline, offlineCap, tick } from './index.ts';
 import type { GameState } from './index.ts';
 
 const NOW = 1_800_000_000_000;
@@ -48,7 +48,7 @@ test('8 h d’absence = 8 h de jeu sans rien toucher', () => {
 test('au-delà de 8 h, le gain est plafonné', () => {
   const { state, report } = offline(s, s.lastSeen + 3 * 86_400_000);
   expect(report.awaySec).toBe(3 * 86_400);
-  expect(report.countedSec).toBe(OFFLINE_CAP_SEC);
+  expect(report.countedSec).toBe(offlineCap(createState(0)));
   expect(report.capped).toBe(true);
   expect(state.cash).toBeCloseTo(s.cash + computeFlow(s).income * 28_800, 4);
   expect(state.lastSeen).toBe(s.lastSeen + 3 * 86_400_000);

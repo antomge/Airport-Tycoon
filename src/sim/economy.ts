@@ -1,4 +1,5 @@
 import { AIRPORTS } from '../content/airports.ts';
+import { WING_BONUS } from '../content/envol.ts';
 import { TEAM } from '../content/team.ts';
 import type { AirportDef, ElementDef, ElementId, Flow, GameState, PlaneDef, PlaneId, Qty, ServiceDef, ServiceId, ShopDef } from './types.ts';
 
@@ -67,19 +68,20 @@ export function computeFlow(s: GameState): Flow {
 
   const bottleneck = air.departures.find((id) => (capacity[id] ?? 0) <= departures) ?? planeToImprove(s);
 
-  const byElement: Flow['byElement'] = {};
+  // Les Ailes multiplient tout ce qui rentre.
+  const byElement: Flow['byElement'] = {}, wings = 1 + WING_BONUS * s.wings;
   let perMin = departures * air.ticket + arrivals * air.arrivalTax;
   for (const p of planes) {
     const fee = ((p.stands * 60) / p.turnaroundSec) * p.landingFee * output(level(p.id)) * runway;
-    byElement[p.id] = fee / 60;
+    byElement[p.id] = (fee * wings) / 60;
     perMin += fee;
   }
   for (const e of shops) {
     const sales = (departures + arrivals) * e.buyRate * e.basket * output(level(e.id)) * sellers;
-    byElement[e.id] = sales / 60;
+    byElement[e.id] = (sales * wings) / 60;
     perMin += sales;
   }
-  return { departures, arrivals, flights, capacity, load, bottleneck, income: perMin / 60, byElement };
+  return { departures, arrivals, flights, capacity, load, bottleneck, income: (perMin * wings) / 60, byElement };
 }
 
 /** L'alerte s'allume sous la moitié du débit des autres étapes, et s'éteint une fois l'écart presque rattrapé. */
@@ -165,7 +167,14 @@ export function buy(s: GameState, id: ElementId, count: number): GameState | nul
   if (!Number.isInteger(count) || count < 1 || !airportOf(s).elements.some((e) => e.id === id)) return null;
   const cost = costOf(s, id, count);
   if (!(cost <= s.cash)) return null;
-  return { ...s, cash: s.cash - cost, levels: { ...s.levels, [id]: (s.levels[id] ?? 0) + count } };
+  const before = s.levels[id] ?? 0, after = before + count, levels = { ...s.levels, [id]: after }, { stats } = s;
+  const { family } = elementOf(s, id), open = airportOf(s).elements.filter((e) => e.family === 'shop' && (levels[e.id] ?? 0) > 0).length;
+  return {
+    ...s, cash: s.cash - cost, levels, stats: {
+      ...stats, bought: stats.bought + count, milestones: stats.milestones + milestone(after) - milestone(before),
+      service: family === 'service' ? Math.max(stats.service, after) : stats.service, shops: Math.max(stats.shops, open),
+    },
+  };
 }
 
 /** Dollars par seconde gagnés en plus après l'achat. */

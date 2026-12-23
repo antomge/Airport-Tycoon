@@ -28,7 +28,7 @@ function dressed(id: AirportId, stage: number): Model {
 }
 function input(id: AirportId, stage: number): SceneInput {
   const levels = Object.fromEntries(AIRPORTS[id].elements.map((e) => [e.id, LEVEL[stage]!])) as Partial<Record<ElementId, number>>;
-  return { airport: id, levels, flow: computeFlow({ ...createState(0), airport: id, levels }), alert: null, event: null, collected: 0, rush: false, reducedMotion: false, eco: false };
+  return { airport: id, levels, flow: computeFlow({ ...createState(0), airport: id, levels }), alert: null, event: null, collected: 0, livery: 'house', style: 'original', rush: false, reducedMotion: false, eco: false };
 }
 
 describe.each(cases)('%s, stade %i', (id, stage) => {

@@ -11,7 +11,8 @@ export const teamCost = (s: GameState, id: TeamId): number => TEAM[id].baseCost 
 export function hire(s: GameState, id: TeamId): GameState | null {
   const cost = teamCost(s, id);
   if (!teamOpen(s) || !(cost <= s.cash)) return null;
-  return { ...s, cash: s.cash - cost, team: { ...s.team, [id]: s.team[id] + 1 } };
+  const team = { ...s.team, [id]: s.team[id] + 1 }, total = team.services + team.shops + team.runway;
+  return { ...s, cash: s.cash - cost, team, stats: { ...s.stats, bought: s.stats.bought + 1, team: Math.max(s.stats.team, total) } };
 }
 
 /** Dollars par seconde gagnés en plus après l'achat. */

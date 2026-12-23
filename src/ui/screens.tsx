@@ -11,7 +11,7 @@ import { goalOf } from './goal.ts';
 import { Button, Icon, Switch } from './parts.tsx';
 
 /** le plus bel avion de chaque aéroport, pour le décor des fenêtres */
-const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet' };
+const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody' };
 
 function Prize({ label, cash }: { label: string; cash: string }) {
   return <p class="prize px"><Icon name="coin" /><span><small>{label}</small><b>{cash}</b></span></p>;

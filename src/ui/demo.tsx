@@ -5,7 +5,7 @@
  * &team=3 (ou 3,0,1) &event=vip|rush|bag &left=12 &rush=24 &open=gate &still=1
  */
 import { AIRPORTS } from '../content/airports.ts';
-import { OFFLINE_CAP_SEC, computeFlow, createState } from '../sim/index.ts';
+import { computeFlow, createState, offlineCap } from '../sim/index.ts';
 import { EVENTS } from '../content/events.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import { mountUI } from './App.tsx';
@@ -33,7 +33,7 @@ const state: GameState = {
 };
 
 function report(): OfflineReport {
-  const awaySec = num('away') ?? 11_640, countedSec = Math.min(awaySec, OFFLINE_CAP_SEC), f = computeFlow(state), min = countedSec / 60;
+  const awaySec = num('away') ?? 11_640, countedSec = Math.min(awaySec, offlineCap(state)), f = computeFlow(state), min = countedSec / 60;
   return {
     awaySec, countedSec, cash: f.income * countedSec, pax: (f.departures + f.arrivals) * min, flights: f.flights * min,
     capped: awaySec > countedSec,

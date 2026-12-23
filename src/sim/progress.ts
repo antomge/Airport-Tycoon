@@ -1,34 +1,48 @@
 import { AIRPORTS } from '../content/airports.ts';
 import { FIRST_EVENT, RUSH_BOOST } from '../content/events.ts';
+import { BOOST_FACTOR } from '../content/market.ts';
 import { airportOf, computeFlow } from './economy.ts';
+import { perk, takeOffOpen, wingsAhead } from './envol.ts';
 import type { AirportId, GameState, OfflineReport } from './types.ts';
 
-export const OFFLINE_CAP_SEC = 28_800;
+/** Absence payée au maximum, en secondes. */
+export const offlineCap = (s: GameState): number => perk(s, 'offline') * 3600;
 
-const startLevels = (id: AirportId): GameState['levels'] =>
-  Object.fromEntries(AIRPORTS[id].elements.map((e) => [e.id, e.startLevel]));
+/** `least` : niveau de départ offert aux services. */
+const startLevels = (id: AirportId, least = 0): GameState['levels'] =>
+  Object.fromEntries(AIRPORTS[id].elements.map((e) => [e.id, e.family === 'service' ? Math.max(e.startLevel, least) : e.startLevel]));
+/** place d'un aéroport dans l'ordre du jeu, à partir de 1 */
+export const rankOf = (id: AirportId): number => Object.keys(AIRPORTS).indexOf(id) + 1;
 
 export function createState(now: number): GameState {
   return {
     airport: 'aerodrome', cash: AIRPORTS.aerodrome.startCash, levels: startLevels('aerodrome'),
     earnedHere: 0, earnedTotal: 0, pax: 0, flights: 0, playedSec: 0, lastSeen: now, tutorialStep: 0,
     team: { services: 0, shops: 0, runway: 0 }, event: null, nextEvent: FIRST_EVENT, rush: 0, seed: 1 + Math.abs(Math.floor(now)) % 2_147_483_646,
+    wings: 0, miles: 0, boost: 0, earnedRun: 0, missions: [], daily: { day: 0, count: 0 }, decor: { owned: [], livery: 'house', style: 'original' },
+    stats: { bought: 0, milestones: 0, vip: 0, rush: 0, bag: 0, takeoffs: 0, airports: 1, service: 0, shops: 0, team: 0 },
+    stars: { pax: 0, flights: 0, earned: 0, airports: 0, vip: 0, bag: 0, rush: 0, service: 0, shops: 0, team: 0, takeoffs: 0 },
   };
 }
 
-/** Avance le revenu, rush compris. Il est constant entre deux achats, donc un grand pas vaut plusieurs petits. */
+/** Revenus multipliés par ceci en ce moment : rush et boost se cumulent. */
+export const timedBoost = (s: GameState): number => (s.rush > 0 ? RUSH_BOOST : 1) * (s.boost > 0 ? BOOST_FACTOR : 1);
+
+/** Avance le revenu, rush et boost compris. Il est constant entre deux achats, donc un grand pas vaut plusieurs petits. */
 export function tick(s: GameState, dtSec: number): GameState {
   if (!(dtSec > 0 && dtSec < Infinity)) return s;
-  const f = computeFlow(s), rushed = Math.min(dtSec, s.rush), cash = f.income * (dtSec + (RUSH_BOOST - 1) * rushed), min = dtSec / 60;
+  const f = computeFlow(s), rushed = Math.min(dtSec, s.rush), boosted = Math.min(dtSec, s.boost), min = dtSec / 60;
+  // secondes comptées une fois, plus celles du rush, plus celles du boost, plus celles où les deux se multiplient
+  const cash = f.income * (dtSec + (RUSH_BOOST - 1) * rushed + (BOOST_FACTOR - 1) * boosted + (RUSH_BOOST - 1) * (BOOST_FACTOR - 1) * Math.min(rushed, boosted));
   return {
-    ...s, cash: s.cash + cash, earnedHere: s.earnedHere + cash, earnedTotal: s.earnedTotal + cash,
+    ...s, cash: s.cash + cash, earnedHere: s.earnedHere + cash, earnedTotal: s.earnedTotal + cash, earnedRun: s.earnedRun + cash,
     pax: s.pax + (f.departures + f.arrivals) * min, flights: s.flights + f.flights * min,
-    rush: s.rush - rushed, playedSec: s.playedSec + dtSec, lastSeen: s.lastSeen + dtSec * 1000,
+    rush: s.rush - rushed, boost: s.boost - boosted, playedSec: s.playedSec + dtSec, lastSeen: s.lastSeen + dtSec * 1000,
   };
 }
 
 /** Crédite l'absence, jusqu'au plafond. Les petites actions n'existent que jeu ouvert : celle en cours ne survit qu'à une courte pause. Une horloge reculée ne rapporte ni ne retire rien. */
-export function offline(s: GameState, now: number, capSec = OFFLINE_CAP_SEC): { state: GameState; report: OfflineReport } {
+export function offline(s: GameState, now: number, capSec = offlineCap(s)): { state: GameState; report: OfflineReport } {
   if (!Number.isFinite(now)) now = s.lastSeen;
   const awaySec = Math.max(0, (now - s.lastSeen) / 1000) || 0, countedSec = Math.min(awaySec, capSec);
   const after = tick(s, countedSec);
@@ -54,5 +68,21 @@ export function move(s: GameState): GameState | null {
   const air = airportOf(s);
   if (!air.next || !canMove(s)) return null;
   const next = AIRPORTS[air.next];
-  return { ...s, airport: next.id, cash: next.startCash + air.saleShare * s.cash, levels: startLevels(next.id), earnedHere: 0, event: null };
+  return {
+    ...s, airport: next.id, cash: next.startCash * perk(s, 'cash') + air.saleShare * s.cash, levels: startLevels(next.id, perk(s, 'levels')),
+    earnedHere: 0, event: null, stats: { ...s.stats, airports: Math.max(s.stats.airports, rankOf(next.id)) },
+  };
+}
+
+/** L'Envol : tout repart de l'aérodrome, avec les Ailes méritées. Null s'il n'est pas ouvert ou s'il ne rapporterait aucune Aile. */
+export function takeOff(s: GameState): GameState | null {
+  const gain = wingsAhead(s);
+  if (!takeOffOpen(s) || gain < 1) return null;
+  const { cash, airport, earnedHere, event, nextEvent, rush, earnedRun } = createState(s.lastSeen), up = { ...s, wings: s.wings + gain }, helper = perk(up, 'team');
+  return {
+    ...up, airport, earnedHere, event, nextEvent, rush, earnedRun, cash: cash * perk(up, 'cash'),
+    levels: startLevels(airport, perk(up, 'levels')), team: { services: helper, shops: helper, runway: helper },
+    // une mission d'argent visait les revenus d'avant : elle serait sans fin ici
+    missions: s.missions.filter((m) => m.kind !== 'earn'), stats: { ...s.stats, takeoffs: s.stats.takeoffs + 1 },
+  };
 }

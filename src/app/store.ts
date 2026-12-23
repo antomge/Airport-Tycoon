@@ -1,5 +1,5 @@
 /** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
-import { alertOf, buy, collect, computeFlow, countFor, createState, hire, move, offline, play } from '../sim/index.ts';
+import { alertOf, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, move, offline, play, refill, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
 import { BACKUP_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
@@ -51,7 +51,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     if (view) return view;
     const flow = computeFlow(state);
     alert = alertOf(state, flow, alert);
-    return (view = { state, flow, alert, settings, qty, offline: report, collected, save: status });
+    return (view = { state, flow, alert, settings, qty, offline: report, today: p.today(), collected, save: status });
   };
   const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
   const setStatus = (next: SaveStatus) => { if (status !== next) { status = next; emit(); } };
@@ -79,7 +79,19 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     } else {
       state = dt > 0 ? { ...play(state, dt), lastSeen: now } : { ...state, lastSeen: now };
     }
+    state = refill(state);
   }
+
+  /** Joue un coup : fait avancer la partie, applique `act`, prévient les menus. Null si le coup est refusé. */
+  function turn<T extends { state: GameState }>(act: (s: GameState) => T | null): T | null {
+    if (!running) return null;
+    advance();
+    const done = act(state);
+    if (done) state = done.state;
+    emit();
+    return done;
+  }
+  const simple = (act: (s: GameState) => GameState | null) => turn((s) => { const state = act(s); return state && { state }; }) !== null;
 
   const snapshot = (): SaveFile => ({ v: VERSION, savedAt: p.now(), state, settings });
 
@@ -249,22 +261,8 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
         }
       });
     }),
-    buy(id) {
-      if (!running) return false;
-      advance();
-      const next = buy(state, id, countFor(state, id, qty));
-      if (next) state = next;
-      emit();
-      return next !== null;
-    },
-    hire(id) {
-      if (!running) return false;
-      advance();
-      const next = hire(state, id);
-      if (next) state = next;
-      emit();
-      return next !== null;
-    },
+    buy: (id) => simple((s) => buy(s, id, countFor(s, id, qty))),
+    hire: (id) => simple((s) => hire(s, id)),
     collect() {
       // Sans avancer d'abord : l'action que le joueur voit encore est la sienne.
       const done = running ? collect(state) : null;
@@ -275,14 +273,25 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       return { kind: done.kind, cash: done.cash };
     },
     move() {
-      if (!running) return false;
-      advance();
-      const next = move(state);
-      if (next) { state = next; alert = null; }
-      emit();
-      if (next) void save();
-      return next !== null;
+      const done = simple((s) => { const next = move(s); if (next) alert = null; return next; });
+      if (done) void save();
+      return done;
     },
+    takeOff() {
+      const before = state.wings, done = simple((s) => { const next = takeOff(s); if (next) alert = null; return next && refill(next); });
+      if (!done) return null;
+      void save();
+      return state.wings - before;
+    },
+    claimMission: (index) => turn((s) => claimMission(s, index))?.miles ?? null,
+    claimStar: (id) => turn((s) => claimStar(s, id))?.miles ?? null,
+    claimDaily: () => turn((s) => claimDaily(s, p.today()))?.miles ?? null,
+    useBoost(id) {
+      const done = turn((s) => useBoost(s, id));
+      return done && { cash: done.cash };
+    },
+    buyDecor: (id) => simple((s) => buyDecor(s, id)),
+    wear: (id) => simple((s) => wear(s, id)),
     setQty(q) {
       qty = q;
       emit();

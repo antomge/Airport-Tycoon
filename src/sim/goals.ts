@@ -1,0 +1,79 @@
+import { AWARDS, DAILY, GOALS_FROM, MISSIONS, MISSIONS_AT_ONCE } from '../content/goals.ts';
+import { computeFlow } from './economy.ts';
+import { roll } from './events.ts';
+import type { AwardId, CountId, GameState, Mission } from './types.ts';
+
+const pay = (s: GameState, miles: number): GameState => ({ ...s, miles: s.miles + miles });
+
+export function countOf(s: GameState, id: CountId): number {
+  switch (id) {
+    case 'pax': case 'flights': case 'earnedRun': case 'earnedTotal': return s[id];
+    case 'events': return s.stats.vip + s.stats.rush + s.stats.bag;
+    default: return s.stats[id];
+  }
+}
+
+export const goalsOpen = (s: GameState): boolean => s.earnedTotal >= GOALS_FROM;
+
+/** Un nombre facile à lire : 1, 1,5, 2, 3, 5 ou 7,5 suivi de zéros ; tel quel sous 50. */
+function round(n: number): number {
+  if (n < 50) return Math.max(1, Math.ceil(n));
+  const ten = 10 ** Math.floor(Math.log10(n));
+  return ([1, 1.5, 2, 3, 5, 7.5].find((k) => k * ten >= n) ?? 10) * ten;
+}
+
+/** Tire une nouvelle mission, d'une sorte qui n'est pas déjà en cours. */
+function draw(s: GameState): GameState {
+  const free = Object.values(MISSIONS).filter((d) => !s.missions.some((m) => m.kind === d.kind));
+  const [a, s1] = roll(s), [b, s2] = roll(s1), def = free[Math.floor(a * free.length)]!, flow = computeFlow(s);
+  const speed = def.per === 'income' ? flow.income * 60 : def.per === 'pax' ? flow.departures + flow.arrivals : def.per === 'flights' ? flow.flights : 1;
+  const size = def.size[0] + b * (def.size[1] - def.size[0]);
+  return { ...s2, missions: [...s.missions, { kind: def.kind, from: countOf(s, def.count), target: round(size * speed), miles: def.miles }] };
+}
+
+/** Complète les missions en cours. À appeler après chaque pas : ne fait rien quand il y en a assez. */
+export function refill(s: GameState): GameState {
+  if (!goalsOpen(s)) return s;
+  while (s.missions.length < MISSIONS_AT_ONCE) s = draw(s);
+  return s;
+}
+
+export function missionOf(s: GameState, m: Mission): { done: number; part: number; ready: boolean } {
+  const done = Math.max(0, Math.min(m.target, countOf(s, MISSIONS[m.kind].count) - m.from));
+  return { done, part: done / m.target, ready: done >= m.target };
+}
+
+/** Prend la récompense ; une autre mission la remplace, au même endroit. Null si elle n'est pas finie. */
+export function claimMission(s: GameState, index: number): { state: GameState; miles: number } | null {
+  const m = s.missions[index];
+  if (!m || !missionOf(s, m).ready) return null;
+  // la nouvelle est tirée tant que l'ancienne est encore là : jamais deux fois la même sorte de suite
+  const next = draw(s), fresh = next.missions.at(-1)!;
+  return { state: pay({ ...next, missions: s.missions.map((old, i) => (i === index ? fresh : old)) }, m.miles), miles: m.miles };
+}
+
+/** Où en est un succès. `stars` : récupérées ; `reached` : méritées ; `next` : palier suivant à mériter, null si tout est fait. */
+export function awardOf(s: GameState, id: AwardId): { value: number; stars: number; reached: number; next: number | null; part: number } {
+  const { count, steps } = AWARDS[id], value = countOf(s, count), reached = steps.filter((n) => value >= n).length, next = steps[reached] ?? null;
+  return { value, stars: s.stars[id], reached, next, part: next === null ? 1 : value / next };
+}
+
+/** Prend une étoile à la fois, dans l'ordre. */
+export function claimStar(s: GameState, id: AwardId): { state: GameState; miles: number } | null {
+  const { stars, reached } = awardOf(s, id), miles = AWARDS[id].miles[stars];
+  if (stars >= reached || miles === undefined) return null;
+  return { state: pay({ ...s, stars: { ...s.stars, [id]: stars + 1 } }, miles), miles };
+}
+
+/** `today` : numéro du jour local. Un jour différent suffit : ni un voyage ni une horloge déréglée ne bloquent la suite. */
+export const dailyReady = (s: GameState, today: number): boolean => goalsOpen(s) && Number.isFinite(today) && today !== s.daily.day;
+export const dailyMiles = (s: GameState): number => DAILY[s.daily.count % DAILY.length]!;
+export function claimDaily(s: GameState, today: number): { state: GameState; miles: number } | null {
+  if (!dailyReady(s, today)) return null;
+  const miles = dailyMiles(s);
+  return { state: pay({ ...s, daily: { day: today, count: s.daily.count + 1 } }, miles), miles };
+}
+
+/** Une récompense attend-elle d'être prise ? */
+export const rewardWaits = (s: GameState, today: number): boolean =>
+  dailyReady(s, today) || s.missions.some((m) => missionOf(s, m).ready) || (Object.keys(AWARDS) as AwardId[]).some((id) => { const a = awardOf(s, id); return a.reached > a.stars; });

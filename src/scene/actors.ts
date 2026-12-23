@@ -556,7 +556,7 @@ function drive(r: Road, dt: number, random: () => number): void {
 
 /** instant où l'avion est garé, et celui où il repart */
 export const PARKED = 9;
-const LIVERY_OF = { tourism: 0, turboprop: 5, jet: 10 } as const;
+const LIVERY_OF = { tourism: 0, turboprop: 5, jet: 10, widebody: 10 } as const;
 const leave = (s: StandPlan) => s.loop - 11;
 const ease = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k));
 const mod = (a: number, b: number) => ((a % b) + b) % b;

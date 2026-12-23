@@ -14,7 +14,7 @@ const lit = ramp('#8fb4d8', { glow: '#ffd68c' }), dim = ramp('#86aacf', { glow: 
 /** Aéroport national : long terminal de verre bleu, quatre places dont deux à passerelle, grande tour, boulevard et ville au loin. */
 export function national(): Model {
   const m = new Model(), plan = PLANS.national, { x0, x1, y1, wall } = plan.terminal, wing = plan.wing!, [d0, d1] = plan.door, [g0, g1] = plan.gateDoor, RY = plan.runway;
-  const half = { jet: 34, turboprop: 29, tourism: 20 }, nose = { jet: 36, turboprop: 28, tourism: 18 };
+  const half = { widebody: 0, jet: 34, turboprop: 29, tourism: 20 }, nose = { widebody: 0, jet: 36, turboprop: 28, tourism: 18 };
 
   m.box(-700, -700, -6, 700, 700, 0, M('#8fd273', { ns: 1, o: 0, hl: 0, tex: (x, y) => {
     const strip = runway(x, y - RY, 22);

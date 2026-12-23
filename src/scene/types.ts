@@ -1,4 +1,4 @@
-import type { AirportId, ElementId, Flow, GameState } from '../sim/types.ts';
+import type { AirportId, ElementId, Flow, GameState, LiveryId, StyleId } from '../sim/types.ts';
 
 export interface SceneInput {
   airport: AirportId;
@@ -12,6 +12,9 @@ export interface SceneInput {
   collected: number;
   /** revenus doublés : la carte s'anime */
   rush: boolean;
+  /** couleurs choisies pour les avions du joueur, et pour son terminal */
+  livery: LiveryId;
+  style: StyleId;
   reducedMotion: boolean;
   eco: boolean;
 }

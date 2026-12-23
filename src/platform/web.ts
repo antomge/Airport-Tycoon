@@ -81,6 +81,7 @@ export function webPlatform(game = 'airport-tycoon'): Platform {
       async remove(k) { localStorage.removeItem(key(k)); },
     },
     now: () => Date.now(),
+    today: () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000),
     language: () => (globalThis.navigator?.language?.toLowerCase().startsWith('fr') ? 'fr' : 'en'),
     prefersReducedMotion: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
     onPause(fn) {

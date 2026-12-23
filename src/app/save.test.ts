@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createState } from '../sim/index.ts';
-import { V1, memory } from './fake.ts';
+import { V1, V2, memory } from './fake.ts';
 import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, type SaveFile, write } from './save.ts';
 
 const file = (earned = 0, savedAt = 1000): SaveFile => ({
@@ -21,6 +21,26 @@ describe('sauvegardes des anciennes versions', () => {
     data.set(MAIN_KEY, V1);
     expect((await load(kv)).from).toBe('main');
     expect(decode(encode(f))).toEqual(f);
+  });
+  it('la version 2 s’ouvre sans rien perdre, et compte les records déjà atteints', () => {
+    const f = decode(V2)!, old = JSON.parse(V2).data.state;
+    expect(f.v).toBe(VERSION);
+    expect(f.state).toMatchObject(old);
+    // au national (troisième aéroport), meilleur service au niveau 17, un distributeur, équipe 8 + 7 + 7
+    expect(f.state.stats).toMatchObject({ airports: 3, service: 17, shops: 1, team: 22, vip: 0, takeoffs: 0 });
+    expect(f.state).toMatchObject({ wings: 0, miles: 0, boost: 0, earnedRun: old.earnedTotal, missions: [], daily: { day: 0, count: 0 } });
+    expect(isNewer(V2)).toBe(false);
+    expect(decode(encode(f))).toEqual(f);
+  });
+  it('refuse des missions, des succès ou des décorations invalides', () => {
+    const bad = (patch: object) => decode(encode({ ...file(), state: { ...file().state, ...patch } }));
+    expect(bad({ miles: -1 })).toBeNull();
+    expect(bad({ missions: [{ kind: 'dormir', from: 0, target: 1, miles: 1 }] })).toBeNull();
+    expect(bad({ missions: [{ kind: 'pax', from: 0, target: 0, miles: 1 }] })).toBeNull();
+    expect(bad({ missions: [{ kind: 'pax', from: 0, target: 5, miles: 1 }] })).not.toBeNull();
+    expect(bad({ stars: { pax: 1 } })).toBeNull();
+    expect(bad({ decor: { owned: [], livery: 'coral', style: 'original' } })).toBeNull();
+    expect(bad({ decor: { owned: ['gold'], livery: 'gold', style: 'royal' } })).not.toBeNull();
   });
   it('refuse une équipe ou une petite action invalide', () => {
     const bad = (patch: object) => decode(encode({ ...file(), state: { ...file().state, ...patch } }));

@@ -69,7 +69,7 @@ export interface AirportPlan {
 
 const line = (x: number, y: number, dx: number, dy: number, n: number): Pt[] => Array.from({ length: n }, (_, i): Pt => [x + dx * i, y + dy * i]);
 
-export const PLANS: Record<AirportId, AirportPlan> = {
+const FIRST_PLANS: Record<Exclude<AirportId, 'international'>, AirportPlan> = {
   aerodrome: {
     map: { w: 560, h: 560, ox: 280, oy: 250 },
     runway: -84,
@@ -162,3 +162,5 @@ export const PLANS: Record<AirportId, AirportPlan> = {
     center: [16, 16],
   },
 };
+// provisoire : l'international emprunte la carte du national
+export const PLANS: Record<AirportId, AirportPlan> = { ...FIRST_PLANS, international: FIRST_PLANS.national };

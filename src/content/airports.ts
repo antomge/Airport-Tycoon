@@ -10,7 +10,7 @@ export const AIRPORTS: Record<AirportId, AirportDef> = {
   aerodrome: {
     id: 'aerodrome', next: 'regional', startCash: 10, saleShare: 0.1, ticket: 4, arrivalTax: 1,
     departures: ['checkin', 'baggage', 'gate'], arrivals: ['baggage'],
-    goal: 250_000, goalServiceLevel: 25, team: false,
+    goal: 250_000, goalServiceLevel: 25, team: false, takeOff: false,
     elements: [
       { family: 'service', id: 'checkin', startLevel: 1, baseCost: 4, growth: 1.12, capacity: 6 },
       { family: 'service', id: 'baggage', startLevel: 1, baseCost: 10, growth: 1.15, capacity: 8 },
@@ -22,7 +22,7 @@ export const AIRPORTS: Record<AirportId, AirportDef> = {
   regional: {
     id: 'regional', next: 'national', startCash: 200_000, saleShare: 0.1, ticket: 120, arrivalTax: 30,
     departures: ['checkin', 'baggage', 'security', 'gate'], arrivals: ['carousel'],
-    goal: 45_000_000_000, goalServiceLevel: 50, team: true,
+    goal: 45_000_000_000, goalServiceLevel: 50, team: true, takeOff: false,
     elements: [
       { family: 'service', id: 'checkin', startLevel: 1, baseCost: 3_000, growth: 1.11, capacity: 70 },
       { family: 'service', id: 'baggage', startLevel: 1, baseCost: 4_400, growth: 1.14, capacity: 80 },
@@ -37,9 +37,9 @@ export const AIRPORTS: Record<AirportId, AirportDef> = {
     ],
   },
   national: {
-    id: 'national', next: null, startCash: 60_000_000_000, saleShare: 0.1, ticket: 1_200_000, arrivalTax: 300_000,
+    id: 'national', next: 'international', startCash: 60_000_000_000, saleShare: 0.1, ticket: 1_200_000, arrivalTax: 300_000,
     departures: ['parking', 'checkin', 'baggage', 'security', 'gate'], arrivals: ['carousel'],
-    goal: 1e18, goalServiceLevel: 100, team: true,
+    goal: 1e18, goalServiceLevel: 100, team: true, takeOff: false,
     elements: [
       { family: 'service', id: 'parking', startLevel: 1, baseCost: 8.4e8, growth: 1.11, capacity: 610 },
       { family: 'service', id: 'checkin', startLevel: 1, baseCost: 6.6e8, growth: 1.12, capacity: 630 },
@@ -55,6 +55,32 @@ export const AIRPORTS: Record<AirportId, AirportDef> = {
       { family: 'plane', id: 'tourism', startLevel: 1, baseCost: 7e8, growth: 1.15, seats: 120, turnaroundSec: 20, landingFee: 2e7, stands: 1 },
       { family: 'plane', id: 'turboprop', startLevel: 1, baseCost: 1.9e9, growth: 1.14, seats: 300, turnaroundSec: 30, landingFee: 8e7, stands: 1 },
       { family: 'plane', id: 'jet', startLevel: 0, baseCost: 9e11, growth: 1.13, seats: 900, turnaroundSec: 40, landingFee: 1.4e10, stands: 2 },
+    ],
+  },
+  // premier jet, à équilibrer
+  international: {
+    id: 'international', next: null, startCash: 4e17, saleShare: 0.1, ticket: 9e12, arrivalTax: 2.4e12,
+    departures: ['parking', 'checkin', 'baggage', 'security', 'customs', 'gate'], arrivals: ['customs', 'carousel'],
+    goal: 1e25, goalServiceLevel: 150, team: true, takeOff: true,
+    elements: [
+      { family: 'service', id: 'parking', startLevel: 1, baseCost: 6e15, growth: 1.11, capacity: 6_100 },
+      { family: 'service', id: 'checkin', startLevel: 1, baseCost: 5e15, growth: 1.12, capacity: 6_300 },
+      { family: 'service', id: 'baggage', startLevel: 1, baseCost: 1e16, growth: 1.14, capacity: 8_700 },
+      { family: 'service', id: 'security', startLevel: 1, baseCost: 1e16, growth: 1.11, capacity: 6_700 },
+      { family: 'service', id: 'customs', startLevel: 1, baseCost: 8e15, growth: 1.12, capacity: 7_400 },
+      { family: 'service', id: 'gate', startLevel: 1, baseCost: 1.4e16, growth: 1.15, capacity: 8_400 },
+      { family: 'service', id: 'carousel', startLevel: 1, baseCost: 5e15, growth: 1.13, capacity: 6_600 },
+      { family: 'shop', id: 'vending', startLevel: 0, baseCost: 1.5e17, growth: 1.15, buyRate: 0.5, basket: 3e11 },
+      { family: 'shop', id: 'coffee', startLevel: 0, baseCost: 5e18, growth: 1.14, buyRate: 0.7, basket: 1e12 },
+      { family: 'shop', id: 'press', startLevel: 0, baseCost: 1e20, growth: 1.14, buyRate: 0.5, basket: 5e12 },
+      { family: 'shop', id: 'cafe', startLevel: 0, baseCost: 1.5e21, growth: 1.14, buyRate: 0.6, basket: 2e13 },
+      { family: 'shop', id: 'souvenirs', startLevel: 0, baseCost: 1.5e22, growth: 1.14, buyRate: 0.4, basket: 1e14 },
+      { family: 'shop', id: 'dutyfree', startLevel: 0, baseCost: 1.5e23, growth: 1.14, buyRate: 0.5, basket: 5e14 },
+      { family: 'shop', id: 'restaurant', startLevel: 0, baseCost: 1.2e24, growth: 1.14, buyRate: 0.4, basket: 3e15 },
+      { family: 'plane', id: 'tourism', startLevel: 1, baseCost: 5e15, growth: 1.15, seats: 1_200, turnaroundSec: 20, landingFee: 1.5e14, stands: 1 },
+      { family: 'plane', id: 'turboprop', startLevel: 1, baseCost: 1.4e16, growth: 1.14, seats: 3_000, turnaroundSec: 30, landingFee: 6e14, stands: 1 },
+      { family: 'plane', id: 'jet', startLevel: 1, baseCost: 6e16, growth: 1.13, seats: 9_000, turnaroundSec: 40, landingFee: 4e15, stands: 2 },
+      { family: 'plane', id: 'widebody', startLevel: 0, baseCost: 7e18, growth: 1.13, seats: 40_000, turnaroundSec: 60, landingFee: 1e17, stands: 2 },
     ],
   },
 };

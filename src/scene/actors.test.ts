@@ -10,7 +10,7 @@ import type { SceneInput } from './types.ts';
 const random = (seed = 1) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 function input(airport: AirportId, level: number, over: Partial<Record<ElementId, number>> = {}, more: Partial<SceneInput> = {}): SceneInput {
   const state = { ...createState(0), airport, levels: { ...Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level])), ...over } };
-  return { airport, levels: state.levels, flow: computeFlow(state), alert: null, event: null, collected: 0, rush: false, reducedMotion: false, eco: false, ...more };
+  return { airport, levels: state.levels, flow: computeFlow(state), alert: null, event: null, collected: 0, livery: 'house', style: 'original', rush: false, reducedMotion: false, eco: false, ...more };
 }
 function run(life: Life, i: SceneInput, seconds: number, each?: () => void): void {
   for (let t = 0; t < seconds; t += .05) { life.update(.05, i); each?.(); }

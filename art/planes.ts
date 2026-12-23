@@ -19,6 +19,8 @@ export const PLANES = {
   tourism: { L: 30, R: 3.3, span: 38, g: 2.6, chord: 7, nose: true },
   turboprop: { L: 54, R: 5, span: 56, g: 3, chord: 9, eng: 11 },
   jet: { L: 74, R: 6, span: 66, g: 4.6, chord: 17, eng: 13, low: true },
+  // provisoire : reprend le jet
+  widebody: { L: 74, R: 6, span: 66, g: 4.6, chord: 17, eng: 13, low: true },
 } satisfies Record<string, PlaneSpec>;
 
 /** Avion au nez vers +x, roues à z = 0. `prop` : angle des hélices. */
