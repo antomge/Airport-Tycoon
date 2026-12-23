@@ -80,17 +80,20 @@ export function countFor(s: GameState, id: ElementId, qty: Qty): number {
   const level = s.levels[id] ?? 0;
   if (level === 0) return 1;
   if (qty !== 'max') return qty;
+  if (!(s.cash > 0 && s.cash < Infinity)) return 1;
   const e = elementOf(s, id);
   let n = Math.max(1, Math.floor(Math.log((s.cash * (e.growth - 1)) / nextCost(e, level) + 1) / Math.log(e.growth)));
+  // le logarithme se trompe parfois d'un niveau dans un sens ou dans l'autre
   while (n > 1 && costOf(s, id, n) > s.cash) n--;
+  while (costOf(s, id, n + 1) <= s.cash) n++;
   return n;
 }
 
-/** Renvoie le nouvel état, ou null si l'argent manque. */
+/** Renvoie le nouvel état, ou null si l'argent manque ou si l'élément n'existe pas ici. */
 export function buy(s: GameState, id: ElementId, count: number): GameState | null {
-  if (!Number.isInteger(count) || count < 1) return null;
+  if (!Number.isInteger(count) || count < 1 || !airportOf(s).elements.some((e) => e.id === id)) return null;
   const cost = costOf(s, id, count);
-  if (cost > s.cash) return null;
+  if (!(cost <= s.cash)) return null;
   return { ...s, cash: s.cash - cost, levels: { ...s.levels, [id]: (s.levels[id] ?? 0) + count } };
 }
 

@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { AIRPORTS } from '../content/airports.ts';
+import { buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, visualStage } from './index.ts';
+import type { AirportDef, ElementId, GameState } from './index.ts';
+
+// Aéroport d'essai aux nombres ronds : ces tests vérifient les règles, pas l'équilibrage.
+const TEST_AIRPORT: AirportDef = {
+  id: 'aerodrome', next: 'regional', startCash: 100, saleShare: 0.1, ticket: 10, arrivalTax: 2,
+  departures: ['checkin', 'baggage', 'gate'], arrivals: ['baggage'], goal: 1000, goalServiceLevel: 2,
+  elements: [
+    { family: 'service', id: 'checkin', startLevel: 1, baseCost: 8, growth: 1.1, capacity: 6 },
+    { family: 'service', id: 'baggage', startLevel: 1, baseCost: 12, growth: 1.15, capacity: 8 },
+    { family: 'service', id: 'gate', startLevel: 1, baseCost: 16, growth: 1.07, capacity: 12 },
+    { family: 'shop', id: 'vending', startLevel: 0, baseCost: 60, growth: 1.12, buyRate: 0.5, basket: 4 },
+    { family: 'plane', id: 'tourism', startLevel: 1, baseCost: 30, growth: 1.1, seats: 5, turnaroundSec: 30, landingFee: 15, stands: 1 },
+    { family: 'plane', id: 'turboprop', startLevel: 0, baseCost: 40, growth: 1.1, seats: 20, turnaroundSec: 60, landingFee: 40, stands: 2 },
+  ],
+};
+const real = AIRPORTS.aerodrome;
+beforeEach(() => { AIRPORTS.aerodrome = TEST_AIRPORT; });
+afterEach(() => { AIRPORTS.aerodrome = real; });
+
+const state = (levels: GameState['levels'] = {}, cash = 100): GameState => {
+  const s = createState(0);
+  return { ...s, cash, levels: { ...s.levels, ...levels } };
+};
+const perMin = (s: GameState) => computeFlow(s).income * 60;
+
+test('paliers : 10, 25, 50, 100, puis tous les 100', () => {
+  const at = (f: (n: number) => number) => [0, 1, 9, 10, 24, 25, 49, 50, 99, 100, 199, 200, 1000].map(f);
+  expect(at(milestone)).toEqual([0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 13]);
+  expect(at(nextMilestone)).toEqual([10, 10, 10, 25, 25, 50, 50, 100, 100, 200, 200, 300, 1100]);
+  expect(at(visualStage)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5]);
+});
+
+test('débits et revenu de départ, calculés à la main', () => {
+  const f = computeFlow(state());
+  expect(f.capacity).toEqual({ checkin: 6, baggage: 8, gate: 12, tourism: 10 });
+  expect([f.departures, f.arrivals, f.flights]).toEqual([6, 8, 2]);
+  // 6 × 10 $ + 8 × 2 $ + 2 vols × 15 $
+  expect(f.income * 60).toBeCloseTo(106, 9);
+  expect(f.load).toEqual({ checkin: 1, baggage: 1, gate: 0.5, tourism: 0.8 });
+  expect(f.bottleneck).toBe('checkin');
+});
+
+test('boutique fermée : elle ne rapporte rien ; ouverte : part des passagers × panier', () => {
+  expect(computeFlow(state()).byElement.vending).toBe(0);
+  // (6 + 8) passagers × 0,5 × 4 $
+  expect(perMin(state({ vending: 1 })) - perMin(state())).toBeCloseTo(28, 9);
+  expect(computeFlow(state({ vending: 3 })).byElement.vending! * 60).toBeCloseTo(84, 9);
+});
+
+test('avion pas encore acheté : ni places, ni vols, ni taxe', () => {
+  const f = computeFlow(state());
+  expect(f.capacity.turboprop).toBeUndefined();
+  expect(f.byElement.turboprop).toBeUndefined();
+  const both = computeFlow(state({ turboprop: 1 }));
+  expect(both.flights).toBe(4);
+  expect(both.capacity.turboprop).toBe(40);
+  expect(both.byElement.turboprop! * 60).toBeCloseTo(80, 9);
+  expect(both.load.tourism).toBe(both.load.turboprop);
+});
+
+test('améliorer le goulot augmente le débit, améliorer un autre service non', () => {
+  const s = state(), before = computeFlow(s).departures;
+  expect(computeFlow(state({ checkin: 2 })).departures).toBeGreaterThan(before);
+  expect(computeFlow(state({ gate: 2 })).departures).toBe(before);
+  expect(gainOf(s, 'gate', 1)).toBe(0);
+  expect(gainOf(s, 'checkin', 1)).toBeGreaterThan(0);
+});
+
+test('palier 10 : le rendement double', () => {
+  const cap = (n: number) => computeFlow(state({ gate: n })).capacity.gate!;
+  expect(cap(9)).toBe(9 * 12);
+  expect(cap(10)).toBe(10 * 12 * 2);
+  expect(cap(25)).toBe(25 * 12 * 4);
+  expect(cap(100)).toBe(100 * 12 * 16);
+  const fee = (n: number) => computeFlow(state({ tourism: n })).byElement.tourism! * 60;
+  expect(fee(10)).toBeCloseTo(10 * 2 * 30, 9);
+});
+
+test('goulot à égalité : le premier du circuit, les avions en dernier', () => {
+  // enregistrement 24, bagages 24, porte 24
+  expect(computeFlow(state({ checkin: 4, baggage: 3, gate: 2, turboprop: 1 })).bottleneck).toBe('checkin');
+  expect(computeFlow(state({ checkin: 5, baggage: 3, gate: 2, turboprop: 1 })).bottleneck).toBe('baggage');
+  // avions 30, enregistrement 30
+  expect(computeFlow(state({ checkin: 5, baggage: 9, gate: 9, tourism: 3 })).bottleneck).toBe('checkin');
+  expect(computeFlow(state({ checkin: 6, baggage: 9, gate: 9, tourism: 3 })).bottleneck).toBe('tourism');
+});
+
+test('avions trop petits : le goulot est le type le moins cher à améliorer', () => {
+  const services = { checkin: 25, baggage: 25, gate: 25 };
+  expect(computeFlow(state({ ...services, tourism: 1, turboprop: 1 })).bottleneck).toBe('tourism');
+  expect(computeFlow(state({ ...services, tourism: 9, turboprop: 1 })).bottleneck).toBe('turboprop');
+});
+
+test('costOf(10) = somme de 10 achats', () => {
+  let s = state({}, 1e9), sum = 0;
+  const total = costOf(s, 'baggage', 10);
+  for (let i = 0; i < 10; i++) { sum += costOf(s, 'baggage', 1); s = buy(s, 'baggage', 1)!; }
+  expect(total).toBeCloseTo(sum, 6);
+  expect(s.levels.baggage).toBe(11);
+  expect(costOf(state(), 'checkin', 1)).toBeCloseTo(8.8, 9);
+});
+
+test('countFor : 1 ou 10 tel quel, toujours 1 pour ouvrir', () => {
+  expect(countFor(state(), 'checkin', 1)).toBe(1);
+  expect(countFor(state({}, 0), 'checkin', 10)).toBe(10);
+  for (const qty of [1, 10, 'max'] as const) expect(countFor(state({}, 1e9), 'vending', qty)).toBe(1);
+  expect(countFor(state({}, 0), 'checkin', 'max')).toBe(1);
+});
+
+test("'max' prend tout ce qui est payable, au centime près, et jamais plus", () => {
+  for (const id of ['checkin', 'baggage', 'gate', 'tourism'] as ElementId[]) for (const level of [1, 7, 40, 180]) {
+    for (let n = 2; n <= 120; n++) {
+      const exact = costOf(state({ [id]: level }), id, n);
+      expect(countFor(state({ [id]: level }, exact), id, 'max')).toBe(n);
+      expect(countFor(state({ [id]: level }, exact * (1 - 1e-9)), id, 'max')).toBe(n - 1);
+    }
+  }
+  for (const cash of [0.01, 17, 1234.56, 1e15, 1e300]) {
+    const s = state({}, cash), n = countFor(s, 'checkin', 'max');
+    if (n > 1) expect(costOf(s, 'checkin', n)).toBeLessThanOrEqual(cash);
+    expect(costOf(s, 'checkin', n + 1)).toBeGreaterThan(cash);
+  }
+});
+
+test('buy refuse sans argent et ne modifie pas l’état reçu', () => {
+  const s = state({}, 8.8), copy = structuredClone(s);
+  expect(buy(s, 'baggage', 1)).toBeNull();
+  const after = buy(s, 'checkin', 1)!;
+  expect(after.levels.checkin).toBe(2);
+  expect(after.cash).toBeGreaterThanOrEqual(0);
+  expect(after.cash).toBeCloseTo(0, 9);
+  expect(s).toEqual(copy);
+});
+
+test('buy refuse une quantité absurde, une caisse illisible et un élément absent de l’aéroport', () => {
+  for (const n of [0, -1, 1.5, NaN, Infinity]) expect(buy(state({}, 1e9), 'checkin', n)).toBeNull();
+  expect(buy(state({}, NaN), 'checkin', 1)).toBeNull();
+  expect(buy(state({}, 1e9), 'coffee', 1)).toBeNull();
+  expect(gainOf(state(), 'coffee', 1)).toBe(0);
+  expect(() => elementOf(state(), 'coffee')).toThrow();
+});
+
+test('gainOf annonce exactement le revenu gagné après l’achat', () => {
+  const s = state({}, 1e6);
+  for (const [id, n] of [['checkin', 1], ['vending', 1], ['tourism', 9], ['turboprop', 1]] as [ElementId, number][]) {
+    expect(computeFlow(buy(s, id, n)!).income).toBeCloseTo(computeFlow(s).income + gainOf(s, id, n), 9);
+  }
+});

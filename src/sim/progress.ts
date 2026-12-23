@@ -16,7 +16,7 @@ export function createState(now: number): GameState {
 
 /** Avance le jeu. Le revenu est constant entre deux achats, donc un grand pas vaut plusieurs petits. */
 export function tick(s: GameState, dtSec: number): GameState {
-  if (!(dtSec > 0)) return s;
+  if (!(dtSec > 0 && dtSec < Infinity)) return s;
   const f = computeFlow(s), cash = f.income * dtSec, min = dtSec / 60;
   return {
     ...s, cash: s.cash + cash, earnedHere: s.earnedHere + cash, earnedTotal: s.earnedTotal + cash,
@@ -27,7 +27,8 @@ export function tick(s: GameState, dtSec: number): GameState {
 
 /** Crédite l'absence, jusqu'au plafond. Une horloge reculée ne rapporte ni ne retire rien. */
 export function offline(s: GameState, now: number, capSec = OFFLINE_CAP_SEC): { state: GameState; report: OfflineReport } {
-  const awaySec = Math.max(0, (now - s.lastSeen) / 1000), countedSec = Math.min(awaySec, capSec);
+  if (!Number.isFinite(now)) now = s.lastSeen;
+  const awaySec = Math.max(0, (now - s.lastSeen) / 1000) || 0, countedSec = Math.min(awaySec, capSec);
   const after = tick(s, countedSec);
   return {
     state: { ...after, playedSec: s.playedSec, lastSeen: now },
