@@ -81,7 +81,7 @@ Quand l'objectif de revenus est atteint, le joueur peut **déménager**. L'ancie
 - Sont conservés : les Ailes, les Miles, les succès, les décorations et les achats.
 - Le total d'**Ailes** suit la racine carrée de tout l'argent gagné depuis le début du jeu, tous Envols confondus. Enchaîner des petits resets ne rapporte donc rien de plus. **Chaque Aile donne +10 % de revenus, pour toujours.**
 - Les Ailes ne se dépensent pas. Leur total débloque aussi des avantages permanents : budget de départ, gains hors ligne plus longs, premiers niveaux offerts.
-- Avant de confirmer, l'écran montre le nombre d'Ailes gagnées et le nouveau bonus. Le jeu ne conseille l'Envol que s'il augmente nettement le bonus total (au moins +50 %).
+- Avant de confirmer, l'écran montre le nombre d'Ailes gagnées et le nouveau bonus. Le jeu ne conseille l'Envol que s'il augmente nettement le bonus total (au moins +50 %). Réglé à ×2,5 après mesure : en dessous, revenir à l'international prenait presque aussi longtemps que la première fois.
 
 ### 2.6 Quand le joueur est absent
 
