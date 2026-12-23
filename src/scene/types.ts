@@ -24,4 +24,6 @@ export interface SceneOptions {
   /** adresse du dossier public, terminée par / */
   base: string;
   onTap(id: ElementId): void;
+  /** moment de la journée au départ, de 0 (matin) à 1 ; la nuit est vers 0,8 */
+  hour?: number;
 }

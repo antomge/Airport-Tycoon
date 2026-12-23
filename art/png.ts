@@ -1,0 +1,24 @@
+import zlib from 'node:zlib';
+
+/** Encodeur PNG minimal, sans profil de couleur : les valeurs doivent arriver intactes sur la carte graphique. */
+export function png(px: Uint8Array, w: number, h: number, channels: 3 | 4): Buffer {
+  const row = w * channels, raw = Buffer.alloc((row + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const o = y * (row + 1);
+    raw[o] = 2; // filtre « ligne du dessus » : très efficace sur de grands aplats
+    for (let x = 0; x < row; x++) raw[o + 1 + x] = px[y * row + x]! - (y ? px[(y - 1) * row + x]! : 0);
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(data.length + 12);
+    out.writeUInt32BE(data.length);
+    body.copy(out, 4);
+    out.writeUInt32BE(zlib.crc32(body), data.length + 8);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w);
+  head.writeUInt32BE(h, 4);
+  head[8] = 8;
+  head[9] = channels === 3 ? 2 : 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
