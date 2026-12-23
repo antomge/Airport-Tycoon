@@ -18,7 +18,8 @@ const store = createStore(webPlatform(start && `essai-${start}`), start && ((now
 await store.start();
 
 const audio = createAudio();
-for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, () => audio.wake(), { capture: true, passive: true });
+// un doigt n'autorise le son qu'en se levant ; une souris ou une touche, en appuyant
+for (const kind of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(kind, () => audio.wake(), { capture: true, passive: true });
 const hush = () => audio.hush(document.hidden);
 document.addEventListener('visibilitychange', hush);
 hush();

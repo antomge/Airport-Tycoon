@@ -72,7 +72,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
   /** Fait avancer la partie jusqu'à maintenant. Une horloge reculée ne change que l'horodatage. */
   function advance(resumed = false) {
     const now = p.now();
-    const dt = (now - state.lastSeen) / 1000;
+    const dt = (now - state.lastSeen) / 1000, { airport, stats } = state;
     if (resumed || dt >= AWAY_SEC) {
       const r = offline(state, now);
       state = r.state;
@@ -81,6 +81,11 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       state = dt > 0 ? { ...live(state, dt), lastSeen: now } : { ...state, lastSeen: now };
     }
     state = refill(state);
+    // le pilote automatique a déménagé ou s'est envolé : l'alerte parlait de l'ancien aéroport, et l'étape mérite d'être enregistrée
+    if (state.airport !== airport || state.stats.takeoffs !== stats.takeoffs) {
+      alert = null;
+      if (running && !paused) void save();
+    }
   }
 
   /** Joue un coup : fait avancer la partie, applique `act`, prévient les menus. Null si le coup est refusé. */

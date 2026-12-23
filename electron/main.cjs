@@ -11,7 +11,8 @@ let win = null;
 function open() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 360, minHeight: 600, backgroundColor: '#8fd273', show: false, title: 'Airport-Tycoon',
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    // fenêtre réduite ou cachée : l'aéroport continue de tourner au même rythme
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   win.once('ready-to-show', () => win?.show());
   win.on('closed', () => { win = null; });
