@@ -170,6 +170,11 @@ function sprites(): Record<string, Sprite> {
   // ombre sous les pieds, et repère du goulot
   out.foot = { px: [], shadow: [-2, 0, -1, 0, 0, 0, 1, 0, 2, 0, 3, 0, -1, -1, 0, -1, 1, -1, 2, -1] };
   out.alert = marker();
+  const gold = M('#ffd76a', { glow: '#ffd76a' }).r * 5, light = M('#ffffff', { glow: '#ffffff' }).r * 5 + 3;
+  const spark = (rows: string[]): Sprite => ({ px: rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [x - 2, y - 2, 40, c === 'w' ? light : gold + 3]))), shadow: [] });
+  out.spark0 = spark(['..y..', '..y..', 'yywyy', '..y..', '..y..']);
+  out.spark1 = spark(['.....', '..y..', '.ywy.', '..y..']);
+  out.spark2 = spark(['.....', '.....', '..y..']);
   return out;
 }
 

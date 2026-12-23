@@ -1,6 +1,6 @@
 import { AIRPORTS } from '../content/airports.ts';
 import { visualStage } from '../sim/index.ts';
-import type { AirportId, ServiceId, ShopId } from '../sim/types.ts';
+import type { AirportId, ElementId, ServiceId, ShopId } from '../sim/types.ts';
 import { PLANS, type AirportPlan, type Pt, type StandPlan } from './routes.ts';
 import type { SceneInput } from './types.ts';
 
@@ -17,6 +17,8 @@ type Lane = 'departures' | 'arrivals' | 'apron';
 type Stop = { k: 'go'; to: Pt[] } | { k: 'queue'; service: ServiceId } | { k: 'shop'; id: ShopId } | { k: 'browse' };
 interface Walker { look: number; x: number; y: number; path: Pt[]; stops: Stop[]; lane: Lane; shop: ShopId | null; wait: number; dist: number; dx: number; dy: number }
 interface Pop { x: number; y: number; z: number; text: string; age: number }
+/** étincelles d'une amélioration */
+interface Burst { at: [number, number, number]; big: boolean; turn: number; age: number }
 
 export class Life {
   readonly walkers: Walker[] = [];
@@ -28,6 +30,7 @@ export class Life {
   private readonly random: () => number;
   private readonly id: AirportId;
   private pops: Pop[] = [];
+  private bursts: Burst[] = [];
   private t = 0;
   private pile = 0;
   private input: SceneInput | null = null;
@@ -53,6 +56,7 @@ export class Life {
   queueLength(s: ServiceId): number { return this.queues.get(s)?.line.length ?? 0; }
 
   update(dt: number, input: SceneInput): void {
+    if (this.input && !this.quiet && !input.reducedMotion) this.cheer(this.input.levels, input.levels);
     this.input = input;
     this.t += dt;
     const { flow } = input;
@@ -65,6 +69,22 @@ export class Life {
     this.pile += Math.sign(jam - this.pile) * Math.min(Math.abs(jam - this.pile), dt * .8);
     for (const [id, perSec] of Object.entries(flow.byElement)) this.earned[id] = (this.earned[id] ?? 0) + perSec * dt;
     this.pops = this.pops.filter((p) => (p.age += dt) < 1.5);
+    this.bursts = this.bursts.filter((b) => (b.age += dt) < (b.big ? 1 : .6));
+  }
+
+  private cheer(before: SceneInput['levels'], after: SceneInput['levels']): void {
+    if (before === after) return;
+    for (const [id, level] of Object.entries(after) as [ElementId, number][]) {
+      const old = before[id] ?? level, at = this.spot(id);
+      if (level > old && at && this.bursts.length < 8) this.bursts.push({ at, big: visualStage(level) > visualStage(old), turn: this.random() * 6, age: 0 });
+    }
+  }
+  /** point de la carte qui représente un élément */
+  private spot(id: ElementId): [number, number, number] | null {
+    const { plan } = this, stand = plan.stands.find((s) => s.plane === id);
+    if (stand) return [stand.x, stand.y, 24];
+    const at = plan.queues[id as ServiceId]?.[0] ?? plan.shops[id as ShopId] ?? (id === 'baggage' ? plan.pile?.[0] : undefined);
+    return at ? [at[0], at[1], 20] : null;
   }
 
   /** secondes entre deux passagers à l'écran : quelques-uns au début, un flot continu ensuite */
@@ -208,15 +228,19 @@ export class Life {
       const k = p.age / 1.5, z = p.z + 16 * (1 - (1 - k) ** 3), alpha = k > .7 ? (1 - k) / .3 : 1, width = p.text.length * 4;
       [...p.text].forEach((c, i) => out.sprite(`g${c}`, p.x + (i * 4 - width / 2) / 2, p.y - (i * 4 - width / 2) / 2, z, { bias: 120, alpha }));
     }
+    for (const b of this.bursts) {
+      const k = b.age / (b.big ? 1 : .6), n = b.big ? 14 : 6, far = (b.big ? 26 : 13) * (1 - (1 - k) ** 3), [x, y, z] = b.at;
+      for (let i = 0; i < n; i++) {
+        const a = b.turn + i * 6.283 / n, r = far * (i & 1 ? 1 : .62), dx = Math.cos(a) * r, dy = Math.sin(a) * r * .8 + 9 * k * k;
+        out.sprite(`spark${Math.min(2, Math.floor(k * 3) + (i & 1 && !b.big ? 1 : 0))}`, x + dx / 2, y - dx / 2, z - 8 - dy, { bias: 120 });
+      }
+    }
   }
 
   /** bulle au-dessus de ce qui limite le circuit */
   private marker(out: Sink): void {
-    const id = this.input!.flow.bottleneck;
-    if (!id) return;
-    const stand = this.plan.stands.find((s) => s.plane === id), at = this.plan.queues[id as ServiceId]?.[0] ?? this.plan.pile?.[0];
-    const [x, y, z] = stand ? [stand.x, stand.y, 24] : at ? [at[0], at[1], 20] : [0, 0, -1];
-    if (z > 0) out.sprite('alert', x, y, z + (this.input!.reducedMotion ? 0 : Math.round(Math.sin(this.t * 4) * 1.4)), { bias: 110 });
+    const id = this.input!.flow.bottleneck, at = id && this.spot(id);
+    if (at) out.sprite('alert', at[0], at[1], at[2] + (this.input!.reducedMotion ? 0 : Math.round(Math.sin(this.t * 4) * 1.4)), { bias: 110 });
   }
 
   private drawPlane(out: Sink, s: (typeof this.stands)[number], stage: number): void {

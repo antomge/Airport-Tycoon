@@ -80,6 +80,16 @@ describe('les signes', () => {
     run(life, i, 60, () => { const out = recorder(); life.draw(out.sink); shown ||= out.names.includes('g$'); });
     expect(shown).toBe(true);
   });
+  it.each(airports.flatMap((id) => AIRPORTS[id].elements.map((e) => [id, e.id] as const)))('%s : une amélioration de %s fait des étincelles, puis plus rien', (id, el) => {
+    const life = new Life(id, random()), sparks = () => { const out = recorder(); life.draw(out.sink); return out.names.filter((n) => n.startsWith('spark')).length; };
+    life.settle(input(id, 9));
+    life.update(.02, input(id, 9));
+    expect(sparks()).toBe(0);
+    life.update(.02, input(id, 9, { [el]: 10 }));
+    expect(sparks()).toBe(14);
+    run(life, input(id, 9, { [el]: 10 }), 1.2);
+    expect(sparks()).toBe(0);
+  });
   it('signale ce qui limite', () => {
     const life = new Life('aerodrome', random()), out = recorder();
     life.update(.1, input('aerodrome', 5));

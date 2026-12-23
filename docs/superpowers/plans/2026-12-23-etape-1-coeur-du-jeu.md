@@ -240,7 +240,8 @@ export function t(lang: 'fr' | 'en', key: Key, vars?: Record<string, string | nu
 
 **Interfaces (Produces):** `createScene(canvas: HTMLCanvasElement, o: SceneOptions): Promise<SceneHandle>` et `public/art/` :
 
-- Pixel encodé en PNG opaque : `code = R + (G & 127) × 256` (rampe × 5 + ton, 32767 = vide), `G & 128` = déjà à l'ombre, `B` = profondeur (carte : z = B/2 − 4 ; sprites : z = B/4 − 4).
+- Pixel encodé en PNG opaque : `code = R + (G & 63) × 256` (rampe × 5 + ton, 16383 = vide), `G & 64` = objet ajouté, `G & 128` = déjà à l'ombre, `B` = profondeur (carte : z = B/2 − 4 ; sprites : z = B/4 − 4).
+- Le format exact est décrit dans `src/scene/format.ts`.
 - `lut.png` : couleurs jour, soir, nuit et part éclairée, repliées sur 1024 colonnes.
 - Par aéroport : une carte de base, sa lumière, et pour chaque élément et chaque stade 1 à 5 une **retouche** (seuls les pixels qui changent, ombre comprise).
 - `atlas.png` : avions sous les caps utiles, véhicules, personnages, chiffres.
