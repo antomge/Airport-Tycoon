@@ -22,6 +22,8 @@ interface DialogProps {
   children: ComponentChildren;
 }
 
+/** Le second toucher d'un double toucher tombe souvent à côté de la fenêtre qui vient de s'ouvrir, ou sur sa croix : il ne la referme pas. */
+const STAY_MS = 500;
 const FOCUSABLE = 'button:not([disabled], [tabindex="-1"]), a[href], input, select, [tabindex="0"]';
 
 export function Dialog({ title, onClose, cross, shield = 0, big, bar, art, actions, children }: DialogProps) {
@@ -33,6 +35,10 @@ export function Dialog({ title, onClose, cross, shield = 0, big, bar, art, actio
     opened.current = performance.now();
     card.current?.focus({ preventScroll: true });
   }, []);
+
+  /** Le toucher a-t-il eu lieu juste après l'ouverture ? On lit son heure à lui : un téléphone occupé peut le traiter bien plus tard. */
+  const early = (e: Event, ms: number) => e.timeStamp - opened.current < ms;
+  const leave = (e: MouseEvent) => { if (!early(e, STAY_MS)) onClose?.(); };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && onClose) {
@@ -49,7 +55,7 @@ export function Dialog({ title, onClose, cross, shield = 0, big, bar, art, actio
   };
   const onClickCapture = (e: MouseEvent) => {
     // « Immediate » : un toucher à côté de la fenêtre arrive directement ici, et la fermerait
-    if (performance.now() - opened.current < shield) return e.stopImmediatePropagation();
+    if (early(e, shield)) return e.stopImmediatePropagation();
     // Un bouton disparaît souvent une fois touché. Sa fiche garde le focus : le clavier et le lecteur d'écran ne sont pas perdus.
     const item = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-card]') : null;
     if (item) setTimeout(() => { if (item.isConnected && !card.current?.contains(document.activeElement)) item.focus({ preventScroll: true }); });
@@ -57,7 +63,7 @@ export function Dialog({ title, onClose, cross, shield = 0, big, bar, art, actio
 
   return (
     <div class="modal" onKeyDown={onKeyDown} onClickCapture={onClickCapture}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
+      onClick={(e) => { if (e.target === e.currentTarget) leave(e); }}>
       <div class={big ? 'card px big' : 'card px'} role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} ref={card}>
         {art}
         {bar && <div class="card-bar"><h2 id="dialog-title">{title}</h2>{bar}</div>}
@@ -66,7 +72,7 @@ export function Dialog({ title, onClose, cross, shield = 0, big, bar, art, actio
           {children}
         </div>
         {actions && <div class="actions">{actions}</div>}
-        {cross && onClose && <button type="button" class="cross" aria-label={tr('close')} onClick={onClose}><i class="px" aria-hidden="true" /></button>}
+        {cross && onClose && <button type="button" class="cross" aria-label={tr('close')} onClick={leave}><i class="px" aria-hidden="true" /></button>}
       </div>
     </div>
   );

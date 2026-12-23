@@ -53,6 +53,12 @@ describe('onglet Envol', () => {
     expect(store.get().state.levels.checkin).toBe(start);
   });
 
+  test('le bouton dit s’il se touche : vif au bon moment, pâle trop tôt, gris sans Aile à gagner', () => {
+    const look = () => { const { idle } = fly()!.dataset, off = fly()!.getAttribute('aria-disabled') === 'true'; unmount(); return off ? 'gris' : idle ? 'pâle' : 'vif'; };
+    const seen = [12 + wingsWanted(12), 13, 12].map((earned) => { open(at(12, earned)); return look(); });
+    expect(seen).toEqual(['vif', 'pâle', 'gris']);
+  });
+
   test('trop tôt : dit combien d’Ailes attendre, et ce nombre est le bon', () => {
     for (const wings of [0, 1, 7, 12, 99]) {
       const wanted = wingsWanted(wings);

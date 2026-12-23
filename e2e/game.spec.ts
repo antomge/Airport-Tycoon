@@ -23,8 +23,9 @@ async function open(page: Page): Promise<void> {
   await page.goto('/');
   await expect(row(page, 'checkin')).toBeVisible();
 }
-/** couleurs différentes dans la carte : 1 = écran vide */
-const colors = (page: Page) => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => {
+/** Couleurs différentes dans la carte : 1 = écran vide. Sur un écran très rapide, la carte ne se redessine pas à chaque image : on en lit plusieurs. */
+const colors = async (page: Page) => { let most = 0; for (let i = 0; i < 6 && most < 2; i++) most = await glance(page); return most; };
+const glance = (page: Page) => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => {
   const src = document.querySelector<HTMLCanvasElement>('#scene')!, c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;

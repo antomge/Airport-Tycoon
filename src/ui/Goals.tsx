@@ -22,15 +22,11 @@ const waits = ({ state, today }: View): Record<Page, boolean> => ({
   awards: awardWaits(state), market: false,
 });
 
-/** Le second toucher d'un double toucher sur le bouton du haut tombe sur la croix, ou à côté de la fenêtre : il la refermerait aussitôt. */
-const STAY_MS = 500;
-
 export function GoalsScreen({ onClose }: { onClose(): void }) {
   const { store, lang, tr } = useEnv();
   const { miles, ...dots } = useShown(store, (v) => ({ ...waits(v), miles: tally(v.state.miles, lang) }))!;
   const [page, setPage] = useState<Page>(() => PAGES.find((p) => dots[p]) ?? 'missions');
-  const panel = useRef<HTMLDivElement>(null), opened = useRef(performance.now());
-  const close = () => { if (performance.now() - opened.current >= STAY_MS) onClose(); };
+  const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { panel.current!.parentElement!.scrollTop = 0; }, [page]);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -44,7 +40,7 @@ export function GoalsScreen({ onClose }: { onClose(): void }) {
   };
 
   return (
-    <Dialog title={tr('goals.title')} onClose={close} cross big bar={<>
+    <Dialog title={tr('goals.title')} onClose={onClose} cross big bar={<>
       <p class="balance"><Icon name="miles" /><b key={miles} class="bump">{miles}</b><span class="sr"> {tr('hud.miles')}</span></p>
       <div class="pages" role="tablist" aria-label={tr('goals.pages')} onKeyDown={onKeyDown}>
         {PAGES.map((id) => (

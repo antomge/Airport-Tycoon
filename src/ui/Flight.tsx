@@ -64,7 +64,7 @@ export function Flight({ onFly }: { onFly(): void }) {
           {s.open && <><i class="to-right" aria-hidden="true" />{side(wings + ahead, tr('flight.after'), 'wings-after')}</>}
         </div>
         {s.open && (
-          <button type="button" class={`btn px fly ${s.good ? 'wings' : 'plain'}`} data-guide="fly" aria-disabled={!ahead} ref={button} onClick={press}>
+          <button type="button" class="btn px sun fly" data-guide="fly" aria-disabled={!ahead} data-idle={(ahead > 0 && !s.good) || undefined} ref={button} onClick={press}>
             <b>{tr('flight.go')}</b>{' '}<small>+{trn('wings.n', ahead)}</small>
           </button>
         )}
@@ -105,7 +105,7 @@ export function FlyScreen({ onClose, onFlown }: { onClose(): void; onFlown(gain:
   return (
     <Dialog title={tr('fly.title')} onClose={onClose} shield={FLY_SHIELD_MS} art={<Art sky="dusk" icon="wing" />} actions={<>
       <Button tone="plain" onClick={onClose}>{tr('fly.no')}</Button>
-      <button type="button" class="btn px wings" data-fly="go" onClick={() => { const gain = store.takeOff(); if (gain !== null) onFlown(gain); }}>{tr('flight.go')}</button>
+      <button type="button" class="btn px sun" data-fly="go" onClick={() => { const gain = store.takeOff(); if (gain !== null) onFlown(gain); }}>{tr('flight.go')}</button>
     </>}>
       <Prize tone="wings" icon="wing" label={tr('fly.gain')} value={`+${trn('wings.n', s.ahead)}`} note={tr('fly.bonus', { from, to })} />
       {s.wait && <p class="aside">{s.wait}</p>}

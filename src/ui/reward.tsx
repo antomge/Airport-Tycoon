@@ -8,13 +8,13 @@ import type { useParty } from './Row.tsx';
 /** en dessous, un second toucher sur la même fiche est la fin d'un double toucher */
 export const AGAIN_MS = 400;
 
-/** Après un toucher réussi, le bouton a souvent changé de sens sous le doigt : le suivant attend un instant. Les autres fiches, non. */
-export function useOnce(act: () => boolean): () => void {
+/**
+ * Après un toucher réussi, le bouton a souvent changé de sens sous le doigt : le suivant attend un instant. Les autres fiches, non.
+ * On compare les heures des touchers, pas celles de leur traitement : un téléphone occupé peut traiter le second bien plus tard.
+ */
+export function useOnce(act: () => boolean): (e: Event) => void {
   const last = useRef(-Infinity);
-  return () => {
-    const now = performance.now();
-    if (now - last.current >= AGAIN_MS && act()) last.current = now;
-  };
+  return ({ timeStamp }) => { if (timeStamp - last.current >= AGAIN_MS && act()) last.current = timeStamp; };
 }
 
 /** Trois étoiles, dont `on` déjà prises. */
@@ -45,7 +45,7 @@ export function Worth({ miles }: { miles: number }) {
   return <span class="worth"><Icon name="miles" /><b aria-hidden="true">+{miles}</b><span class="sr">+{trn('miles.n', miles)}</span></span>;
 }
 
-export function Claim({ id, miles, what, onClaim }: { id: string; miles: number; what: string; onClaim(): void }) {
+export function Claim({ id, miles, what, onClaim }: { id: string; miles: number; what: string; onClaim(e: Event): void }) {
   const { tr, trn } = useEnv();
   return (
     <button type="button" class="btn px miles claim" data-claim={id} onClick={onClaim}>

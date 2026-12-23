@@ -12,7 +12,7 @@ import { GUIDE, GUIDE_DONE } from './guide.ts';
 import { levels, setup } from './harness.ts';
 import { AGAIN_MS } from './reward.tsx';
 
-const { mount, unmount, page, $, all, dialog, news, click, key, wait, patch } = setup();
+const { mount, unmount, page, $, all, dialog, news, click, key, wait, patch, clickLate } = setup();
 const TODAY = 20_000, AWARD_IDS = Object.keys(AWARDS) as AwardId[];
 const mission = (kind: MissionKind, target: number, miles = 3, from = 0): Mission => ({ kind, from, target, miles });
 /** trois missions connues : 12 passagers sur 20, un vol sur dix, aucun palier sur deux */
@@ -376,4 +376,29 @@ test('un battement de la partie ne réécrit que ce qui a changé dans la fenêt
   watch.observe(dialog()!, { subtree: true, childList: true, attributes: true, characterData: true });
   for (let i = 1; i <= 20; i++) patch(store, { playedSec: i / 10, cash: i });
   expect(watch.takeRecords()).toHaveLength(0);
+});
+
+describe('téléphone occupé : le second toucher d’un double toucher est traité en retard', () => {
+  test('il ne referme pas les Objectifs ; un vrai toucher à côté, si', () => {
+    mount({ state: { earnedTotal: 1e6 } });
+    const at = performance.now();
+    click($('.miles-pill'));
+    wait(900);
+    clickLate($('.modal'), at + 130);
+    expect(dialog()).not.toBeNull();
+    clickLate($('.cross'), at + 130);
+    expect(dialog()).not.toBeNull();
+    click($('.modal'));
+    expect(dialog()).toBeNull();
+  });
+
+  test('il n’achète pas une seconde fois', () => {
+    const { store } = open({ miles: 1000, airport: 'national', levels: levels('national', 20) }, 'market'), at = performance.now();
+    click(buy('warp')!);
+    wait(900);
+    clickLate(buy('warp')!, at + 130);
+    expect(store.get().state.miles).toBe(1000 - BOOSTS.warp.miles);
+    click(buy('warp')!);
+    expect(store.get().state.miles).toBe(1000 - 2 * BOOSTS.warp.miles);
+  });
 });

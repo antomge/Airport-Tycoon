@@ -46,6 +46,12 @@ export function setup() {
     buyButton: (id: ElementId) => $(`[data-guide="buy-${id}"]`),
     /** un vrai toucher se termine par un clic dont `detail` vaut 1 ; le clavier envoie 0 */
     click: (el: Element, detail = 1) => act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })); }),
+    /** toucher fait à l'instant `at`, mais traité seulement maintenant : le téléphone était occupé */
+    clickLate: (el: Element, at: number) => act(() => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+      Object.defineProperty(e, 'timeStamp', { value: at });
+      el.dispatchEvent(e);
+    }),
     pointer: (el: Element, type: string) =>
       act(() => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, pointerId: 1 })); }),
     key: (el: Element, k: string, more: KeyboardEventInit = {}) =>
