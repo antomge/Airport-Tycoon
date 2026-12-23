@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Preview graphique aéroport</title>
+<meta name="claude:search" content="Preview graphique animée d'un jeu mobile idle tycoon sur un aéroport, en pixel art moderne. On compare trois angles de caméra dans des téléphones jouables (isométrique, coupe de face, vue du ciel), on change l'ambiance entre jour, coucher de soleil et nuit, et on essaie les boutons d'amélioration. En bas, l'évolution des boutiques et des avions, de l'aérodrome au grand hub.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--sky:#8dd1f5;--ink:#22304d;--soft:#2f4468;--grass:#8fd273;--tar:#66738c;--card:#fbfaf6;--line:#dfe3ea;--sun:#ffc93a;--sunD:#d99a1c;--coral:#ff6d57}
+body[data-a=dusk]{--sky:#f3a9a4;--ink:#38244a;--soft:#50345f;--grass:#a9b356;--tar:#6d5f68}
+body[data-a=night]{--sky:#19224e;--ink:#f3f5ff;--soft:#c5d0f5;--grass:#2c5a55;--tar:#2b3a70}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;overflow-x:clip;transition:background .5s,color .5s}
+header,main,footer{padding-inline:max(16px,calc((100vw - 1200px)/2))}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;padding-block:clamp(20px,3vw,36px) 20px}
+h1{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+header p{margin:8px 0 0;max-width:52ch;color:var(--soft)}
+.seg{display:flex;gap:4px;padding:4px;background:color-mix(in srgb,var(--ink) 16%,transparent);border-radius:6px}
+.seg button{flex:1 1 auto;min-height:44px;padding:0 16px;border:0;border-radius:4px;background:none;color:var(--ink);font:600 15px/1 Lexend,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--card);color:#22304d}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+#views{display:none;margin-bottom:20px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;justify-items:center;padding-bottom:48px}
+.ph{display:grid;gap:16px;width:100%;max-width:376px;align-content:start}
+.ph h2{margin:0;font-size:22px;line-height:1.15;font-weight:700}
+.ph ul{margin:8px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.45;color:var(--soft)}
+.ph li{padding-left:22px;position:relative;margin-top:4px}
+.ph li::before{content:"";position:absolute;left:0;top:.62em;width:12px;height:4px;background:currentColor}
+.ph li.y::after{content:"";position:absolute;left:4px;top:calc(.62em - 4px);width:4px;height:12px;background:currentColor}
+
+/* ---- téléphone ---- */
+.dev{container-type:inline-size;padding:8px;background:#1c2438;border-radius:34px;box-shadow:0 18px 0 -10px rgba(20,28,56,.25)}
+.scr{position:relative;aspect-ratio:180/390;overflow:hidden;border-radius:26px;background:#8fd273;font-size:4.32cqw;color:#22304d;user-select:none;-webkit-user-select:none}
+.scr canvas.g{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.px{--p:.25em;clip-path:polygon(0 calc(2*var(--p)),var(--p) calc(2*var(--p)),var(--p) var(--p),calc(2*var(--p)) var(--p),calc(2*var(--p)) 0,calc(100% - 2*var(--p)) 0,calc(100% - 2*var(--p)) var(--p),calc(100% - var(--p)) var(--p),calc(100% - var(--p)) calc(2*var(--p)),100% calc(2*var(--p)),100% calc(100% - 2*var(--p)),calc(100% - var(--p)) calc(100% - 2*var(--p)),calc(100% - var(--p)) calc(100% - var(--p)),calc(100% - 2*var(--p)) calc(100% - var(--p)),calc(100% - 2*var(--p)) 100%,calc(2*var(--p)) 100%,calc(2*var(--p)) calc(100% - var(--p)),var(--p) calc(100% - var(--p)),var(--p) calc(100% - 2*var(--p)),0 calc(100% - 2*var(--p)))}
+.hud{position:absolute;inset:.9em .75em auto;display:grid;grid-template-columns:1fr auto;gap:.4em}
+.pill{display:flex;align-items:center;gap:.5em;background:var(--card);padding:.35em .8em .5em .5em;box-shadow:inset 0 -.25em 0 #d5dae4}
+.pill canvas{width:1.75em;height:1.75em;image-rendering:pixelated;flex:none}
+.pill b{display:block;font-size:1.2em;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill small{display:block;font-size:.76em;line-height:1.2;color:#4d5c7a;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.goal{--p:.16em;grid-column:1/-1;position:relative;height:1.7em;background:#2b3553;color:#fff;font-size:.8em;font-weight:600;display:flex;align-items:center;justify-content:space-between;padding:0 .9em}
+.goal i{position:absolute;inset:.25em auto .25em .25em;width:64%;background:#1f8f88}
+.goal span{position:relative}
+.vip{position:absolute;right:.75em;top:7.2em;border:0;padding:.45em .7em .65em;background:var(--coral);color:#3a0f14;box-shadow:inset 0 -.25em 0 #d94f49;font:800 .85em/1.15 Lexend,system-ui,sans-serif;cursor:pointer;text-align:center;min-height:3.4em}
+.vip small{display:block;font-weight:600;font-size:.88em}
+.vip:disabled{background:#c9d0da;color:#3c4863;box-shadow:inset 0 -.25em 0 #aab3c2;cursor:default}
+.sheet{position:absolute;inset:auto 0 0;background:var(--card);box-shadow:0 -.25em 0 #2b3553}
+.list{height:8.35em;overflow-y:auto;scrollbar-width:none;padding:.5em .6em 0}
+.list::-webkit-scrollbar{display:none}
+.it{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:.65em;align-items:center;padding:.35em 0;border-bottom:.125em solid var(--line)}
+.it>canvas{width:3em;height:3em;image-rendering:pixelated;background:#dcebf5}
+.it b{display:block;font-size:.88em;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it small{font-size:.76em;color:#4d5c7a;font-weight:600;white-space:nowrap}
+.bar{height:.375em;background:#dfe3ea;margin-top:.2em}.bar i{display:block;height:100%;background:#1fb3a7}
+.buy{border:0;min-width:5.7em;min-height:3.1em;padding:.3em .6em .55em;background:var(--sun);color:#3b2700;box-shadow:inset 0 -.25em 0 var(--sunD);font:800 .88em/1.15 Lexend,system-ui,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums}
+.buy small{display:block;color:inherit;font-weight:600}
+.buy:active,.vip:active:not(:disabled){transform:translateY(.12em);filter:brightness(.95)}
+.buy.no{background:#dfe3ea;color:#55617b;box-shadow:inset 0 -.25em 0 #c2c9d5}
+.fly{padding:.35em .3em .6em;font-size:.86em;line-height:1.35}.fly b{display:block;font-size:1.1em}.fly .buy{width:100%;margin-top:.45em;font-size:1em;min-height:2.8em}
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:#2b3553;padding-bottom:.5em}
+nav button{border:0;background:none;color:#dfe6f7;font:600 .7em/1 Lexend,system-ui,sans-serif;padding:.45em 0 .6em;cursor:pointer;display:grid;justify-items:center;gap:.2em}
+nav canvas{width:2.6em;height:2.6em;image-rendering:pixelated}
+nav button[aria-pressed=true]{background:#1f8f88;color:#fff}
+.load{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:1em;color:#22304d}
+
+/* ---- évolution ---- */
+.evo{background:var(--grass);transition:background .5s;padding-block:36px 0}
+.evo h2,.evo>p{margin-inline:max(16px,calc((100vw - 1200px)/2))}
+.evo h2{margin-block:0;font-size:clamp(26px,3vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+.evo>p{margin-block:8px 0;max-width:60ch}
+.tiers{display:grid;grid-template-columns:.75fr .9fr 1.05fr 1.35fr;padding-inline:max(16px,calc((100vw - 1200px)/2));gap:0 16px;margin-top:20px;background:linear-gradient(var(--grass) 0 236px,color-mix(in srgb,var(--tar) 60%,#fff) 236px 242px,var(--tar) 242px)}
+.tier{display:grid;grid-template-rows:226px 230px auto;justify-items:center;padding-bottom:28px}
+.tier canvas{image-rendering:pixelated;align-self:end;max-width:100%;object-fit:contain}
+.tier canvas+canvas{align-self:center}
+.tier div{text-align:center;color:#fff;font-size:15px;line-height:1.4}
+.tier b{display:block;font-size:19px;line-height:1.25}
+footer{background:var(--tar);color:#fff;font-size:14px;padding-block:16px 28px}
+@media(max-width:1130px){
+ #views{display:flex}.row{grid-template-columns:minmax(0,1fr)}.ph{max-width:720px;grid-template-columns:minmax(0,376px) minmax(0,1fr);gap:28px}.ph .txt{order:2;align-self:center}
+ .ph h2{font-size:28px}.ph ul{font-size:17px}
+ main[data-v=iso] .ph:not(#p-iso),main[data-v=coupe] .ph:not(#p-coupe),main[data-v=ciel] .ph:not(#p-ciel){display:none}
+}
+@media(max-width:900px){.tiers{grid-template-columns:1fr 1.25fr;background:var(--tar)}.tier{grid-template-rows:auto auto auto;gap:10px;padding-top:20px;align-content:end}}
+@media(max-width:620px){.ph{grid-template-columns:minmax(0,1fr);justify-items:center}.ph .txt{order:-1;justify-self:start}.dev{width:100%;max-width:376px}.seg{width:100%}.seg button{padding:0 8px}.tiers{grid-template-columns:minmax(0,1fr)}.tier{padding-block:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-a="day">
+<header>
+  <div><h1>Trois vues pour ton aéroport</h1><p>Même aéroport, trois caméras. Les boutons du jeu fonctionnent : achète, change d'onglet, touche l'avion VIP.</p></div>
+  <div class="seg" id="amb" role="group" aria-label="Ambiance"><button data-a="day" aria-pressed="true">Jour</button><button data-a="dusk" aria-pressed="false">Coucher de soleil</button><button data-a="night" aria-pressed="false">Nuit</button></div>
+</header>
+<main data-v="iso">
+  <div class="seg" id="views" role="group" aria-label="Vue"><button data-v="iso" aria-pressed="true">A. Maquette</button><button data-v="coupe" aria-pressed="false">B. Coupe</button><button data-v="ciel" aria-pressed="false">C. Ciel</button></div>
+  <div class="row" id="row"></div>
+</main>
+<section class="evo">
+  <h2>Ce qui change quand l'aéroport grandit</h2>
+  <p>Une boutique et un avion par étape, à la même échelle, dans le style exact du jeu.</p>
+  <div class="tiers" id="tiers"></div>
+</section>
+<footer>Chiffres, prix et noms donnés comme exemples.</footer>
+
+<script src="engine.js"></script>
+<script src="props.js"></script>
+<script src="scenes.js"></script>
+<script>
+{
+const { Model, CAM, sprite, Stage, table, M } = PX, { P, SHOP, plane, PLANES, person } = PROPS, $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches, fmt = n => Math.floor(n).toLocaleString('fr-FR');
+let amb = 'day', view = 'iso', tab = table('day');
+
+/* ---- icônes : mêmes objets que dans le jeu ---- */
+const mk = f => { const m = new Model(); f(m); return m; }, icons = {};
+const ICON = {
+  desk: () => mk(m => P.desk(m, 13)), carousel: () => mk(m => P.carousel(m, 22, 20)), arch: () => mk(m => P.arch(m)), vending: () => mk(m => P.vending(m)), kiosk: () => mk(m => SHOP.kiosk(m)), resto: () => mk(m => SHOP.resto(m)),
+  cessna: () => plane(PLANES.cessna), turbo: () => plane(PLANES.turbo), jet: () => plane(PLANES.jet), tower: () => mk(m => { m.box(-7, -7, 0, 7, 7, 4, PROPS.C.white); m.cyl('z', 0, 0, 4, 4, 18, PROPS.C.white); m.cyl('z', 0, 0, 7, 18, 20, PROPS.C.steel); m.cyl('z', 0, 0, 6.4, 20, 26, PROPS.C.glass); m.cyl('z', 0, 0, 7.4, 26, 28, PROPS.C.coral); }),
+  p1: () => person(21, 1, { bag: false, top: '#1fb3a7' }).front[0][0], p2: () => person(3, 1, { cap: '#ffc93a', top: '#ff8a4d', bag: false, vest: 1 }).front[0][0], p3: () => person(24, 1, { bag: false, top: '#35435f', cap: '#35435f' }).front[0][0]
+};
+const spr = k => icons[k] || (icons[k] = (q => q.px ? q : sprite(q, CAM.iso, { size: 90 }))(ICON[k]()));
+/* dessine un sprite dans un canvas transparent ; box = taille fixe, sinon ajusté au contenu */
+function paint(cv, s, t, box, shadow) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const see = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  for (let k = 0; k < s.px.length; k += 4) see(s.px[k], s.px[k + 1]); if (shadow && s.sh) for (let k = 0; k < s.sh.length; k += 2) see(s.sh[k], s.sh[k + 1]);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, W = box || w, H = box || h, q = !box ? 1 : Math.max(w, h) * 2 <= box ? .5 : Math.max(1, Math.ceil(Math.max(w, h) / box * 10) / 10), ox = Math.round((W - w / q) / 2), oy = Math.round((H - h / q) / 2);
+  cv.width = W; cv.height = H; const c = cv.getContext('2d'), im = c.createImageData(W, H), put = (x, y, r, g, b, a) => { const X = Math.floor((x - x0) / q) + ox, Y = Math.floor((y - y0) / q) + oy; if (X < 0 || Y < 0 || X >= W || Y >= H) return; for (let v = 0; v < (q < 1 ? 2 : 1); v++) for (let u = 0; u < (q < 1 ? 2 : 1); u++) im.data.set([r, g, b, a], ((Y + v) * W + X + u) * 4); };
+  if (shadow && s.sh) for (let k = 0; k < s.sh.length; k += 2) put(s.sh[k], s.sh[k + 1], 30, 34, 80, 90);
+  for (let k = 0; k < s.px.length; k += 4) { const i = s.px[k + 3] * 3; put(s.px[k], s.px[k + 1], t.out[i], t.out[i + 1], t.out[i + 2], 255); }
+  c.putImageData(im, 0, 0);
+}
+const BMP = { coin: ['...ooooo...', '..oyyyyyo..', '.oywwyyyyo.', 'oywyyoyyyyo', 'oywyoooyyyo', 'oyyyoyyyyyo', 'oyyyoooyyyo', 'oyyyyyoyydo', 'oyyyoooydyo', '.oyyyoyydo.', '..oydddyo..', '...ooooo...'], wing: ['...........', '.......ttt.', '.....tttwt.', '...ttttwtt.', '.tttttwttt.', 'ttttttttt..', '.dttttttt..', '..ddttttt..', '....ddtt...', '......dd...', '...........'] }, BC = { o: '#b8731a', y: '#ffcf4a', w: '#fff3c2', d: '#eaa62c', t: '#1fb3a7' };
+const bmp = (cv, k) => { const g = BMP[k], c = cv.getContext('2d'); cv.width = 12; cv.height = 12; g.forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') { c.fillStyle = k === 'wing' && q === 'd' ? '#15878a' : BC[q]; c.fillRect(x, y, 1, 1); } })); };
+
+/* ---- mini-économie d'exemple, commune aux trois téléphones ---- */
+const it = (n, ic, lv, cost, inc, u = '$/s') => ({ n, ic, lv, cost, inc, u });
+const TABS = [
+  ['Services', 'desk', [it('Enregistrement', 'desk', 12, 1240, 18), it('Tapis à bagages', 'carousel', 8, 2900, 31), it('Contrôle sûreté', 'arch', 6, 5200, 44)]],
+  ['Boutiques', 'vending', [it('Distributeur', 'vending', 21, 960, 12), it('Kiosque à café', 'kiosk', 9, 3400, 35), it('Restaurant', 'resto', 0, 48000, 310)]],
+  ['Avions', 'turbo', [it('Avion de tourisme', 'cessna', 25, 1100, 14), it('Turbopropulseur', 'turbo', 11, 6400, 72), it('Jet moyen-courrier', 'jet', 0, 95000, 640)]],
+  ['Équipe', 'p2', [it("Agent d'accueil", 'p1', 4, 2200, 24), it('Bagagiste', 'p2', 7, 3100, 33), it("Chef d'escale", 'p3', 1, 12500, 120)]],
+  ['Envol', 'tower', null]
+];
+const G = { cash: 12480, rate: 386, tab: 0, vip: 24 };
+const INFO = {
+  iso: ['A. Maquette', 'La plus jolie : tout a du volume, on a envie de regarder', "On glisse l'écran pour voir tout l'aéroport"],
+  coupe: ['B. Coupe', "On voit tous les étages d'un coup, et agrandir = ajouter un étage", 'Les avions et la piste sont moins mis en valeur'],
+  ciel: ['C. Vue du ciel', "Tout le parcours des passagers tient à l'écran, idéal en portrait", 'Un peu moins de relief que la maquette']
+};
+$('#row').innerHTML = Object.entries(INFO).map(([k, [n, y, z]]) => `<article class="ph" id="p-${k}"><div class="dev"><div class="scr"><canvas class="g" width="180" height="390" role="img" aria-label="Scène animée, ${n}"></canvas><div class="load">Construction de l'aéroport…</div>
+<div class="hud"><div class="pill px"><canvas data-b="coin"></canvas><span><b class="cash"></b><small class="rate"></small></span></div><div class="pill px"><canvas data-b="wing"></canvas><span><b>4</b><small>bonus x1,4</small></span></div><div class="goal px"><i></i><span>Aéroport régional</span><span>64 %</span></div></div>
+<button class="vip px" data-vip></button><div class="sheet"><div class="list"></div><nav>${TABS.map((t, i) => `<button data-t="${i}"><canvas data-i="${t[1]}"></canvas>${t[0]}</button>`).join('')}</nav></div></div></div>
+<div class="txt"><h2>${n}</h2><ul><li class="y">${y}</li><li>${z}</li></ul></div></article>`).join('');
+$$('[data-b]').forEach(c => bmp(c, c.dataset.b));
+const day = () => { Object.keys(ICON).forEach(spr); return table('day'); };
+let dayTab;
+function list() {
+  const rows = TABS[G.tab][2];
+  $$('.list').forEach(l => {
+    l.innerHTML = rows ? rows.map((r, i) => `<div class="it"><canvas class="px" data-i="${r.ic}"></canvas><div><b>${r.n}</b><small></small><div class="bar"><i></i></div></div><button class="buy px" data-buy="${i}"></button></div>`).join('') : `<div class="fly"><b>Prendre son envol</b>Revends tout, repars de l'aérodrome et gagne 3 ailes : +30 % de revenus, pour toujours.<button class="buy px no">Disponible au niveau international</button></div>`;
+    $$('[data-i]', l).forEach(c => paint(c, spr(c.dataset.i), dayTab, 32));
+  });
+  $$('nav button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.t === G.tab)); hud();
+}
+function hud() {
+  $$('.cash').forEach(e => e.textContent = fmt(G.cash) + ' $'); $$('.rate').forEach(e => e.textContent = '+' + fmt(G.rate) + ' $/s');
+  $$('.vip').forEach(b => { b.disabled = G.vip <= 0; b.innerHTML = G.vip > 0 ? `Avion VIP<small>0:${String(Math.ceil(G.vip)).padStart(2, '0')}</small>` : 'Merci !<small>+1 500 $</small>'; });
+  const rows = TABS[G.tab][2]; if (rows) $$('.list').forEach(l => $$('.it', l).forEach((e, i) => { const r = rows[i], nx = r.lv < 25 ? 25 : r.lv < 50 ? 50 : 100; $('small', e).textContent = r.lv ? `Niv. ${r.lv} · +${fmt(r.inc)} $/s` : 'À débloquer'; $('.bar i', e).style.width = r.lv / nx * 100 + '%'; const b = $('.buy', e); b.innerHTML = `${r.lv ? 'Améliorer' : 'Ouvrir'}<small>${fmt(r.cost)} $</small>`; b.classList.toggle('no', G.cash < r.cost); }));
+}
+$('#row').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.t) { G.tab = +b.dataset.t; list(); }
+  else if (b.dataset.buy) { const r = TABS[G.tab][2][+b.dataset.buy]; if (G.cash < r.cost) return; G.cash -= r.cost; G.rate += r.inc; r.lv++; r.cost *= 1.15; hud(); }
+  else if ('vip' in b.dataset && G.vip > 0) { G.cash += 1500; G.vip = 0; setTimeout(() => { G.vip = 30; hud(); }, 6000); hud(); }
+});
+
+/* ---- évolution ---- */
+const TIER = [['Aérodrome', 'Distributeur, avion de tourisme', 'vending', 'cessna'], ['Aéroport régional', 'Kiosque à café, turbopropulseur', 'kiosk', 'turbo'], ['Aéroport international', 'Café, jet moyen-courrier', 'cafe', 'jet'], ['Grand hub', 'Restaurant à étage, gros-porteur', 'resto', 'jumbo']];
+$('#tiers').innerHTML = TIER.map(([a, b, s, p]) => `<div class="tier"><canvas data-s="${s}" role="img" aria-label="${b.split(',')[0]}"></canvas><canvas data-p="${p}" role="img" aria-label="${b.split(', ')[1]}"></canvas><div><b>${a}</b>${b}</div></div>`).join('');
+const evoSpr = {};
+function evo() { $$('#tiers canvas').forEach(c => { const k = c.dataset.s || c.dataset.p; evoSpr[k] = evoSpr[k] || sprite(c.dataset.s ? mk(m => SHOP[k](m)) : plane(PLANES[k]), CAM.iso, { size: 120 }); }); const t = table(amb); $$('#tiers canvas').forEach(c => { paint(c, evoSpr[c.dataset.s || c.dataset.p], t, 0, true); c.style.width = c.width * 2 + 'px'; }); }
+
+/* ---- boucle ---- */
+const live = {}, seen = {};
+function relight() { tab = table(amb); Object.values(live).forEach(o => o.s.light(tab)); }
+function frame(o, t) { o.s.begin(); o.sc.draw(o.s, t); if (PX.count() !== tab.n) { relight(); o.s.begin(); o.sc.draw(o.s, t); } o.c.putImageData(o.im, 0, 0); }
+function setAmb(a) { amb = a; document.body.dataset.a = a; $$('#amb button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === a)); relight(); evo(); if (still) Object.values(live).forEach(o => frame(o, 12)); }
+function setView(v) { view = v; $('main').dataset.v = v; $$('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+$('#amb').addEventListener('click', e => e.target.dataset.a && setAmb(e.target.dataset.a));
+$('#views').addEventListener('click', e => e.target.dataset.v && setView(e.target.dataset.v));
+const seer = new IntersectionObserver(es => es.forEach(e => seen[e.target.id] = e.isIntersecting)); $$('.ph').forEach(e => seer.observe(e));
+const T0 = performance.now() - 9000; let prev = 0, sec = 0;
+function loop(now) {
+  requestAnimationFrame(loop); if (now - prev < 30) return; const dt = Math.min(.2, (now - prev) / 1000); prev = now; const t = (now - T0) / 1000;
+  G.cash += G.rate * dt; if (G.vip > 0) { G.vip -= dt; if (G.vip <= 0) G.vip = 30; } if ((sec += dt) > .25) { sec = 0; hud(); }
+  for (const k in live) if (seen['p-' + k]) frame(live[k], t);
+}
+const build = ['iso', 'coupe', 'ciel'];
+function next() {
+  const k = build.shift(); if (!k) { evo(); if (!still) requestAnimationFrame(loop); return; }
+  const sc = SCENES[k](), cv = $(`#p-${k} canvas.g`), s = new Stage(sc.st), o = live[k] = { sc, s, c: cv.getContext('2d') }; o.im = new ImageData(s.img, 180, 390); relight(); for (let q = 6; q < 9; q += .1) { s.begin(); sc.draw(s, q); } frame(o, 9); $(`#p-${k} .load`).remove(); setTimeout(next, 20);
+}
+const start = d => { if (d && d.amb) amb = d.amb; if (d && d.view) setView(d.view); dayTab = day(); $$('nav [data-i]').forEach(c => paint(c, spr(c.dataset.i), dayTab, 28)); list(); if (amb !== 'day') { document.body.dataset.a = amb; $$('#amb button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === amb)); } setTimeout(next, 30); };
+window.claude?.hot?.snapshot?.(() => ({ amb, view }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
