@@ -54,7 +54,7 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
 
   let input: SceneInput | null = null, airport: AirportId | null = null, wanted: AirportId | null = null;
   let renderer: Renderer | null = null, life: Life | null = null, camera: Camera | null = null;
-  let composed = '', dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false;
+  let composed: SceneInput['levels'] | null = null, look = '', gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false;
   let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }, pendingFocus: ElementId | null = null;
 
   const stages = (): Partial<Record<ElementId, number>> => Object.fromEntries(Object.entries(input!.levels).map(([k, v]) => [k, visualStage(v)]));
@@ -80,7 +80,8 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
     renderer = null;
     airport = id;
     renderer = new Renderer(gl!, manifest, manifest.maps[id], ready);
-    composed = '';
+    composed = null;
+    look = '';
     if (first) {
       life = new Life(id, Math.random);
       life.settle(input);
@@ -120,12 +121,18 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
     handle = requestAnimationFrame(tick);
     if (!renderer || !life || !camera || !input || gl!.isContextLost()) return;
     const gap = (now - last) / 1000;
-    if (input.eco && gap < 1 / 31) return;
+    // 30 images par seconde en mode économie ; sinon 60 à 90, et tout ce que l'écran permet quand on déplace la carte
+    if (gap < (input.eco ? 1 / 31 : fingers.size || gliding ? 0 : .0105)) return;
     last = now;
     const dt = Math.min(gap, .1), moved = camera.step(dt), still = input.reducedMotion;
+    gliding = moved;
     clock += still ? 0 : dt;
-    const key = airport + JSON.stringify(stages());
-    if (key !== composed) { renderer.compose(stages()); composed = key; dirty = true; }
+    if (input.levels !== composed) {
+      const next = stages(), key = JSON.stringify(next);
+      if (key !== look) { renderer.compose(next); look = key; }
+      composed = input.levels;
+      dirty = true;
+    }
     if (still && !moved && !dirty) return;
     life.update(still ? 0 : dt, input);
     renderer.frame({ x: camera.x, y: camera.y, scale: camera.scale, ambience: ambienceAt(clock) }, (out) => life!.draw(out));
