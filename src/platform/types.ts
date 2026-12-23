@@ -10,6 +10,7 @@ export interface Platform {
   now(): number;
   language(): 'fr' | 'en';
   prefersReducedMotion(): boolean;
+  /** appelle `fn` tout de suite si le jeu est déjà caché */
   onPause(fn: () => void): () => void;
   onResume(fn: () => void): () => void;
   every(ms: number, fn: () => void): () => void;

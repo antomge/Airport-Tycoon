@@ -1,0 +1,200 @@
+/** Les écrans qui s'ouvrent par-dessus le jeu. */
+import { useState } from 'preact/hooks';
+import { AIRPORTS } from '../content/airports.ts';
+import { TEXTS } from '../content/i18n.ts';
+import { move } from '../sim/index.ts';
+import type { OfflineReport } from '../sim/types.ts';
+import { Art, Dialog } from './Dialog.tsx';
+import { useEnv, useShown } from './env.ts';
+import { count, duration, money } from './format.ts';
+import { goalOf } from './goal.ts';
+import { Button, Icon, Switch } from './parts.tsx';
+
+const planeOf = (airport: string) => (airport === 'aerodrome' ? 'tourism' : 'turboprop');
+
+function Prize({ label, cash }: { label: string; cash: string }) {
+  return <p class="prize px"><Icon name="coin" /><span><small>{label}</small><b>{cash}</b></span></p>;
+}
+
+export function OfflineScreen({ report }: { report: OfflineReport }) {
+  const { store, airport, lang, tr } = useEnv();
+  const time = duration(report.countedSec, lang), close = () => store.closeOffline();
+  return (
+    <Dialog title={tr('offline.title')} onClose={close} art={<Art sky="night" icon={planeOf(airport)} />}
+      actions={<Button onClick={close}>{tr('offline.go')}</Button>}>
+      <p>{report.capped ? tr('offline.capped', { away: duration(report.awaySec, lang), time }) : tr('offline.text', { time })}</p>
+      <Prize label={tr('offline.cash')} cash={`+${money(report.cash, lang)}`} />
+      <ul class="facts">
+        <li><Icon name="pax" /><span><b>{count(Math.floor(report.pax), lang)}</b>{tr('offline.pax')}</span></li>
+        <li><Icon name="planes" /><span><b>{count(Math.floor(report.flights), lang)}</b>{tr('offline.flights')}</span></li>
+      </ul>
+    </Dialog>
+  );
+}
+
+/** L'objectif de l'aéroport : en cours, prêt à déménager, ou fin de l'étape. */
+export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onClose(): void; onMoved(): void }) {
+  const { store, airport, lang, tr } = useEnv();
+  const goal = useShown(store, ({ state }) => {
+    if (state.airport !== airport) return null;
+    const g = goalOf(state);
+    return {
+      next: g.next, ready: g.ready, level: g.level, servicesReady: g.servicesReady, services: g.services,
+      earned: money(g.earned, lang), target: money(g.target, lang), part: Math.floor(g.progress * 100) / 100,
+      budget: money(g.ready ? move(state)?.cash ?? 0 : 0, lang), total: money(state.earnedTotal, lang),
+    };
+  });
+  if (!goal) return null;
+  const goals = (
+    <ul class="goals">
+      <GoalLine label={tr('move.goalCash')} value={`${goal.earned} / ${goal.target}`} part={goal.part} />
+      <GoalLine label={tr('move.goalLevels', { level: goal.level })} value={`${goal.servicesReady} / ${goal.services}`} part={goal.servicesReady / goal.services} />
+    </ul>
+  );
+
+  if (!goal.next) {
+    return (
+      <Dialog title={tr(goal.ready ? 'end.title' : 'end.titleSoon')} onClose={onClose} sudden={sudden}
+        art={<Art sky="dusk" icon="turboprop" party={goal.ready} />}
+        actions={<Button onClick={onClose}>{tr(goal.ready ? 'end.go' : 'ok')}</Button>}>
+        <p>{tr(goal.ready ? 'end.text' : 'end.textSoon')}</p>
+        {goal.ready ? <Prize label={tr('end.earned')} cash={goal.total} /> : goals}
+      </Dialog>
+    );
+  }
+
+  const name = tr(`the.${goal.next}`), here = AIRPORTS[airport].elements;
+  const fresh = AIRPORTS[goal.next].elements.filter((e) => !here.some((h) => h.id === e.id));
+  const news = (
+    <div class="news">
+      <h3>{tr('move.new')}</h3>
+      <ul>{fresh.map((e) => <li key={e.id}><span class="tile px"><Icon name={e.id} size={48} /></span>{tr(`name.${e.id}`)}</li>)}</ul>
+    </div>
+  );
+  if (!goal.ready) {
+    return (
+      <Dialog title={tr('move.titleSoon', { name })} onClose={onClose} art={<Art sky="day" icon={planeOf(goal.next)} />}
+        actions={<Button onClick={onClose}>{tr('ok')}</Button>}>
+        <p>{tr('move.textSoon')}</p>
+        {goals}
+        {news}
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog title={tr('move.title', { name })} onClose={onClose} art={<Art sky="dusk" icon={planeOf(goal.next)} />}
+      actions={<>
+        <Button tone="plain" onClick={onClose}>{tr('later')}</Button>
+        <Button onClick={() => { if (store.move()) onMoved(); }}>{tr('move.go')}</Button>
+      </>}>
+      <p>{tr('move.text')}</p>
+      <Prize label={tr('move.budget')} cash={goal.budget} />
+      {news}
+    </Dialog>
+  );
+}
+
+function GoalLine({ label, value, part }: { label: string; value: string; part: number }) {
+  const { tr } = useEnv(), done = part >= 1;
+  return (
+    <li data-done={done || undefined}>
+      <i class="check px" aria-hidden="true" />
+      <span class="goal-text">{label}{done && <span class="sr"> ({tr('move.done')})</span>}</span>
+      <b>{value}</b>
+      <span class="bar" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, part)})` }} /></span>
+    </li>
+  );
+}
+
+export function MovedScreen({ onClose }: { onClose(): void }) {
+  const { store, airport, lang, tr } = useEnv(), { cash } = useShown(store, (v) => ({ cash: money(v.state.cash, lang) }))!;
+  return (
+    <Dialog title={tr('moved.title')} onClose={onClose} art={<Art sky="day" icon={planeOf(airport)} party />}
+      actions={<Button onClick={onClose}>{tr('moved.go')}</Button>}>
+      <p>{tr('moved.text')}</p>
+      <Prize label={tr('moved.budget')} cash={cash} />
+    </Dialog>
+  );
+}
+
+/** Une autre page fait tourner la partie : rien d'autre à faire ici que la reprendre. */
+export function OtherTabScreen() {
+  const { store, airport, tr } = useEnv();
+  return (
+    <Dialog title={tr('other.title')} art={<Art sky="night" icon={planeOf(airport)} />}
+      actions={<Button onClick={() => void store.takeOver()}>{tr('other.go')}</Button>}>
+      <p>{tr('other.text')}</p>
+    </Dialog>
+  );
+}
+
+/** La partie vient d'une version plus récente : y toucher l'abîmerait, il faut la bonne version du jeu. */
+export function NewerScreen() {
+  const { airport, tr } = useEnv();
+  return (
+    <Dialog title={tr('newer.title')} art={<Art sky="dusk" icon={planeOf(airport)} />}
+      actions={<Button onClick={() => window.location.reload()}>{tr('newer.go')}</Button>}>
+      <p>{tr('newer.text')}</p>
+    </Dialog>
+  );
+}
+
+export function NoSaveScreen({ onClose }: { onClose(): void }) {
+  const { tr } = useEnv();
+  return (
+    <Dialog title={tr('nosave.title')} onClose={onClose} art={<Art sky="dusk" icon="alert" />}
+      actions={<Button onClick={onClose}>{tr('nosave.go')}</Button>}>
+      <p>{tr('nosave.text')}</p>
+      <p class="aside">{tr('nosave.tip')}</p>
+    </Dialog>
+  );
+}
+
+/** Réglages, et la remise à zéro qui demande deux confirmations. */
+export function SettingsScreen({ onClose, onReset }: { onClose(): void; onReset(): void }) {
+  const { store, tr } = useEnv();
+  const { settings, unsaved } = useShown(store, (v) => ({ settings: v.settings, unsaved: v.save === 'unavailable' }))!;
+  const [asked, setAsked] = useState(0);
+
+  if (asked === 1) {
+    return (
+      <Dialog key="1" title={tr('reset.title')} onClose={() => setAsked(0)} actions={<>
+        <Button tone="plain" onClick={() => setAsked(0)}>{tr('reset.cancel')}</Button>
+        <Button tone="danger" onClick={() => setAsked(2)}>{tr('reset.next')}</Button>
+      </>}>
+        <p>{tr('reset.text')}</p>
+      </Dialog>
+    );
+  }
+  if (asked === 2) {
+    // Les boutons changent de côté : deux touchers rapides au même endroit n'effacent rien.
+    return (
+      <Dialog key="2" title={tr('reset.title2')} onClose={() => setAsked(0)} actions={<>
+        <Button tone="danger" onClick={() => { void store.reset(); onReset(); }}>{tr('reset.go')}</Button>
+        <Button tone="plain" onClick={() => setAsked(0)}>{tr('reset.keep')}</Button>
+      </>}>
+        <p>{tr('reset.text2')}</p>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog key="0" title={tr('settings.title')} onClose={onClose} cross>
+      <div class="field">
+        <b id="lang-label">{tr('settings.lang')}</b>
+        <div class="qty px" role="group" aria-labelledby="lang-label">
+          {(['fr', 'en'] as const).map((l) => (
+            <button key={l} type="button" lang={l} aria-pressed={settings.lang === l} onClick={() => store.setSettings({ lang: l })}>
+              <span class="px">{TEXTS[l]['settings.self']}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <Switch on={settings.reducedMotion} label={tr('settings.motion')} text={tr('settings.motionText')}
+        onChange={(reducedMotion) => store.setSettings({ reducedMotion })} />
+      <Switch on={settings.eco} label={tr('settings.eco')} text={tr('settings.ecoText')}
+        onChange={(eco) => store.setSettings({ eco })} />
+      <p class="aside" data-alert={unsaved || undefined}>{tr(unsaved ? 'settings.unsaved' : 'settings.saved')}</p>
+      <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>
+    </Dialog>
+  );
+}

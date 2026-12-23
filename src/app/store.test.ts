@@ -285,6 +285,23 @@ describe('deux onglets', () => {
     expect(a.store.get().state.tutorialStep).toBe(5);
     expect(b.store.get().save).toBe('other-tab');
   });
+  it.each([['un format plus récent', (raw: string) => raw.replace('"v":1', '"v":2')], ['un aéroport inconnu', (raw: string) => { const { data } = JSON.parse(raw); return encode({ ...data, state: { ...data.state, airport: 'national' } }); }]])('partie enregistrée avec %s : jamais écrasée, ni au départ ni en cours de jeu', async (_name, change) => {
+    const mem = memory();
+    seed(mem, { cash: 42 });
+    const newer = change(mem.data.get(MAIN_KEY)!);
+    mem.data.set(MAIN_KEY, newer);
+    const { store, run } = await started(undefined, mem);
+    expect(store.get().save).toBe('newer');
+    expect(store.buy('checkin')).toBe(false);
+    await run(25_000);
+    expect(mem.data.get(MAIN_KEY)).toBe(newer);
+
+    const other = memory(), playing = await started({ cash: 1 }, other);
+    other.data.set(MAIN_KEY, newer);
+    await playing.run(25_000);
+    expect(other.data.get(MAIN_KEY)).toBe(newer);
+    expect(playing.store.get().save).toBe('other-tab');
+  });
   it('verrou volé à un onglet gelé : à son réveil il n’écrase pas le nouveau', async () => {
     const { mem, a, b } = await two(false);
     await b.store.takeOver();

@@ -113,6 +113,10 @@ function objectBox(p: Patch): Rect {
   return { x: p.at.x + x0, y: p.at.y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
+/** le nom change avec le contenu : après une mise à jour, aucune image ancienne ne peut rester en mémoire */
+let stamp = '';
+const save = (name: string, data: Buffer): string => { const f = `${name}.${stamp}.png`; fs.writeFileSync(path.join(OUT, f), data); return f; };
+
 function bakeMap(id: AirportId): MapArt {
   const base = bakeBase(id), full = new Sheet(MAP.w, MAP.h);
   for (let y = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++) {
@@ -133,11 +137,11 @@ function bakeMap(id: AirportId): MapArt {
   }
   const width = 2048, height = pack(all.map((a) => a.rect), width), patches = new Sheet(width, height);
   for (const { rect, patch } of all) patches.copy(patch.sheet, { x: 0, y: 0, w: rect.w, h: rect.h }, rect.x, rect.y);
-  const save = (name: string, px: Uint8Array, w: number, h: number) => { const f = `${id}-${name}.png`; fs.writeFileSync(path.join(OUT, f), png(px, w, h, 3)); return f; };
+  const put = (name: string, px: Uint8Array, w: number, h: number) => save(`${id}-${name}`, png(px, w, h, 3));
   return {
     ...MAP, elements, hit,
-    image: save('map', full.a, MAP.w, MAP.h), light: save('light', full.l, MAP.w, MAP.h),
-    patches: save('patches', patches.a, width, height), patchLight: save('patches-light', patches.l, width, height),
+    image: put('map', full.a, MAP.w, MAP.h), light: put('light', full.l, MAP.w, MAP.h),
+    patches: put('patches', patches.a, width, height), patchLight: put('patches-light', patches.l, width, height),
   };
 }
 
@@ -185,7 +189,7 @@ function marker(): Sprite {
   return { px, shadow: [] };
 }
 
-function bakeSprites(): Record<string, SpriteRect> {
+function bakeSprites(): { atlas: string; rects: Record<string, SpriteRect> } {
   const rects: Record<string, SpriteRect> = {}, list = sprites(), drawn: { rect: SpriteRect; pts: number[]; step: number }[] = [];
   const add = (name: string, pts: number[], step: number) => {
     if (!pts.length) return;
@@ -201,11 +205,10 @@ function bakeSprites(): Record<string, SpriteRect> {
   }
   const width = 1024, height = pack(drawn.map((d) => d.rect), width), sheet = new Sheet(width, height);
   for (const { rect, pts, step } of drawn) for (let i = 0; i < pts.length; i += step) sheet.put(rect.x + pts[i]! - rect.ox, rect.y + pts[i + 1]! - rect.oy, step === 4 ? pts[i + 3]! : 0, 0, step === 4 ? (pts[i + 2]! + 4) * 4 : 16);
-  fs.writeFileSync(path.join(OUT, 'atlas.png'), png(sheet.a, width, height, 3));
-  return rects;
+  return { atlas: save('atlas', png(sheet.a, width, height, 3)), rects };
 }
 
-function bakeLut(): void {
+function bakeLut(): string {
   const codes = rampCount() * 5, folds = Math.ceil(codes / LUT_WIDTH), px = new Uint8Array(LUT_WIDTH * folds * 6 * 3);
   ORDER.forEach((name, a) => {
     const t = table(name);
@@ -214,7 +217,7 @@ function bakeLut(): void {
       for (let q = 0; q < 3; q++) px[o + q] = Math.max(0, Math.min(255, Math.round(src[c * 3 + q]!)));
     }
   });
-  fs.writeFileSync(path.join(OUT, 'lut.png'), png(px, LUT_WIDTH, folds * 6, 3));
+  return save('lut', png(px, LUT_WIDTH, folds * 6, 3));
 }
 
 export function bakeAll(): void {
@@ -222,12 +225,13 @@ export function bakeAll(): void {
   if (fs.existsSync(file) && (JSON.parse(fs.readFileSync(file, 'utf8')) as Manifest).hash === hash) return console.log('Images déjà à jour.');
   const t0 = Date.now();
   fs.mkdirSync(path.join(OUT, 'icons'), { recursive: true });
+  for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.rmSync(path.join(OUT, f));
+  stamp = hash.slice(0, 8);
   for (const [name, data] of Object.entries(iconFiles())) fs.writeFileSync(path.join(OUT, 'icons', `${name}.png`), data);
-  const maps = { aerodrome: bakeMap('aerodrome'), regional: bakeMap('regional') }, spritesOut = bakeSprites();
-  bakeLut();
+  const maps = { aerodrome: bakeMap('aerodrome'), regional: bakeMap('regional') }, { atlas, rects } = bakeSprites(), lut = bakeLut();
   if (rampCount() * 5 >= EMPTY) throw new Error('Trop de couleurs pour le format des images');
-  const manifest: Manifest = { hash, lut: 'lut.png', atlas: 'atlas.png', sprites: spritesOut, livery: LIVERY, maps };
+  const manifest: Manifest = { hash, lut, atlas, sprites: rects, livery: LIVERY, maps };
   fs.writeFileSync(file, JSON.stringify(manifest));
-  console.log(`Images fabriquées en ${((Date.now() - t0) / 1000).toFixed(1)} s (${rampCount()} rampes, ${Object.keys(spritesOut).length} sprites).`);
+  console.log(`Images fabriquées en ${((Date.now() - t0) / 1000).toFixed(1)} s (${rampCount()} rampes, ${Object.keys(rects).length} sprites).`);
 }
 if (import.meta.main) bakeAll();

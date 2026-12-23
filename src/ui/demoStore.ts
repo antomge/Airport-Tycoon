@@ -1,0 +1,45 @@
+/** Un faux Store en mémoire, avec les vraies règles : sert à la démo et aux tests des menus. */
+import type { SaveStatus, Settings, Store, View } from '../app/types.ts';
+import { buy, computeFlow, countFor, createState, move, tick } from '../sim/index.ts';
+import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
+
+export interface DemoOptions {
+  state?: Partial<GameState>;
+  settings?: Partial<Settings>;
+  qty?: Qty;
+  offline?: OfflineReport | null;
+  save?: SaveStatus;
+}
+export interface DemoStore extends Store {
+  /** change la partie de l'extérieur, comme le ferait la boucle du jeu */
+  patch(p: Partial<GameState>): void;
+}
+
+export function demoStore(o: DemoOptions = {}): DemoStore {
+  let state: GameState = { ...createState(0), ...o.state };
+  let settings: Settings = { lang: 'fr', reducedMotion: false, eco: false, ...o.settings };
+  let qty: Qty = o.qty ?? 1, offline = o.offline ?? null, save: SaveStatus = o.save ?? 'ok';
+  let view: View | null = null, timer: ReturnType<typeof setInterval> | undefined;
+  const fns = new Set<() => void>();
+  const emit = () => { view = null; for (const fn of [...fns]) fn(); };
+  const swap = (next: GameState | null) => {
+    if (next) state = next;
+    emit();
+    return next !== null;
+  };
+  return {
+    get: () => (view ??= { state, flow: computeFlow(state), settings, qty, offline, save }),
+    subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },
+    async start() { timer ??= setInterval(() => swap(tick(state, 0.1)), 100); },
+    async stop() { clearInterval(timer); timer = undefined; },
+    buy: (id) => swap(buy(state, id, countFor(state, id, qty))),
+    move: () => swap(move(state)),
+    setQty(q) { qty = q; emit(); },
+    closeOffline() { offline = null; emit(); },
+    setSettings(p) { settings = { ...settings, ...p }; emit(); },
+    setTutorialStep(n) { swap({ ...state, tutorialStep: n }); },
+    async takeOver() { save = 'ok'; emit(); },
+    async reset() { swap(createState(0)); },
+    patch(p) { swap({ ...state, ...p }); },
+  };
+}

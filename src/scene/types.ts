@@ -24,6 +24,10 @@ export interface SceneOptions {
   /** adresse du dossier public, terminée par / */
   base: string;
   onTap(id: ElementId): void;
+  /** écrit un montant pour les bulles de la carte, dans la langue du joueur */
+  money(n: number): string;
+  /** faux quand les images n'arrivent pas malgré plusieurs essais ; vrai quand la carte est revenue */
+  onReady?(ok: boolean): void;
   /** moment de la journée au départ, de 0 (matin) à 1 ; la nuit est vers 0,8 */
   hour?: number;
 }

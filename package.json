@@ -9,11 +9,13 @@
     "types": "tsc --noEmit",
     "test": "vitest run",
     "build": "npm run types && npm run art && vite build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "desktop": "npm run build && electron ."
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
     "happy-dom": "^21.0.4",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
@@ -22,5 +24,6 @@
   "dependencies": {
     "@fontsource-variable/lexend": "^5.3.1",
     "preact": "^11.3.0"
-  }
+  },
+  "main": "electron/main.cjs"
 }

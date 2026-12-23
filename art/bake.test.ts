@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { AIRPORTS } from '../src/content/airports.ts';
 import { EMPTY } from '../src/scene/format.ts';
 import type { AirportId } from '../src/sim/types.ts';
+import { brief } from '../src/ui/format.ts';
 import { bakeBase, bakePatch } from './bake.ts';
 import { iconFiles } from './icons.ts';
+import { GLYPH_NAMES } from './people.ts';
 import { png } from './png.ts';
 import { STAGES } from './stages.ts';
 
@@ -63,10 +65,16 @@ describe('les icônes', () => {
   });
 });
 
+it('tous les montants du jeu ont leurs caractères dans les images', () => {
+  const known = new Set([...GLYPH_NAMES, ' ']), odd = new Set<string>();
+  for (const lang of ['fr', 'en'] as const) for (let n = .5; n < 1e60; n *= 1.7) for (const c of brief(n, lang).replace(/\s/g, ' ')) if (!known.has(c)) odd.add(c);
+  expect([...odd]).toEqual([]);
+});
+
 it('les noms demandés par la scène existent dans les images', () => {
   const file = path.resolve(import.meta.dirname, '../public/art/manifest.json');
   if (!fs.existsSync(file)) return; // images pas encore fabriquées
   const { sprites } = JSON.parse(fs.readFileSync(file, 'utf8')) as { sprites: Record<string, unknown> };
-  const need = ['alert', 'spark0', 'spark1', 'spark2', 'foot.sh', 'bag0', 'bag5', 'car0.1', 'car2.1', 'car3.0', 'bus.0', 'bus.0.sh', 'train0.0', 'train2.3', 'p0.000', 'p15.112', 'p3.sit', 's0.000', 's4.000', 'g$', 'g+', 'g0', 'g9', 'gK', 'gM', 'g.', 'tourism.0.3.1', 'tourism.12.0.0', 'turboprop.12.0.1', 'turboprop.0.0.0.sh'];
+  const need = ['alert', 'spark0', 'spark1', 'spark2', 'foot.sh', 'bag0', 'bag5', 'car0.1', 'car2.1', 'car3.0', 'bus.0', 'bus.0.sh', 'train0.0', 'train2.3', 'p0.000', 'p15.112', 'p3.sit', 's0.000', 's4.000', 'g$', 'g+', 'g0', 'g9', 'gK', 'gM', 'g.', 'g,', 'gd', 'gT', 'gz', 'tourism.0.3.1', 'tourism.12.0.0', 'turboprop.12.0.1', 'turboprop.0.0.0.sh'];
   expect(need.filter((n) => !sprites[n])).toEqual([]);
 });

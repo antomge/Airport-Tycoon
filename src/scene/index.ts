@@ -2,7 +2,7 @@ import { visualStage } from '../sim/index.ts';
 import type { AirportId, ElementId } from '../sim/types.ts';
 import { Life } from './actors.ts';
 import { Camera } from './camera.ts';
-import type { Manifest, Rect } from './format.ts';
+import type { Manifest, MapArt, Rect } from './format.ts';
 import { Renderer, type Images } from './gl.ts';
 import { PLANS } from './routes.ts';
 import type { Insets, SceneHandle, SceneInput, SceneOptions } from './types.ts';
@@ -33,26 +33,44 @@ async function load(src: string): Promise<HTMLImageElement> {
   return img;
 }
 
+/** garde le résultat d'un chargement réussi ; un échec est oublié, pour pouvoir réessayer */
+function once<T>(get: () => Promise<T>): () => Promise<T> {
+  let kept: Promise<T> | null = null;
+  return () => {
+    if (!kept) {
+      const p = get();
+      kept = p;
+      p.catch(() => { if (kept === p) kept = null; });
+    }
+    return kept;
+  };
+}
+/** attente avant de recharger des images qui ne sont pas arrivées, en secondes */
+const RETRY = [1, 2, 4, 8];
+
 /** Affiche l'aéroport dans le canvas. Échoue avec NoWebGLError si l'appareil ne sait pas le faire. */
-export async function createScene(canvas: HTMLCanvasElement, options: SceneOptions): Promise<SceneHandle> {
+export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): SceneHandle {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
   if (!gl) throw new NoWebGLError('WebGL2 indisponible');
   const art = `${options.base}art/`;
-  const manifest = await (await fetch(`${art}manifest.json`)).json() as Manifest;
-  const shared = Promise.all([load(art + manifest.atlas), load(art + manifest.lut)]);
-  const images = new Map<AirportId, Promise<Images>>();
+  // la liste des images est toujours redemandée : après une mise à jour, elle nomme les nouvelles
+  const list = once(async () => {
+    const answer = await fetch(`${art}manifest.json`, { cache: 'no-cache' });
+    if (!answer.ok) throw new Error(`manifest.json : ${answer.status}`);
+    return await answer.json() as Manifest;
+  });
+  const shared = once(async () => { const m = await list(); return Promise.all([load(art + m.atlas), load(art + m.lut)]); });
+  const images = new Map<AirportId, () => Promise<Images>>();
   const imagesOf = (id: AirportId): Promise<Images> => {
-    let p = images.get(id);
-    if (!p) {
-      const m = manifest.maps[id];
-      p = Promise.all([shared, load(art + m.image), load(art + m.light), load(art + m.patches), load(art + m.patchLight)]).then(([[atlas, lut], map, light, patches, patchLight]) => ({ atlas, lut, map, light, patches, patchLight }));
-      p.catch(() => images.delete(id));
-      images.set(id, p);
-    }
-    return p;
+    if (!images.has(id)) images.set(id, once(async () => {
+      const m = (await list()).maps[id];
+      const [[atlas, lut], map, light, patches, patchLight] = await Promise.all([shared(), load(art + m.image), load(art + m.light), load(art + m.patches), load(art + m.patchLight)]);
+      return { atlas, lut, map, light, patches, patchLight };
+    }));
+    return images.get(id)!();
   };
 
-  let input: SceneInput | null = null, airport: AirportId | null = null, wanted: AirportId | null = null;
+  let input: SceneInput | null = null, airport: AirportId | null = null, wanted: AirportId | null = null, map: MapArt | null = null, retry = 0;
   let renderer: Renderer | null = null, life: Life | null = null, camera: Camera | null = null;
   let composed: SceneInput['levels'] | null = null, look = '', gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false;
   let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }, pendingFocus: ElementId | null = null;
@@ -63,39 +81,58 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
   function measure(): void {
     dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const cleared = canvas.width !== w || canvas.height !== h;
+    if (cleared) { canvas.width = w; canvas.height = h; }
     camera?.setInsets(device(insets));
     camera?.resize(w, h, dpr);
     dirty = true;
+    if (cleared) paint(); // changer la taille efface le dessin : on le refait avant que l'écran ne l'affiche
   }
-  const onMap = (x: number, y: number, z = 0): [number, number] => { const m = manifest.maps[airport!]; return [x - y + m.ox, (x + y) / 2 - z + m.oy]; };
+  /** un écran d'une autre densité ne change pas la taille en pixels CSS : il faut l'écouter à part */
+  let density: MediaQueryList | null = null;
+  const onDensity = () => {
+    density?.removeEventListener('change', onDensity);
+    density = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    density.addEventListener('change', onDensity);
+    measure();
+  };
 
-  /** change d'aéroport dès que ses images sont prêtes */
-  async function enter(id: AirportId): Promise<void> {
+  /** Change d'aéroport dès que ses images sont prêtes. En cas d'échec, réessaie jusqu'à y arriver. */
+  async function enter(id: AirportId, tries = 0): Promise<void> {
     wanted = id;
-    const ready = await imagesOf(id);
-    if (dead || wanted !== id || !input || gl!.isContextLost()) return; // contexte perdu : repris par « restored »
-    const first = airport !== id;
-    renderer?.destroy();
-    renderer = null;
-    airport = id;
-    renderer = new Renderer(gl!, manifest, manifest.maps[id], ready);
-    composed = null;
-    look = '';
-    if (first) {
-      life = new Life(id, Math.random);
-      life.settle(input);
-      camera = new Camera(manifest.maps[id]);
-      measure();
-      camera.lookAt(...onMap(...PLANS[id].center));
+    clearTimeout(retry);
+    try {
+      const [manifest, ready] = await Promise.all([list(), imagesOf(id)]);
+      if (dead || wanted !== id || !input || gl!.isContextLost()) return; // contexte perdu : repris par « restored »
+      const first = airport !== id;
+      renderer?.destroy();
+      renderer = null;
+      airport = id;
+      map = manifest.maps[id];
+      renderer = new Renderer(gl!, manifest, map, ready);
+      composed = null;
+      look = '';
+      if (first) {
+        life = new Life(id, Math.random, options.money);
+        life.settle(input);
+        camera = new Camera(map);
+        measure();
+        const [x, y] = PLANS[id].center;
+        camera.lookAt(x - y + map.ox, (x + y) / 2 + map.oy);
+      }
+      dirty = true;
+      if (pendingFocus) { focus(pendingFocus); pendingFocus = null; }
+      options.onReady?.(true);
+    } catch (e) {
+      if (dead || wanted !== id) return;
+      console.warn('Images de la carte :', e);
+      if (tries >= 2) options.onReady?.(false);
+      retry = window.setTimeout(() => void enter(id, tries + 1), RETRY[Math.min(tries, RETRY.length - 1)]! * 1000);
     }
-    dirty = true;
-    if (pendingFocus) { focus(pendingFocus); pendingFocus = null; }
   }
 
-  function hitRect(id: ElementId): Rect | undefined { return airport ? manifest.maps[airport].hit[id] : undefined; }
   function focus(id: ElementId): void {
-    const r = hitRect(id);
+    const r = map?.hit[id];
     if (!r || !camera) { pendingFocus = id; return; }
     camera.lookAt(r.x + r.w / 2, r.y + r.h / 2, !input?.reducedMotion);
     dirty = true;
@@ -103,10 +140,10 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
 
   /** l'élément le plus petit sous le doigt, avec une marge pour les gros doigts */
   function elementAt(px: number, py: number): ElementId | null {
-    if (!camera || !airport) return null;
+    if (!camera || !map) return null;
     const x = camera.x + px / camera.scale, y = camera.y + py / camera.scale;
     let best: ElementId | null = null, score = Infinity;
-    for (const [id, r] of Object.entries(manifest.maps[airport].hit) as [ElementId, Rect][]) {
+    for (const [id, r] of Object.entries(map.hit) as [ElementId, Rect][]) {
       if (input?.levels[id] === undefined) continue;
       const dx = Math.max(r.x - x, 0, x - r.x - r.w), dy = Math.max(r.y - y, 0, y - r.y - r.h), out = Math.hypot(dx, dy);
       if (out > 14 * dpr / camera.scale) continue;
@@ -127,26 +164,31 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
     const dt = Math.min(gap, .1), moved = camera.step(dt), still = input.reducedMotion;
     gliding = moved;
     clock += still ? 0 : dt;
+    if (still && !moved && !dirty) return;
+    life.update(still ? 0 : dt, input);
+    paint();
+  }
+
+  function paint(): void {
+    if (!renderer || !life || !camera || !input || gl!.isContextLost()) return;
     if (input.levels !== composed) {
       const next = stages(), key = JSON.stringify(next);
       if (key !== look) { renderer.compose(next); look = key; }
       composed = input.levels;
-      dirty = true;
     }
-    if (still && !moved && !dirty) return;
-    life.update(still ? 0 : dt, input);
     renderer.frame({ x: camera.x, y: camera.y, scale: camera.scale, ambience: ambienceAt(clock) }, (out) => life!.draw(out));
     dirty = false;
   }
 
   // ——— toucher, souris, molette
   const fingers = new Map<number, { x: number; y: number; t: number }>();
-  let travel = 0;
+  /** point de départ du geste, et plus grand écart depuis : un doigt qui tremble reste un toucher */
+  let from = { x: 0, y: 0 }, travel = 0;
   const at = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr }; };
   const down = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
-    if (!fingers.size) travel = 0;
+    if (!fingers.size) { travel = 0; from = at(e); }
     fingers.set(e.pointerId, { ...at(e), t: e.timeStamp });
     if (fingers.size > 1) travel = Infinity;
     camera?.hold();
@@ -156,7 +198,7 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
     if (!f || !camera) return;
     const p = at(e), dx = p.x - f.x, dy = p.y - f.y, dt = (e.timeStamp - f.t) / 1000;
     const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
-    travel += Math.hypot(dx, dy);
+    travel = Math.max(travel, Math.hypot(p.x - from.x, p.y - from.y));
     if (other) {
       const before = Math.hypot(f.x - other.x, f.y - other.y), after = Math.hypot(p.x - other.x, p.y - other.y);
       if (before > 0) camera.pinchBy(after / before, (p.x + other.x) / 2, (p.y + other.y) / 2);
@@ -187,8 +229,7 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
     dirty = true;
   };
   const lost = (e: Event) => { e.preventDefault(); renderer = null; };
-  const restored = () => { renderer = null; if (wanted) void enter(wanted).catch(report); };
-  const report = (e: unknown) => { console.error('Affichage de l’aéroport :', e); };
+  const restored = () => { renderer = null; if (wanted) void enter(wanted); };
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
@@ -198,20 +239,23 @@ export async function createScene(canvas: HTMLCanvasElement, options: SceneOptio
   canvas.addEventListener('webglcontextrestored', restored);
   const observer = new ResizeObserver(measure);
   observer.observe(canvas);
+  onDensity();
   handle = requestAnimationFrame(tick);
 
   return {
     update(next) {
+      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.flow.bottleneck !== input.flow.bottleneck;
       input = next;
-      dirty = true;
-      if (next.airport !== wanted) void enter(next.airport).catch(report);
+      if (next.airport !== wanted) void enter(next.airport);
     },
     focus,
     setInsets(next) { insets = next; camera?.setInsets(device(next)); dirty = true; },
     destroy() {
       dead = true;
       cancelAnimationFrame(handle);
+      clearTimeout(retry);
       observer.disconnect();
+      density?.removeEventListener('change', onDensity);
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);

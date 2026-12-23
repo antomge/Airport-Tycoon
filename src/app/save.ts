@@ -8,6 +8,8 @@ export interface SaveFile { v: 1; savedAt: number; state: GameState; settings: S
 
 export const MAIN_KEY = 'airport-tycoon:save';
 export const BACKUP_KEY = 'airport-tycoon:backup';
+/** dernier texte illisible, gardé au cas où : le jeu ne s'en sert pas */
+export const DAMAGED_KEY = 'airport-tycoon:damaged';
 
 /** FNV-1a : détecte une écriture coupée ou un fichier retouché par accident. */
 function checksum(text: string): number {
@@ -49,11 +51,28 @@ export function decode(raw: string | null): SaveFile | null {
   }
 }
 
+/** Vrai si la sauvegarde vient d'une version plus récente du jeu : y toucher la détruirait. */
+export function isNewer(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const { sum, data } = JSON.parse(raw) as { sum: unknown; data: unknown };
+    if (!isObject(data) || typeof data.v !== 'number') return false;
+    if (data.v > 1) return true;
+    return sum === checksum(JSON.stringify(data)) && isObject(data.state) && typeof data.state.airport === 'string' && !Object.hasOwn(AIRPORTS, data.state.airport);
+  } catch {
+    return false;
+  }
+}
+
 /** Échoue si le stockage ne se lit pas : « illisible » ne doit jamais passer pour « rien ». */
-export async function load(kv: KeyValue): Promise<{ file: SaveFile | null; from: 'main' | 'backup' | 'none' }> {
-  const main = decode(await kv.get(MAIN_KEY));
+export async function load(kv: KeyValue): Promise<{ file: SaveFile | null; from: 'main' | 'backup' | 'none' | 'newer' }> {
+  const raw = await kv.get(MAIN_KEY), main = decode(raw);
   if (main) return { file: main, from: 'main' };
-  const backup = decode(await kv.get(BACKUP_KEY));
+  const spare = await kv.get(BACKUP_KEY), backup = decode(spare);
+  if (isNewer(raw) || (!backup && isNewer(spare))) return { file: null, from: 'newer' };
+  const damaged = raw || (backup ? null : spare);
+  // sans place pour la copie, on joue quand même
+  if (damaged) await kv.set(DAMAGED_KEY, damaged).catch(() => {});
   return backup ? { file: backup, from: 'backup' } : { file: null, from: 'none' };
 }
 

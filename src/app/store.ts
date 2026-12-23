@@ -2,7 +2,7 @@
 import { buy, computeFlow, countFor, createState, move, offline, tick } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
-import { BACKUP_KEY, MAIN_KEY, decode, encode, load, write, type SaveFile } from './save.ts';
+import { BACKUP_KEY, MAIN_KEY, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
 import type { SaveStatus, Settings, Store, View } from './types.ts';
 
 const LOOP_MS = 100;
@@ -81,7 +81,7 @@ export function createStore(p: Platform): Store {
       if (blind) return;
       try {
         const stored = await p.storage.get(MAIN_KEY);
-        if (stored !== known && decode(stored)) return lose(false);
+        if (stored !== known && (decode(stored) || isNewer(stored))) return lose(false);
         await write(p.storage, file);
         known = encode(file);
         unsaved = false;
@@ -141,7 +141,12 @@ export function createStore(p: Platform): Store {
     await writes(async () => {});
     try {
       const stored = await p.storage.get(MAIN_KEY);
-      const { file } = await load(p.storage);
+      const { file, from } = await load(p.storage);
+      if (from === 'newer') {
+        status = 'newer';
+        emit();
+        return;
+      }
       blind = false;
       // Une partie jamais enregistrée ne cède la place que si quelqu'un d'autre a écrit depuis.
       const keepMemory = hasGame && unsaved && (stored === known || !file);

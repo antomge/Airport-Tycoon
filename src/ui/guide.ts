@@ -1,0 +1,57 @@
+/** Prise en main : quelle étape afficher, et quel bouton montrer. Rien ici ne touche à l'écran. */
+import type { View } from '../app/types.ts';
+import type { Key } from '../content/i18n.ts';
+import { costOf, elementOf } from '../sim/index.ts';
+import type { ElementId, GameState } from '../sim/types.ts';
+import { TAB_OF, type TabId } from './tabs.ts';
+
+/** Les cinq étapes, dans l'ordre où le joueur en a besoin. `end` : la prise en main est finie. */
+export const GUIDE = { checkin: 0, slow: 1, plane: 2, goal: 3, vending: 4, end: 5 } as const;
+export const GUIDE_END = GUIDE.end;
+
+/** L'étape en cours, en sautant ce que le joueur a déjà fait, dans n'importe quel ordre. */
+export function guideStep(s: GameState): number {
+  if (s.airport !== 'aerodrome') return GUIDE_END;
+  const improved = (id: ElementId) => (s.levels[id] ?? 0) > elementOf(s, id).startLevel;
+  const done = [improved('checkin'), false, improved('tourism'), false, improved('vending')];
+  let step = Math.max(0, s.tutorialStep);
+  while (done[step]) step++;
+  return Math.min(step, GUIDE_END);
+}
+
+export interface Cue {
+  text: Key;
+  /** valeur de l'attribut data-guide du vrai bouton */
+  target: string;
+  /** l'étape s'explique et se termine par « Compris ! » */
+  ok: boolean;
+}
+
+/** La bulle à afficher selon l'étape et l'onglet ouvert. Rien tant que le joueur ne peut pas agir. */
+export function guideCue({ state, flow }: Pick<View, 'state' | 'flow'>, step: number, tab: TabId): Cue | null {
+  const affords = (id: ElementId) => state.cash >= costOf(state, id, 1);
+  if (step === GUIDE.checkin) {
+    return tab === 'services'
+      ? { text: 'tuto.checkin', target: 'buy-checkin', ok: false }
+      : { text: 'tuto.checkinTab', target: 'tab-services', ok: false };
+  }
+  if (step === GUIDE.slow && flow.bottleneck) {
+    const home = TAB_OF[elementOf(state, flow.bottleneck).family];
+    if (home === 'planes') return { text: 'tuto.slowPlane', target: tab === home ? 'slow' : 'tab-planes', ok: true };
+    return tab === home
+      ? { text: 'tuto.slow', target: 'slow', ok: true }
+      : { text: 'tuto.slowTab', target: 'tab-services', ok: false };
+  }
+  if (step === GUIDE.plane && affords('tourism')) {
+    return tab === 'planes'
+      ? { text: 'tuto.plane', target: 'buy-tourism', ok: false }
+      : { text: 'tuto.planeTab', target: 'tab-planes', ok: false };
+  }
+  if (step === GUIDE.goal) return { text: 'tuto.goal', target: 'goal', ok: true };
+  if (step === GUIDE.vending && affords('vending')) {
+    return tab === 'shops'
+      ? { text: 'tuto.vending', target: 'buy-vending', ok: false }
+      : { text: 'tuto.vendingTab', target: 'tab-shops', ok: false };
+  }
+  return null;
+}

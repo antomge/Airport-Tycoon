@@ -77,6 +77,14 @@ describe('stockage et préférences', () => {
     emit('visible');
     expect(log).toEqual(['pause', 'pause', 'retour', 'retour']);
   });
+  it('onPause prévient tout de suite si la page est déjà cachée', () => {
+    const fn = vi.fn(), doc = target();
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('window', target());
+    doc.visibilityState = 'hidden';
+    webPlatform().onPause(fn)();
+    expect(fn).toHaveBeenCalledOnce();
+  });
   it('every répète puis s’arrête', () => {
     const fn = vi.fn();
     const stop = webPlatform().every(100, fn);

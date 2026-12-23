@@ -6,7 +6,8 @@ export interface Settings {
   /** mode économie : 30 images par seconde */
   eco: boolean;
 }
-export type SaveStatus = 'ok' | 'unavailable' | 'other-tab';
+/** 'newer' : la partie a été enregistrée par une version plus récente ; il faut recharger la page */
+export type SaveStatus = 'ok' | 'unavailable' | 'other-tab' | 'newer';
 
 export interface View {
   state: GameState;

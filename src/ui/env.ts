@@ -1,0 +1,55 @@
+import { createContext } from 'preact';
+import { useContext, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
+import type { Store, View } from '../app/types.ts';
+import type { Key, Lang } from '../content/i18n.ts';
+import type { AirportId, ElementId } from '../sim/types.ts';
+
+/** Ce que tous les menus partagent. Ne change ni avec l'argent ni avec le temps : voir useShown. */
+export interface Env {
+  store: Store;
+  lang: Lang;
+  airport: AirportId;
+  tr(key: Key, vars?: Record<string, string | number>): string;
+  nameOf(id: ElementId): string;
+  icon(name: string): string;
+  /** annonce au lecteur d'écran */
+  say(text: string): void;
+}
+
+export const EnvContext = createContext<Env | null>(null);
+
+export function useEnv(): Env {
+  const env = useContext(EnvContext);
+  if (!env) throw new Error('EnvContext manquant');
+  return env;
+}
+
+type Shown = Record<string, unknown>;
+const same = (a: Shown, b: Shown) => {
+  const keys = Object.keys(b);
+  return keys.length === Object.keys(a).length && keys.every((k) => Object.is(a[k], b[k]));
+};
+
+/**
+ * Suit la partie et ne redessine le composant que si ce qu'il affiche change.
+ * `pick` renvoie des valeurs simples (textes, nombres, oui/non), déjà arrondies comme à l'écran,
+ * ou null quand la question n'a plus de sens : l'élément a disparu avec l'ancien aéroport.
+ */
+export function useShown<T extends object>(store: Store, pick: (view: View) => T | null, everyMs = 0): T | null {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const live = useRef<{ pick: typeof pick; shown: T | null; at: number }>({ pick, shown: null, at: 0 });
+  const s = live.current, now = pick(store.get());
+  s.pick = pick;
+  if (now && !(s.shown && same(s.shown as Shown, now as Shown))) s.shown = now;
+
+  useLayoutEffect(() => store.subscribe(() => {
+    if (everyMs) {
+      const t = performance.now();
+      if (t - s.at < everyMs) return;
+      s.at = t;
+    }
+    const next = s.pick(store.get());
+    if (next && !(s.shown && same(s.shown as Shown, next as Shown))) redraw(undefined);
+  }), [store, everyMs]);
+  return s.shown;
+}

@@ -83,6 +83,7 @@ export function webPlatform(): Platform {
       const hidden = () => { if (document.visibilityState === 'hidden') fn(); };
       document.addEventListener('visibilitychange', hidden);
       window.addEventListener('pagehide', fn);
+      hidden();
       return () => {
         document.removeEventListener('visibilitychange', hidden);
         window.removeEventListener('pagehide', fn);

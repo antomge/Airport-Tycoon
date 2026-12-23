@@ -29,6 +29,7 @@ export class Life {
   private readonly earned: Partial<Record<string, number>> = {};
   private readonly random: () => number;
   private readonly id: AirportId;
+  private readonly money: (n: number) => string;
   private pops: Pop[] = [];
   private bursts: Burst[] = [];
   private t = 0;
@@ -37,8 +38,9 @@ export class Life {
   /** les bulles d'argent restent muettes pendant la mise en place */
   private quiet = false;
 
-  constructor(id: AirportId, random: () => number) {
+  constructor(id: AirportId, random: () => number, money: (n: number) => string = (n) => `${Math.round(n)}$`) {
     this.id = id;
+    this.money = money;
     this.random = random;
     this.plan = PLANS[id];
     for (const s of Object.keys(this.plan.queues) as ServiceId[]) this.queues.set(s, { line: [], timer: 0 });
@@ -197,7 +199,7 @@ export class Life {
     const amount = this.earned[id] ?? 0;
     this.earned[id] = 0;
     if (this.quiet || this.input?.reducedMotion || amount < .5) return;
-    this.pops.push({ x, y, z, text: `+${short(amount)}$`, age: 0 });
+    this.pops.push({ x, y, z, text: `+${this.money(amount)}`, age: 0 });
   }
 
   draw(out: Sink): void {
@@ -225,8 +227,11 @@ export class Life {
     plan.pile?.slice(0, Math.floor(this.pile)).forEach(([x, y], i) => { out.sprite(`bag${i % 6}`, x, y, 0, { bias: .5 }); if (i % 2) out.sprite(`bag${(i + 2) % 6}`, x + 1.5, y, 5, { bias: .5 }); });
     this.marker(out);
     for (const p of this.pops) {
-      const k = p.age / 1.5, z = p.z + 16 * (1 - (1 - k) ** 3), alpha = k > .7 ? (1 - k) / .3 : 1, width = p.text.length * 4;
-      [...p.text].forEach((c, i) => out.sprite(`g${c}`, p.x + (i * 4 - width / 2) / 2, p.y - (i * 4 - width / 2) / 2, z, { bias: 120, alpha }));
+      const k = p.age / 1.5, z = p.z + 16 * (1 - (1 - k) ** 3), alpha = k > .7 ? (1 - k) / .3 : 1;
+      // une espace, même insécable, prend la moitié de la place d'une lettre
+      const wide = (c: string) => (/\s/.test(c) ? 2 : 4);
+      let at = -[...p.text].reduce((sum, c) => sum + wide(c), 0) / 2;
+      for (const c of p.text) { if (wide(c) > 2) out.sprite(`g${c}`, p.x + at / 2, p.y - at / 2, z, { bias: 120, alpha }); at += wide(c); }
     }
     for (const b of this.bursts) {
       const k = b.age / (b.big ? 1 : .6), n = b.big ? 14 : 6, far = (b.big ? 26 : 13) * (1 - (1 - k) ** 3), [x, y, z] = b.at;
@@ -301,9 +306,4 @@ function along(path: Pt[], d: number): Pt {
     left -= len[i]!;
   }
   return path[0]!;
-}
-
-function short(n: number): string {
-  const [v, unit] = n >= 1e6 ? [n / 1e6, 'M'] : n >= 1e3 ? [n / 1e3, 'K'] : [n, ''];
-  return (v < 10 && unit ? v.toFixed(1).replace('.0', '') : String(Math.round(v))) + unit;
 }

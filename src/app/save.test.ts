@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createState } from '../sim/index.ts';
 import { memory } from './fake.ts';
-import { BACKUP_KEY, MAIN_KEY, decode, encode, load, write, type SaveFile } from './save.ts';
+import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, decode, encode, isNewer, load, type SaveFile, write } from './save.ts';
 
 const file = (earned = 0, savedAt = 1000): SaveFile => ({
   v: 1, savedAt,
@@ -61,6 +61,28 @@ describe('load et write', () => {
     data.set(MAIN_KEY, encode(file(1, 9999)));
     await write(kv, file(2));
     expect(decode(data.get(BACKUP_KEY)!)?.state.earnedTotal).toBe(500);
+  });
+  it('texte illisible : gardé à part avant d’être remplacé', async () => {
+    const { kv, data } = memory();
+    data.set(MAIN_KEY, '{"sum":1,"data":{"v":1');
+    data.set(BACKUP_KEY, 'n’importe quoi');
+    expect((await load(kv)).from).toBe('none');
+    expect(data.get(DAMAGED_KEY)).toBe('{"sum":1,"data":{"v":1');
+    await write(kv, file(1));
+    expect(data.get(DAMAGED_KEY)).toBe('{"sum":1,"data":{"v":1');
+  });
+  it('reconnaît une sauvegarde plus récente, sans la confondre avec une abîmée', async () => {
+    const good = JSON.parse(encode(file(5))) as { sum: number; data: { v: number; state: { airport: string } } };
+    const later = JSON.stringify({ sum: 0, data: { ...good.data, v: 2 } });
+    const elsewhere = encode({ ...file(5), state: { ...file(5).state, airport: 'national' as never } });
+    for (const raw of [later, elsewhere]) {
+      expect(isNewer(raw)).toBe(true);
+      const { kv, data } = memory();
+      data.set(MAIN_KEY, raw);
+      expect(await load(kv)).toEqual({ file: null, from: 'newer' });
+      expect([...data.keys()]).toEqual([MAIN_KEY]);
+    }
+    for (const raw of [null, '', '{', encode(file(1)), encode(file(1)).slice(0, 40), JSON.stringify({ sum: 3, data: { v: 1 } })]) expect(isNewer(raw)).toBe(false);
   });
   it('coupure entre la secours et la principale : la partie reste lisible', async () => {
     const mem = memory();

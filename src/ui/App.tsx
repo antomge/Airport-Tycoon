@@ -1,0 +1,201 @@
+/** Toute l'interface du jeu, posée au-dessus de la carte. */
+import '@fontsource-variable/lexend';
+import './styles.css';
+import { render } from 'preact';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Store } from '../app/types.ts';
+import { elementName, t, type Key } from '../content/i18n.ts';
+import type { Insets } from '../scene/types.ts';
+import { airportOf, milestone } from '../sim/index.ts';
+import type { ElementId } from '../sim/types.ts';
+import { EnvContext, useShown, type Env } from './env.ts';
+import { money, rate } from './format.ts';
+import { goalOf } from './goal.ts';
+import { GUIDE, GUIDE_END, guideStep } from './guide.ts';
+import { Guide } from './Guide.tsx';
+import { Hud } from './Hud.tsx';
+import { measureInsets, pixelVars, sameInsets } from './layout.ts';
+import { Nav } from './Nav.tsx';
+import { GoalScreen, MovedScreen, NewerScreen, NoSaveScreen, OfflineScreen, OtherTabScreen, SettingsScreen } from './screens.tsx';
+import { Sheet, type Picked } from './Sheet.tsx';
+import { TAB_OF, type TabId } from './tabs.ts';
+
+export { money } from './format.ts';
+
+interface UIOptions {
+  /** adresse du dossier public, terminée par / */
+  base: string;
+  /** le joueur s'intéresse à cet élément : la carte peut s'y recentrer */
+  onFocus(id: ElementId): void;
+  /** place couverte par les menus */
+  onInsets(insets: Insets): void;
+}
+interface Remote { select(id: ElementId): void }
+
+/** Affiche les menus dans `root`. `select` ouvre la fiche d'un élément touché sur la carte. */
+export function mountUI(root: HTMLElement, store: Store, o: UIOptions): Remote {
+  const remote: Remote = { select: () => {} };
+  render(<App store={store} remote={remote} {...o} />, root);
+  return { select: (id) => remote.select(id) };
+}
+
+const ANNOUNCE_MS = 10_000;
+/** `goal` est ouvert par le joueur ; `finale` s'ouvre toute seule quand l'objectif final est atteint */
+type Screen = 'settings' | 'goal' | 'finale' | 'moved';
+
+function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: Store; remote: Remote }) {
+  // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
+  const view = useShown(store, (v) => ({
+    airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v.state), savedStep: v.state.tutorialStep,
+  }))!;
+  const { airport, step } = view, { lang } = view.settings;
+  const calm = view.settings.reducedMotion; // au premier lancement, ce réglage suit celui de l'appareil
+  const [tab, setTab] = useState<TabId>('services');
+  const [pick, setPick] = useState<Picked | null>(null);
+  const [screen, setScreen] = useState<Screen | null>(null);
+  const [warned, setWarned] = useState(false);
+  const [dpr, setDpr] = useState(window.devicePixelRatio || 1);
+  const root = useRef<HTMLDivElement>(null), list = useRef<HTMLUListElement>(null);
+  const news = useRef<HTMLDivElement>(null), purse = useRef<HTMLSpanElement>(null);
+
+  const env = useMemo<Env>(() => ({
+    store, lang, airport,
+    say: (text) => { if (news.current) news.current.textContent = text; },
+    tr: (key: Key, vars) => t(lang, key, vars),
+    nameOf: (id) => elementName(lang, airport, id),
+    icon: (name) => `${base}art/icons/${name}.png`,
+  }), [store, lang, airport, base]);
+
+  const show = (id: ElementId, fromMap: boolean) => {
+    const def = airportOf(store.get().state).elements.find((e) => e.id === id);
+    if (!def) return;
+    setTab(TAB_OF[def.family]);
+    setPick((p) => ({ id, n: (p?.n ?? 0) + 1, fromMap }));
+  };
+  const openTab = (next: TabId) => {
+    setTab(next);
+    setPick(null);
+  };
+  remote.select = (id) => { if (!screen) show(id, true); };
+
+  // Une fiche désignée par la carte ou par « le goulot » vient à l'écran.
+  useEffect(() => {
+    if (!pick) return;
+    const row = list.current?.querySelector(`[data-row="${pick.id}"]`);
+    row?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  }, [pick]);
+
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  // Place couverte par les menus, à chaque changement de taille ou de zoom.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let last: Insets | null = null;
+    const read = () => {
+      setDpr(window.devicePixelRatio || 1);
+      const now = measureInsets(el);
+      if (last && sameInsets(last, now)) return;
+      last = now;
+      // Pour ce qui vit hors des menus, comme le message affiché quand la carte manque.
+      for (const [edge, px] of Object.entries(now)) document.documentElement.style.setProperty(`--menu-${edge}`, `${px}px`);
+      onInsets(now);
+    };
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    for (const part of el.querySelectorAll('[data-part]')) watch.observe(part);
+    window.addEventListener('resize', read);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', read);
+    };
+  }, []);
+
+  // Le montant est annoncé toutes les 10 secondes au plus, et seulement s'il a changé.
+  useEffect(() => {
+    let at = -Infinity, said = '';
+    const announce = () => {
+      const now = performance.now();
+      if (now - at < ANNOUNCE_MS) return;
+      const { state, flow } = store.get(), text = t(lang, 'hud.cash', { cash: money(state.cash, lang), rate: rate(flow.income, lang) });
+      at = now;
+      if (text !== said && purse.current) purse.current.textContent = said = text;
+    };
+    announce();
+    return store.subscribe(announce);
+  }, [store, lang]);
+
+  // L'objectif final vient d'être atteint en jouant, et non en chargeant une partie.
+  useEffect(() => {
+    let was = store.get().state, ready = goalOf(was).ready;
+    return store.subscribe(() => {
+      const { state } = store.get(), goal = goalOf(state), lived = state.playedSec - was.playedSec;
+      if (goal.ready && !goal.next && !ready && was.airport === state.airport && lived >= 0 && lived < 5) setScreen((s) => s ?? 'finale');
+      was = state;
+      ready = goal.ready;
+    });
+  }, [store]);
+
+  // La prise en main avance dès que l'action est faite, même dans un autre ordre.
+  useEffect(() => { if (step !== view.savedStep) store.setTutorialStep(step); }, [step, view.savedStep]);
+
+  const bought = (id: ElementId, from: number, to: number, wasSlow: boolean) => {
+    const name = env.nameOf(id), boost = 2 ** (milestone(to) - milestone(from));
+    if (from === 0) env.say(env.tr('buy.opened', { name }));
+    else env.say(boost > 1 ? env.tr('buy.boost', { name, level: to, n: boost }) : env.tr('buy.done', { name, level: to }));
+    // Le décor vient de changer : on le montre.
+    if (from === 0 || boost > 1) onFocus(id);
+    if (step === GUIDE.slow && wasSlow) store.setTutorialStep(GUIDE.slow + 1);
+  };
+
+  const close = () => setScreen(null);
+  const modal = view.save === 'other-tab' ? <OtherTabScreen key="other" />
+    : view.save === 'newer' ? <NewerScreen key="newer" />
+    : view.offline ? <OfflineScreen key="offline" report={view.offline} />
+    : view.save === 'unavailable' && !warned ? <NoSaveScreen key="nosave" onClose={() => setWarned(true)} />
+    : screen === 'settings' ? <SettingsScreen key="settings" onClose={close} onReset={() => { close(); openTab('services'); }} />
+    : screen === 'goal' || screen === 'finale' ? (
+      <GoalScreen key="goal" sudden={screen === 'finale'} onClose={close}
+        onMoved={() => { openTab('services'); setScreen('moved'); }} />
+    )
+    : screen === 'moved' ? <MovedScreen key="moved" onClose={close} />
+    : null;
+
+  // Le focus revient là où il était, une fois les menus de nouveau actifs, même après plusieurs fenêtres d'affilée.
+  const busy = modal !== null, origin = useRef<Element | null>(null);
+  if (busy) origin.current ??= document.activeElement;
+  useLayoutEffect(() => {
+    if (busy) return;
+    const el = origin.current;
+    origin.current = null;
+    if (el instanceof HTMLElement && el.isConnected) el.focus({ preventScroll: true });
+  }, [busy]);
+
+  return (
+    <EnvContext.Provider value={env}>
+      <div class="ui" ref={root} style={pixelVars(dpr)} data-calm={calm || undefined}>
+        <div class="stage" inert={busy}>
+          <Hud purse={purse} onSettings={() => setScreen('settings')} onWings={() => openTab('flight')}
+            onGoal={() => {
+              setScreen('goal');
+              if (step === GUIDE.goal) store.setTutorialStep(GUIDE.goal + 1);
+            }} />
+          <Sheet tab={tab} pick={pick} list={list} onBought={bought}
+            onPick={(id) => {
+              if (pick?.id === id) return setPick(null);
+              show(id, false);
+              onFocus(id);
+            }}
+            onShow={(id) => { show(id, true); onFocus(id); }} />
+          <Nav tab={tab} onTab={openTab} />
+          {!busy && step < GUIDE_END && (
+            <Guide tab={tab} step={step} calm={calm} onSkip={() => store.setTutorialStep(GUIDE_END)} onOk={() => store.setTutorialStep(step + 1)} />
+          )}
+        </div>
+        {modal}
+        <div class="sr" aria-live="polite" ref={news} />
+      </div>
+    </EnvContext.Provider>
+  );
+}

@@ -1,0 +1,217 @@
+import { expect, test, type Page } from '@playwright/test';
+import { encode, MAIN_KEY } from '../src/app/save.ts';
+import type { AirportId } from '../src/sim/types.ts';
+
+/** ouvre le jeu et vérifie qu'aucune erreur n'apparaît pendant tout le test */
+const problems = new WeakMap<Page, string[]>();
+test.beforeEach(({ page }) => watch(page));
+test.afterEach(({ page }) => expect(problems.get(page)).toEqual([]));
+function watch(page: Page): void {
+  const list: string[] = [];
+  problems.set(page, list);
+  page.on('console', (m) => { if (m.type() === 'error') list.push(m.text()); });
+  page.on('pageerror', (e) => list.push(e.message));
+}
+const buyButton = (page: Page, id: string) => page.locator(`[data-guide="buy-${id}"]`);
+const row = (page: Page, id: string) => page.locator(`[data-row="${id}"]`);
+async function open(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(row(page, 'checkin')).toBeVisible();
+}
+/** couleurs différentes dans la carte : 1 = écran vide */
+const colors = (page: Page) => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => {
+  const src = document.querySelector<HTMLCanvasElement>('#scene')!, c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.drawImage(src, 0, 0, 64, 64);
+  const d = g.getImageData(0, 0, 64, 64).data, seen = new Set<number>();
+  for (let i = 0; i < d.length; i += 4) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+  ok(seen.size);
+})));
+
+test('démarre vite, avec la carte et les menus', async ({ page }) => {
+  const t0 = Date.now();
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  expect(Date.now() - t0).toBeLessThan(5000);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+});
+
+test('achète, puis retrouve sa partie après rechargement', async ({ page }) => {
+  await open(page);
+  const level = row(page, 'checkin');
+  await expect(level).toContainText(/Niv\.\s1/);
+  await buyButton(page, 'checkin').click();
+  await expect(level).toContainText(/Niv\.\s2/);
+  await page.reload();
+  await expect(row(page, 'checkin')).toContainText(/Niv\.\s2/);
+});
+
+test('une sauvegarde abîmée n’empêche pas de jouer', async ({ page }) => {
+  await open(page);
+  await buyButton(page, 'checkin').click();
+  await page.goto('about:blank');
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('done')) return;
+    sessionStorage.setItem('done', '1');
+    const raw = localStorage.getItem('airport-tycoon:save');
+    if (raw) localStorage.setItem('airport-tycoon:save', raw.slice(0, raw.length / 2));
+  });
+  await open(page);
+  await expect(row(page, 'checkin')).toContainText(/Niv\.\s\d/);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+});
+
+test('affiche le bilan après une absence', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await page.clock.fastForward('02:00:00');
+  await expect(page.getByRole('dialog')).toContainText('2 h');
+});
+
+test('un seul onglet joue, et l’autre peut reprendre la main', async ({ page, context }) => {
+  await open(page);
+  await buyButton(page, 'checkin').click();
+  const second = await context.newPage();
+  watch(second);
+  await second.goto('/');
+  await second.getByRole('dialog').getByRole('button').first().click();
+  await expect(second.getByRole('dialog')).toHaveCount(0);
+  await expect(row(second, 'checkin')).toContainText(/Niv\.\s2/);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(problems.get(second)).toEqual([]);
+});
+
+/** partie de la carte que les menus ne couvrent pas */
+const free = (page: Page) => page.evaluate(() => {
+  const part = (name: string) => document.querySelector(`[data-part="${name}"]`)!.getBoundingClientRect(), hud = part('hud'), sheet = part('sheet'), nav = part('nav'), wide = nav.height > nav.width;
+  return { x0: wide ? nav.right : 0, x1: wide ? sheet.left : innerWidth, y0: hud.bottom + 50, y1: wide ? innerHeight : sheet.top };
+});
+
+/** place une sauvegarde avant l'ouverture */
+async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number): Promise<void> {
+  const now = Date.now(), ids = airport === 'aerodrome' ? ['checkin', 'baggage', 'gate', 'vending', 'tourism'] : ['checkin', 'baggage', 'security', 'gate', 'carousel', 'vending', 'coffee', 'press', 'tourism', 'turboprop'];
+  const raw = encode({ v: 1, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false }, state: { airport, cash, levels: Object.fromEntries(ids.map((i) => [i, level])), earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99 } });
+  await page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
+}
+
+test('déménage vers l’aéroport régional et le garde après rechargement', async ({ page }) => {
+  await saved(page, 'aerodrome', 26, 400_000, 260_000);
+  await open(page);
+  await page.locator('[data-guide="goal"]').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Déménager' }).click();
+  await page.getByRole('button', { name: 'Au travail !' }).click();
+  await expect(row(page, 'security')).toBeVisible();
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.reload();
+  await expect(row(page, 'security')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('tient à l’écran avec les plus grands nombres du jeu', async ({ page }) => {
+  await saved(page, 'regional', 200, 987_654_321_000_000, 4e10);
+  await open(page);
+  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.hud *, .nav *, .row *')].filter((e) => !e.closest('.sr') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.className));
+  expect(cut).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('toucher un élément de la carte montre sa fiche', async ({ page }) => {
+  await saved(page, 'aerodrome', 26, 500, 1000);
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.getByRole('tab', { name: 'Avions' }).click();
+  await expect(row(page, 'tourism')).toBeVisible();
+  // on touche la carte point par point, comme un doigt, jusqu'à tomber sur un service
+  const box = await free(page);
+  for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) {
+    if (await row(page, 'checkin').isVisible()) return;
+    await page.mouse.click(box.x0 + (box.x1 - box.x0) * i / 6, box.y0 + (box.y1 - box.y0) * j / 6);
+  }
+  await expect(row(page, 'checkin')).toBeVisible();
+});
+
+test('reste jouable sans carte graphique', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind === 'webgl2' ? null : (real as (...a: unknown[]) => unknown).call(this, kind, ...rest); } as typeof real;
+  });
+  await open(page);
+  await expect(page.locator('.no-scene')).toBeVisible();
+  await buyButton(page, 'checkin').click();
+  await expect(row(page, 'checkin')).toContainText(/Niv\.\s2/);
+});
+
+test('une image qui n’arrive pas est redemandée', async ({ page }) => {
+  let missed = 0;
+  await page.route(/aerodrome-patches\.|atlas\./, (route) => (missed++ < 2 ? route.abort() : route.continue()));
+  await open(page);
+  await expect.poll(() => colors(page), { timeout: 8000 }).toBeGreaterThan(30);
+  expect(missed).toBeGreaterThan(2);
+  expect(problems.get(page)!.every((m) => m.includes('ERR_FAILED'))).toBe(true);
+  problems.set(page, []);
+});
+
+test('la carte reste affichée pendant que la fenêtre change de taille', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'un téléphone ne redimensionne pas sa fenêtre');
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  // lu juste après le redimensionnement, dans la même image : c'est ce que l'écran montre
+  const black = await page.evaluate(async () => {
+    const src = document.querySelector<HTMLCanvasElement>('#scene')!, c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    let bad = 0;
+    for (let i = 0; i < 12; i++) await new Promise<void>((ok) => {
+      const seen = new ResizeObserver(() => {
+        if (src.clientWidth !== 900 + i * 7) return;
+        seen.disconnect();
+        g.fillRect(0, 0, 16, 16);
+        g.drawImage(src, 0, 0, 16, 16);
+        const d = g.getImageData(0, 0, 16, 16).data;
+        if (new Set(Array.from({ length: 256 }, (_, k) => d[k * 4])).size < 5) bad++;
+        ok();
+      });
+      src.style.width = `${900 + i * 7}px`;
+      requestAnimationFrame(() => seen.observe(src));
+    });
+    return bad;
+  });
+  expect(black).toBe(0);
+});
+
+test.describe('animations réduites par l’appareil', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('la carte est fixe, et le réglage du jeu permet de la ranimer', async ({ page }) => {
+    await open(page);
+    // une vraie capture : la carte immobile n'est plus redessinée, on ne peut pas la relire autrement
+    await page.getByText('Passer', { exact: true }).click();
+    const { x0, x1, y0, y1 } = await free(page), clip = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    const look = async () => (await page.screenshot({ clip })).toString('base64');
+    const moves = async () => {
+      const frames = new Set<string>();
+      for (let i = 0; i < 6; i++) { frames.add(await look()); await page.waitForTimeout(250); }
+      return frames.size;
+    };
+    await expect.poll(async () => (await look()).length).toBeGreaterThan(8000); // une zone unie en ferait bien moins
+    await page.waitForTimeout(500);
+    expect(await moves()).toBe(1);
+    await page.locator('.gear').click();
+    await page.getByRole('switch').first().click();
+    await page.keyboard.press('Escape');
+    expect(await moves()).toBeGreaterThan(3);
+  });
+});
+
+test('la carte revient après une perte de la carte graphique', async ({ page }) => {
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.evaluate(() => {
+    const lose = document.querySelector<HTMLCanvasElement>('#scene')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    lose.loseContext();
+    setTimeout(() => lose.restoreContext(), 300);
+  });
+  await page.waitForTimeout(500);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+});
