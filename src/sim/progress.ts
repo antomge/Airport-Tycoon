@@ -9,9 +9,12 @@ import type { AirportId, GameState, OfflineReport } from './types.ts';
 /** Absence payée au maximum, en secondes. */
 export const offlineCap = (s: GameState): number => perk(s, 'offline') * 3600;
 
-/** `least` : niveau de départ offert aux services. */
+/**
+ * `least` : niveau de départ offert aux services et aux avions déjà là. Aux services seuls, chaque arrivée
+ * commencerait par une alerte : trop peu d'avions pour eux.
+ */
 const startLevels = (id: AirportId, least = 0): GameState['levels'] =>
-  Object.fromEntries(AIRPORTS[id].elements.map((e) => [e.id, e.family === 'service' ? Math.max(e.startLevel, least) : e.startLevel]));
+  Object.fromEntries(AIRPORTS[id].elements.map((e) => [e.id, e.family !== 'shop' && e.startLevel > 0 ? Math.max(e.startLevel, least) : e.startLevel]));
 /** place d'un aéroport dans l'ordre du jeu, à partir de 1 */
 export const rankOf = (id: AirportId): number => Object.keys(AIRPORTS).indexOf(id) + 1;
 

@@ -87,7 +87,7 @@ export type PerkKind = 'cash' | 'offline' | 'levels' | 'team';
 export interface PerkDef {
   wings: number;
   kind: PerkKind;
-  /** cash : budget de départ multiplié ; offline : heures d'absence payées ; levels : niveau de départ des services ; team : niveau de départ de l'équipe */
+  /** cash : budget de départ multiplié ; offline : heures d'absence payées ; levels : niveau de départ des services et des avions déjà là ; team : niveau de départ de l'équipe */
   value: number;
 }
 

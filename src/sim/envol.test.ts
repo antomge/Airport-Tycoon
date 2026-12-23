@@ -67,7 +67,7 @@ describe('s’envoler', () => {
     const s = full(), copy = structuredClone(s), after = takeOff(s)!, kept = { ...s, wings: 12 }, fresh = createState(0), helper = perk(kept, 'team');
     expect(after).toEqual({
       ...kept, airport: 'aerodrome', cash: 100 * perk(kept, 'cash'), earnedHere: 0, earnedRun: 0, event: null, rush: 0, nextEvent: FIRST_EVENT,
-      levels: Object.fromEntries(Object.entries(fresh.levels).map(([id, level]) => [id, ['checkin', 'baggage', 'gate'].includes(id) ? Math.max(level, perk(kept, 'levels')) : level])),
+      levels: Object.fromEntries(Object.entries(fresh.levels).map(([id, level]) => [id, ['checkin', 'baggage', 'gate', 'tourism'].includes(id) ? Math.max(level, perk(kept, 'levels')) : level])),
       team: { services: helper, shops: helper, runway: helper }, stats: { ...s.stats, takeoffs: 2 },
     });
     expect(s).toEqual(copy);
@@ -116,11 +116,11 @@ describe('avantages permanents', () => {
     }
   });
 
-  test('à l’Envol et au déménagement : budget multiplié, services déjà montés, équipe déjà là', () => {
+  test('à l’Envol et au déménagement : budget multiplié, services et avions déjà montés, équipe déjà là', () => {
     const last = (kind: PerkKind) => PERKS.filter((p) => p.kind === kind).at(-1)!.value, wings = PERKS.at(-1)!.wings, s = takeOff(ready(wings))!;
     expect(s.cash).toBe(100 * last('cash'));
     expect(s.team).toEqual({ services: last('team'), shops: last('team'), runway: last('team') });
-    expect(s.levels).toEqual({ checkin: last('levels'), baggage: last('levels'), gate: last('levels'), vending: 0, tourism: 1, turboprop: 0 });
+    expect(s.levels).toEqual({ checkin: last('levels'), baggage: last('levels'), gate: last('levels'), vending: 0, tourism: last('levels'), turboprop: 0 });
     const next = move({ ...s, cash: 50, earnedHere: 1000 })!;
     // le dixième de la caisse, sans le multiplier
     expect(next.cash).toBeCloseTo(100 * last('cash') + 5, 9);

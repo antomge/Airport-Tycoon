@@ -284,7 +284,7 @@ const fr = {
 
   'perk.cash': 'Budget de départ ×{n}',
   'perk.offline': "Jusqu'à {n} h de revenus en ton absence",
-  'perk.levels': 'Services dès le niveau {n}',
+  'perk.levels': 'Services et avions dès le niveau {n}',
   'perk.team': 'Équipe dès le niveau {n}',
 
   'market.boosts': 'Coups de pouce',
@@ -687,7 +687,7 @@ const en: Record<Key, string> = {
 
   'perk.cash': 'Starting budget ×{n}',
   'perk.offline': 'Up to {n} h of income while away',
-  'perk.levels': 'Services start at level {n}',
+  'perk.levels': 'Services and planes start at level {n}',
   'perk.team': 'Team starts at level {n}',
 
   'market.boosts': 'Boosts',
