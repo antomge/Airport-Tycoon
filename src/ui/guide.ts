@@ -3,7 +3,7 @@ import type { View } from '../app/types.ts';
 import type { Key } from '../content/i18n.ts';
 import { airportOf, costOf, elementOf } from '../sim/index.ts';
 import type { ElementId } from '../sim/types.ts';
-import { pays } from './gain.ts';
+import { nextUp, pays } from './gain.ts';
 import { TAB_OF, type TabId } from './tabs.ts';
 
 /** Les cinq étapes, dans l'ordre où le joueur en a besoin. `end` : la prise en main est finie. */
@@ -46,7 +46,8 @@ export function guideCue({ state, flow, alert }: Pick<View, 'state' | 'flow' | '
       : { text: 'tuto.slowTab', target: 'tab-services', ok: false };
   }
   // Pas de goulot, mais un bouton n'annonce aucun gain : c'est le moment de dire pourquoi, sans changer d'onglet.
-  if (step === GUIDE.slow && tab === 'services' && flow.bottleneck && elementOf(state, flow.bottleneck).family === 'service'
+  // La phrase du haut doit nommer le plus lent, puisque la bulle le montre.
+  if (step === GUIDE.slow && tab === 'services' && flow.bottleneck && elementOf(state, flow.bottleneck).family === 'service' && nextUp({ state, flow })[0] === flow.bottleneck
     && airportOf(state).elements.some((e) => e.family === 'service' && !pays(state, e.id))) return { text: 'tuto.rule', target: 'next', ok: true };
   if (step === GUIDE.plane && affords('tourism')) {
     return tab === 'planes'

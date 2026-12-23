@@ -6,7 +6,7 @@ import { AIRPORTS } from '../content/airports.ts';
 import { EVENTS, RUSH_BOOST } from '../content/events.ts';
 import { t } from '../content/i18n.ts';
 import { TEAM } from '../content/team.ts';
-import { computeFlow, costOf, createState, eventCash, teamCost, teamGain } from '../sim/index.ts';
+import { computeFlow, costOf, createState, eventCash, gainOf, teamCost, teamGain } from '../sim/index.ts';
 import type { AirportId, ElementId, EventKind, GameState, TeamId } from '../sim/types.ts';
 import { mountUI } from './App.tsx';
 import { demoStore, type DemoOptions, type DemoStore } from './demoStore.ts';
@@ -209,6 +209,21 @@ describe('fiches', () => {
     expect(store.get().flow.income).toBe(before);
     click(buyButton('gate'));
     expect(store.get().flow.income).toBeGreaterThan(before);
+  });
+
+  test('la phrase nomme le service qui rapporte le plus pour son prix, pas seulement celui qui bloque les départs', () => {
+    // arrivée au national : un niveau de Tapis rapporte plus que le Parking, et coûte moins cher
+    const national = Object.fromEntries(AIRPORTS.national.elements.map((e) => [e.id, e.startLevel])), { store } = mount({ state: { airport: 'national', cash: 1e11, levels: national } });
+    for (let i = 0; i < 40; i++) {
+      const { state } = store.get(), worth = (id: ElementId) => gainOf(state, id, 1) / costOf(state, id, 1);
+      const best = AIRPORTS.national.elements.filter((e) => e.family === 'service').map((e) => e.id).sort((a, b) => worth(b) - worth(a))[0]!;
+      const [next, twin] = nextUp(store.get());
+      if (twin || AIRPORTS.national.elements.find((e) => e.id === next)!.family === 'plane') { patch(store, { levels: { ...state.levels, [next!]: state.levels[next!]! + 1 } }); continue; }
+      expect(next).toBe(best);
+      click($('.hint'));
+      expect($(`[data-row=${best}]`).dataset.open).toBe('true');
+      patch(store, { levels: { ...state.levels, [best]: state.levels[best]! + 1 } });
+    }
   });
 
   test('les avions à égalité avec les services : la phrase les nomme aussi', () => {
