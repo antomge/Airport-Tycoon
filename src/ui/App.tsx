@@ -30,13 +30,17 @@ interface UIOptions {
   /** place couverte par les menus */
   onInsets(insets: Insets): void;
 }
-interface Remote { select(id: ElementId): void }
+interface Remote {
+  select(id: ElementId): void;
+  /** la petite action en cours a été touchée sur la carte */
+  collect(): void;
+}
 
 /** Affiche les menus dans `root`. `select` ouvre la fiche d'un élément touché sur la carte. */
 export function mountUI(root: HTMLElement, store: Store, o: UIOptions): Remote {
-  const remote: Remote = { select: () => {} };
+  const remote: Remote = { select: () => {}, collect: () => {} };
   render(<App store={store} remote={remote} {...o} />, root);
-  return { select: (id) => remote.select(id) };
+  return { select: (id) => remote.select(id), collect: () => remote.collect() };
 }
 
 const ANNOUNCE_MS = 10_000;
@@ -77,6 +81,7 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
     setPick(null);
   };
   remote.select = (id) => { if (!screen) show(id, true); };
+  remote.collect = () => { if (!screen) store.collect(); };
 
   // Une fiche désignée par la carte ou par « le goulot » vient à l'écran.
   useEffect(() => {

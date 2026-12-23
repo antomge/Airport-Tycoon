@@ -6,7 +6,7 @@ import type { AirportDef, ElementId, GameState } from './index.ts';
 // Aéroport d'essai aux nombres ronds : ces tests vérifient les règles, pas l'équilibrage.
 const TEST_AIRPORT: AirportDef = {
   id: 'aerodrome', next: 'regional', startCash: 100, saleShare: 0.1, ticket: 10, arrivalTax: 2,
-  departures: ['checkin', 'baggage', 'gate'], arrivals: ['baggage'], goal: 1000, goalServiceLevel: 2,
+  departures: ['checkin', 'baggage', 'gate'], arrivals: ['baggage'], goal: 1000, goalServiceLevel: 2, team: false,
   elements: [
     { family: 'service', id: 'checkin', startLevel: 1, baseCost: 8, growth: 1.1, capacity: 6 },
     { family: 'service', id: 'baggage', startLevel: 1, baseCost: 12, growth: 1.15, capacity: 8 },

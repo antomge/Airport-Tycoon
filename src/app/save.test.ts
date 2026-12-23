@@ -1,12 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { createState } from '../sim/index.ts';
 import { memory } from './fake.ts';
-import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, decode, encode, isNewer, load, type SaveFile, write } from './save.ts';
+import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, type SaveFile, write } from './save.ts';
 
 const file = (earned = 0, savedAt = 1000): SaveFile => ({
-  v: 1, savedAt,
+  v: VERSION, savedAt,
   state: { ...createState(savedAt), earnedTotal: earned, cash: 50 },
   settings: { lang: 'fr', reducedMotion: false, eco: false },
+});
+
+/** Écrite par la version 1 du jeu. Ne jamais la modifier : elle représente les parties déjà en cours. */
+const V1 = '{"sum":298032676,"data":{"v":1,"savedAt":1797999000000,"state":{"airport":"aerodrome","cash":6616.25,"levels":{"checkin":32,"baggage":27,"gate":51,"vending":2,"tourism":40},"earnedHere":47500,"earnedTotal":47500,"pax":21000,"flights":900,"playedSec":3100,"lastSeen":1797999000000,"tutorialStep":5},"settings":{"lang":"fr","reducedMotion":false,"eco":false}}}';
+
+describe('sauvegardes des anciennes versions', () => {
+  it('la version 1 s’ouvre sans rien perdre, et reçoit l’équipe et les petites actions', async () => {
+    const f = decode(V1)!;
+    expect(f.v).toBe(VERSION);
+    expect(f.state).toMatchObject(JSON.parse(V1).data.state);
+    expect(f.state).toMatchObject({ team: { services: 0, shops: 0, runway: 0 }, event: null, rush: 0 });
+    expect(f.state.nextEvent).toBeGreaterThan(0);
+    expect(isNewer(V1)).toBe(false);
+    const { kv, data } = memory();
+    data.set(MAIN_KEY, V1);
+    expect((await load(kv)).from).toBe('main');
+    expect(decode(encode(f))).toEqual(f);
+  });
+  it('refuse une équipe ou une petite action invalide', () => {
+    const bad = (patch: object) => decode(encode({ ...file(), state: { ...file().state, ...patch } }));
+    expect(bad({ team: { services: 1, shops: 0 } })).toBeNull();
+    expect(bad({ event: { kind: 'ovni', left: 3 } })).toBeNull();
+    expect(bad({ event: { kind: 'vip', left: -1 } })).toBeNull();
+    expect(bad({ event: { kind: 'vip', left: 3 } })).not.toBeNull();
+  });
 });
 
 describe('encode et decode', () => {
@@ -30,7 +55,7 @@ describe('encode et decode', () => {
     expect(bad({ airport: 'lune' })).toBeNull();
     expect(bad({ levels: { checkin: 'beaucoup' } })).toBeNull();
     expect(decode(encode({ ...file(), settings: { lang: 'xx' } as never }))).toBeNull();
-    expect(decode(encode({ ...file(), v: 2 as never }))).toBeNull();
+    expect(decode(encode({ ...file(), v: VERSION + 1 as never }))).toBeNull();
   });
 });
 
@@ -73,8 +98,8 @@ describe('load et write', () => {
   });
   it('reconnaît une sauvegarde plus récente, sans la confondre avec une abîmée', async () => {
     const good = JSON.parse(encode(file(5))) as { sum: number; data: { v: number; state: { airport: string } } };
-    const later = JSON.stringify({ sum: 0, data: { ...good.data, v: 2 } });
-    const elsewhere = encode({ ...file(5), state: { ...file(5).state, airport: 'national' as never } });
+    const later = JSON.stringify({ sum: 0, data: { ...good.data, v: VERSION + 1 } });
+    const elsewhere = encode({ ...file(5), state: { ...file(5).state, airport: 'spatial' as never } });
     for (const raw of [later, elsewhere]) {
       expect(isNewer(raw)).toBe(true);
       const { kv, data } = memory();

@@ -6,6 +6,10 @@ export interface SceneInput {
   flow: Flow;
   /** où poser le repère de goulot */
   alert: ElementId | null;
+  /** petite action à montrer et à toucher */
+  event: GameState['event'];
+  /** revenus doublés : la carte s'anime */
+  rush: boolean;
   reducedMotion: boolean;
   eco: boolean;
 }
@@ -26,6 +30,8 @@ export interface SceneOptions {
   /** adresse du dossier public, terminée par / */
   base: string;
   onTap(id: ElementId): void;
+  /** la petite action en cours a été touchée */
+  onEvent(): void;
   /** écrit un montant pour les bulles de la carte, dans la langue du joueur */
   money(n: number): string;
   /** faux quand les images n'arrivent pas malgré plusieurs essais ; vrai quand la carte est revenue */

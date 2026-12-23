@@ -1,8 +1,8 @@
 /** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
-import { alertOf, buy, computeFlow, countFor, createState, move, offline, tick } from '../sim/index.ts';
+import { alertOf, buy, collect, computeFlow, countFor, createState, hire, move, offline, play } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
-import { BACKUP_KEY, MAIN_KEY, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
+import { BACKUP_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
 import type { SaveStatus, Settings, Store, View } from './types.ts';
 
 const LOOP_MS = 100;
@@ -75,11 +75,11 @@ export function createStore(p: Platform): Store {
       state = r.state;
       if (r.report.awaySec >= AWAY_SEC) report = merge(report, r.report);
     } else {
-      state = dt > 0 ? { ...tick(state, dt), lastSeen: now } : { ...state, lastSeen: now };
+      state = dt > 0 ? { ...play(state, dt), lastSeen: now } : { ...state, lastSeen: now };
     }
   }
 
-  const snapshot = (): SaveFile => ({ v: 1, savedAt: p.now(), state, settings });
+  const snapshot = (): SaveFile => ({ v: VERSION, savedAt: p.now(), state, settings });
 
   /** Enregistre la partie telle qu'elle est à l'appel. Ne rejette jamais. */
   function save(): Promise<void> {
@@ -254,6 +254,22 @@ export function createStore(p: Platform): Store {
       if (next) state = next;
       emit();
       return next !== null;
+    },
+    hire(id) {
+      if (!running) return false;
+      advance();
+      const next = hire(state, id);
+      if (next) state = next;
+      emit();
+      return next !== null;
+    },
+    collect() {
+      // Sans avancer d'abord : l'action que le joueur voit encore est la sienne.
+      const done = running ? collect(state) : null;
+      if (!done) return null;
+      state = done.state;
+      emit();
+      return { kind: done.kind, cash: done.cash };
     },
     move() {
       if (!running) return false;

@@ -1,6 +1,6 @@
 /** Un faux Store en mémoire, avec les vraies règles : sert à la démo et aux tests des menus. */
 import type { SaveStatus, Settings, Store, View } from '../app/types.ts';
-import { alertOf, buy, computeFlow, countFor, createState, move, tick } from '../sim/index.ts';
+import { alertOf, buy, collect, computeFlow, countFor, createState, hire, move, play } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 
 export interface DemoOptions {
@@ -35,9 +35,16 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
       return (view = { state, flow, alert, settings, qty, offline, save });
     },
     subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },
-    async start() { timer ??= setInterval(() => swap(tick(state, 0.1)), 100); },
+    async start() { timer ??= setInterval(() => swap(play(state, 0.1)), 100); },
     async stop() { clearInterval(timer); timer = undefined; },
     buy: (id) => swap(buy(state, id, countFor(state, id, qty))),
+    hire: (id) => swap(hire(state, id)),
+    collect() {
+      const done = collect(state);
+      if (!done) return null;
+      swap(done.state);
+      return { kind: done.kind, cash: done.cash };
+    },
     move() { alert = null; return swap(move(state)); },
     setQty(q) { qty = q; emit(); },
     closeOffline() { offline = null; emit(); },

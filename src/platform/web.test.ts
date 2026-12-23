@@ -95,6 +95,19 @@ describe('stockage et préférences', () => {
   });
 });
 
+describe('deux parties séparées', () => {
+  it('une partie d’essai ne touche jamais à la vraie sauvegarde', async () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) });
+    const real = webPlatform(), trial = webPlatform('essai');
+    await real.storage.set('airport-tycoon:save', 'vraie');
+    await trial.storage.set('airport-tycoon:save', 'essai');
+    expect(await real.storage.get('airport-tycoon:save')).toBe('vraie');
+    await trial.storage.remove('airport-tycoon:save');
+    expect(await real.storage.get('airport-tycoon:save')).toBe('vraie');
+  });
+});
+
 describe('un seul onglet', () => {
   it('sans Web Locks, on possède la partie', async () => {
     vi.stubGlobal('navigator', {});

@@ -1,13 +1,12 @@
 /** Le navigateur : localStorage, visibilité de la page et un verrou pour ne jouer que dans un onglet. */
 import type { Platform } from './types.ts';
 
-const NAME = 'airport-tycoon';
 /** délai laissé à l'autre onglet pour répondre avant de lui prendre le verrou */
 const ANSWER_MS = 1000;
 /** délai entre la dernière écriture de l'ancien onglet et la lecture du nouveau */
 const HANDOVER_MS = 50;
 
-async function claim(onLost: () => void): ReturnType<Platform['claim']> {
+async function claim(name: string, onLost: () => void): ReturnType<Platform['claim']> {
   const locks = globalThis.navigator?.locks;
   if (!locks) return { owned: true, take: async () => {}, release: () => {} };
 
@@ -18,7 +17,7 @@ async function claim(onLost: () => void): ReturnType<Platform['claim']> {
   /** true si le verrou est obtenu ; il est alors gardé jusqu'à `free()`. */
   const hold = (options: LockOptions) => new Promise<boolean>((resolve) => {
     let held = false;
-    locks.request(NAME, options, (lock) => {
+    locks.request(name, options, (lock) => {
       if (!lock) return resolve(false);
       held = true;
       listen();
@@ -34,7 +33,7 @@ async function claim(onLost: () => void): ReturnType<Platform['claim']> {
 
   function listen() {
     if (channel || typeof BroadcastChannel !== 'function') return;
-    channel = new BroadcastChannel(NAME);
+    channel = new BroadcastChannel(name);
     channel.onmessage = (e: MessageEvent<unknown>) => {
       if (e.data === 'released') answered?.();
       if (e.data !== 'take' || !free) return;
@@ -71,13 +70,15 @@ async function claim(onLost: () => void): ReturnType<Platform['claim']> {
   };
 }
 
-export function webPlatform(): Platform {
+/** `game` : nom de la partie. Deux noms différents ne partagent ni sauvegarde ni verrou. */
+export function webPlatform(game = 'airport-tycoon'): Platform {
+  const key = (k: string) => (game === 'airport-tycoon' ? k : `${game}/${k}`);
   return {
     storage: {
       // Le corps d'une fonction async s'exécute tout de suite : l'écriture est faite avant le retour.
-      async get(k) { return localStorage.getItem(k); },
-      async set(k, v) { localStorage.setItem(k, v); },
-      async remove(k) { localStorage.removeItem(k); },
+      async get(k) { return localStorage.getItem(key(k)); },
+      async set(k, v) { localStorage.setItem(key(k), v); },
+      async remove(k) { localStorage.removeItem(key(k)); },
     },
     now: () => Date.now(),
     language: () => (globalThis.navigator?.language?.toLowerCase().startsWith('fr') ? 'fr' : 'en'),
@@ -105,6 +106,6 @@ export function webPlatform(): Platform {
       const timer = setInterval(fn, ms);
       return () => clearInterval(timer);
     },
-    claim,
+    claim: (onLost) => claim(game, onLost),
   };
 }

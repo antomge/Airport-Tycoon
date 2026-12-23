@@ -154,4 +154,4 @@ const regional: Partial<Record<ElementId, Stage>> = {
     if (st >= 5) m.at(x + 44, y, 0, (q) => { for (const a of [-11, 11]) for (const b of [-15, 15]) q.box(a - .8, b - .8, 0, a + .8, b + .8, 19, C.steel); q.ext('x', [[-19, 19], [19, 19], [19, 21], [0, 27], [-19, 21]], -14, 14, stripes('#ff6d57', '#f8f6f1', 4)); });
   },
 };
-export const STAGES: Record<AirportId, Partial<Record<ElementId, Stage>>> = { aerodrome: aero, regional };
+export const STAGES: Record<AirportId, Partial<Record<ElementId, Stage>>> = { aerodrome: aero, regional, national: regional };

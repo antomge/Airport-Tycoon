@@ -16,7 +16,7 @@ import { STAGES } from './stages.ts';
 /** Fabrique public/art à partir des modèles. Ne refait rien si les sources n'ont pas changé. */
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/art');
 export const MAP = { w: 560, h: 560, ox: 280, oy: 250 };
-const MODELS: Record<AirportId, () => Model> = { aerodrome, regional };
+const MODELS: Record<AirportId, () => Model> = { aerodrome, regional, national: regional };
 
 function sourcesHash(): string {
   const files = [...fs.readdirSync(path.join(ROOT, 'art'), { recursive: true }).map((f) => path.join(ROOT, 'art', String(f))), path.join(ROOT, 'src/scene/routes.ts'), path.join(ROOT, 'src/scene/format.ts')]
@@ -228,7 +228,7 @@ export function bakeAll(): void {
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.rmSync(path.join(OUT, f));
   stamp = hash.slice(0, 8);
   for (const [name, data] of Object.entries(iconFiles())) fs.writeFileSync(path.join(OUT, 'icons', `${name}.png`), data);
-  const maps = { aerodrome: bakeMap('aerodrome'), regional: bakeMap('regional') }, { atlas, rects } = bakeSprites(), lut = bakeLut();
+  const maps = { aerodrome: bakeMap('aerodrome'), regional: bakeMap('regional'), national: bakeMap('national') }, { atlas, rects } = bakeSprites(), lut = bakeLut();
   if (rampCount() * 5 >= EMPTY) throw new Error('Trop de couleurs pour le format des images');
   const manifest: Manifest = { hash, lut, atlas, sprites: rects, livery: LIVERY, maps };
   fs.writeFileSync(file, JSON.stringify(manifest));

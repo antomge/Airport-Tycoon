@@ -29,12 +29,12 @@ const ready = (ok: boolean) => { note.hidden = ok; canvas.hidden = !ok; };
 
 function show(): void {
   const { state, flow, alert, settings } = store.get();
-  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, reducedMotion: settings.reducedMotion, eco: settings.eco });
+  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, event: state.event, rush: state.rush > 0, reducedMotion: settings.reducedMotion, eco: settings.eco });
   const text = t(settings.lang, 'scene.none');
   if (note.textContent !== text) note.textContent = text;
 }
 try {
-  scene = createScene(canvas, { base, onTap: (id) => ui.select(id), money: (n) => brief(n, store.get().settings.lang), onReady: ready });
+  scene = createScene(canvas, { base, onTap: (id) => ui.select(id), onEvent: () => ui.collect(), money: (n) => brief(n, store.get().settings.lang), onReady: ready });
   scene.setInsets(place);
 } catch (e) {
   console.warn('Carte indisponible :', e);

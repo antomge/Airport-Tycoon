@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { countFor, createState } from '../sim/index.ts';
 import type { GameState } from '../sim/types.ts';
 import { fakePlatform, flush, lockRoom, memory } from './fake.ts';
-import { BACKUP_KEY, MAIN_KEY, decode, encode } from './save.ts';
+import { BACKUP_KEY, MAIN_KEY, VERSION, decode, encode } from './save.ts';
 import { createStore } from './store.ts';
 
 const HOUR = 3_600_000;
@@ -10,7 +10,7 @@ const T0 = 1_000_000_000;
 
 function seed(mem: ReturnType<typeof memory>, patch: Partial<GameState> = {}) {
   mem.data.set(MAIN_KEY, encode({
-    v: 1, savedAt: T0,
+    v: VERSION, savedAt: T0,
     state: { ...createState(T0), ...patch },
     settings: { lang: 'en', reducedMotion: false, eco: true },
   }));
@@ -128,6 +128,21 @@ describe('boucle et actions', () => {
     await again.store.reset();
     expect(again.store.get().flow.bottleneck).toBe('checkin');
     expect(again.store.get().alert).toBeNull();
+  });
+  it('recrute un responsable et fait la petite action en cours', async () => {
+    const { store } = await started({ airport: 'regional', cash: 1e12, levels: { checkin: 9, baggage: 9, security: 9, gate: 9, carousel: 9, tourism: 9 }, event: { kind: 'vip', left: 5 } });
+    const before = store.get().state;
+    const done = store.collect()!;
+    expect(done.kind).toBe('vip');
+    expect(done.cash).toBeGreaterThan(0);
+    expect(store.get().state.cash).toBeCloseTo(before.cash + done.cash, 0);
+    expect(store.collect()).toBeNull();
+    const income = store.get().flow.income;
+    expect(store.hire('services')).toBe(true);
+    expect(store.get().state.team.services).toBe(1);
+    expect(store.get().flow.income).toBeGreaterThan(income);
+    const poor = await started({ airport: 'regional', cash: 0 });
+    expect(poor.store.hire('shops')).toBe(false);
   });
   it('garde les réglages et l’étape de prise en main', async () => {
     const { store, mem, run } = await started();
@@ -299,7 +314,7 @@ describe('deux onglets', () => {
     expect(a.store.get().state.tutorialStep).toBe(5);
     expect(b.store.get().save).toBe('other-tab');
   });
-  it.each([['un format plus récent', (raw: string) => raw.replace('"v":1', '"v":2')], ['un aéroport inconnu', (raw: string) => { const { data } = JSON.parse(raw); return encode({ ...data, state: { ...data.state, airport: 'national' } }); }]])('partie enregistrée avec %s : jamais écrasée, ni au départ ni en cours de jeu', async (_name, change) => {
+  it.each([['un format plus récent', (raw: string) => raw.replace(`"v":${VERSION}`, `"v":${VERSION + 1}`)], ['un aéroport inconnu', (raw: string) => { const { data } = JSON.parse(raw); return encode({ ...data, state: { ...data.state, airport: 'spatial' } }); }]])('partie enregistrée avec %s : jamais écrasée, ni au départ ni en cours de jeu', async (_name, change) => {
     const mem = memory();
     seed(mem, { cash: 42 });
     const newer = change(mem.data.get(MAIN_KEY)!);

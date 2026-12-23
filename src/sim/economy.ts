@@ -1,4 +1,5 @@
 import { AIRPORTS } from '../content/airports.ts';
+import { TEAM } from '../content/team.ts';
 import type { AirportDef, ElementDef, ElementId, Flow, GameState, PlaneDef, PlaneId, Qty, ServiceDef, ServiceId, ShopDef } from './types.ts';
 
 export const airportOf = (s: GameState): AirportDef => AIRPORTS[s.airport];
@@ -33,6 +34,10 @@ function planeToImprove(s: GameState): PlaneId | null {
 const seatsOf = (air: AirportDef, capacity: Flow['capacity']) =>
   air.elements.reduce((sum, e) => sum + (e.family === 'plane' ? capacity[e.id] ?? 0 : 0), 0);
 
+/** Rendement d'une famille grâce à son responsable : 1 = normal. */
+export const boostOf = (s: GameState, family: ElementDef['family']): number =>
+  Object.values(TEAM).reduce((boost, t) => (t.family === family ? boost + t.perLevel * s.team[t.id] : boost), 1);
+
 /** Débits et revenus pour un état donné. Le service le plus lent limite tout son circuit. */
 export function computeFlow(s: GameState): Flow {
   const air = airportOf(s);
@@ -41,12 +46,12 @@ export function computeFlow(s: GameState): Flow {
   const shops = air.elements.filter((e): e is ShopDef => e.family === 'shop');
   const planes = air.elements.filter((e): e is PlaneDef => e.family === 'plane' && level(e.id) > 0);
 
-  const capacity: Flow['capacity'] = {};
-  for (const e of services) capacity[e.id] = e.capacity * output(level(e.id));
+  const capacity: Flow['capacity'] = {}, runway = boostOf(s, 'plane'), staff = boostOf(s, 'service'), sellers = boostOf(s, 'shop');
+  for (const e of services) capacity[e.id] = e.capacity * output(level(e.id)) * staff;
   let seats = 0, flights = 0;
   for (const p of planes) {
     const perMin = (p.stands * 60) / p.turnaroundSec;
-    capacity[p.id] = perMin * p.seats * output(level(p.id));
+    capacity[p.id] = perMin * p.seats * output(level(p.id)) * runway;
     seats += capacity[p.id]!;
     flights += perMin;
   }
@@ -65,12 +70,12 @@ export function computeFlow(s: GameState): Flow {
   const byElement: Flow['byElement'] = {};
   let perMin = departures * air.ticket + arrivals * air.arrivalTax;
   for (const p of planes) {
-    const fee = ((p.stands * 60) / p.turnaroundSec) * p.landingFee * output(level(p.id));
+    const fee = ((p.stands * 60) / p.turnaroundSec) * p.landingFee * output(level(p.id)) * runway;
     byElement[p.id] = fee / 60;
     perMin += fee;
   }
   for (const e of shops) {
-    const sales = (departures + arrivals) * e.buyRate * e.basket * output(level(e.id));
+    const sales = (departures + arrivals) * e.buyRate * e.basket * output(level(e.id)) * sellers;
     byElement[e.id] = sales / 60;
     perMin += sales;
   }

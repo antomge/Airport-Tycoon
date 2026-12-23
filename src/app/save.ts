@@ -1,10 +1,14 @@
 /** Format de la sauvegarde et écriture prudente : une principale, une copie de secours. */
 import { AIRPORTS } from '../content/airports.ts';
+import { EVENTS } from '../content/events.ts';
+import { TEAM } from '../content/team.ts';
+import { createState } from '../sim/index.ts';
 import type { GameState } from '../sim/types.ts';
 import type { KeyValue } from '../platform/types.ts';
 import type { Settings } from './types.ts';
 
-export interface SaveFile { v: 1; savedAt: number; state: GameState; settings: Settings }
+export const VERSION = 2;
+export interface SaveFile { v: typeof VERSION; savedAt: number; state: GameState; settings: Settings }
 
 export const MAIN_KEY = 'airport-tycoon:save';
 export const BACKUP_KEY = 'airport-tycoon:backup';
@@ -25,11 +29,22 @@ export function encode(f: SaveFile): string {
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isAmount = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 
+/** Une sauvegarde d'une ancienne version reçoit ce qui n'existait pas encore. Le reste est intact. */
+function upgrade(f: Record<string, unknown>): Record<string, unknown> {
+  if (f.v !== 1 || !isObject(f.state)) return f;
+  // v2 : équipe et petites actions
+  const { team, event, nextEvent, rush, seed } = createState(isAmount(f.savedAt) ? f.savedAt as number : 0);
+  return { ...f, v: VERSION, state: { ...f.state, team, event, nextEvent, rush, seed } };
+}
+
+const isTeam = (t: unknown): boolean => isObject(t) && Object.keys(TEAM).every((id) => isAmount(t[id]));
+const isEvent = (e: unknown): boolean => e === null || (isObject(e) && typeof e.kind === 'string' && Object.hasOwn(EVENTS, e.kind) && isAmount(e.left));
+
 function isState(s: unknown): boolean {
   return isObject(s)
     && typeof s.airport === 'string' && Object.hasOwn(AIRPORTS, s.airport)
-    && ['cash', 'earnedHere', 'earnedTotal', 'pax', 'flights', 'playedSec', 'tutorialStep'].every((k) => isAmount(s[k]))
-    && Number.isFinite(s.lastSeen)
+    && ['cash', 'earnedHere', 'earnedTotal', 'pax', 'flights', 'playedSec', 'tutorialStep', 'nextEvent', 'rush', 'seed'].every((k) => isAmount(s[k]))
+    && Number.isFinite(s.lastSeen) && isTeam(s.team) && isEvent(s.event)
     && isObject(s.levels) && Object.values(s.levels).every(isAmount);
 }
 
@@ -43,8 +58,8 @@ export function decode(raw: string | null): SaveFile | null {
   try {
     const box: unknown = JSON.parse(raw);
     if (!isObject(box) || box.sum !== checksum(JSON.stringify(box.data))) return null;
-    const f = box.data;
-    if (!isObject(f) || f.v !== 1 || !Number.isFinite(f.savedAt) || !isState(f.state) || !isSettings(f.settings)) return null;
+    const f = isObject(box.data) ? upgrade(box.data) : null;
+    if (!f || f.v !== VERSION || !Number.isFinite(f.savedAt) || !isState(f.state) || !isSettings(f.settings)) return null;
     return f as unknown as SaveFile;
   } catch {
     return null;
@@ -57,7 +72,7 @@ export function isNewer(raw: string | null): boolean {
   try {
     const { sum, data } = JSON.parse(raw) as { sum: unknown; data: unknown };
     if (!isObject(data) || typeof data.v !== 'number') return false;
-    if (data.v > 1) return true;
+    if (data.v > VERSION) return true;
     return sum === checksum(JSON.stringify(data)) && isObject(data.state) && typeof data.state.airport === 'string' && !Object.hasOwn(AIRPORTS, data.state.airport);
   } catch {
     return false;

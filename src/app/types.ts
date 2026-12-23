@@ -1,4 +1,4 @@
-import type { ElementId, Flow, GameState, OfflineReport, Qty } from '../sim/types.ts';
+import type { ElementId, EventKind, Flow, GameState, OfflineReport, Qty, TeamId } from '../sim/types.ts';
 
 export interface Settings {
   lang: 'fr' | 'en';
@@ -26,6 +26,10 @@ export interface Store {
   start(): Promise<void>;
   stop(): Promise<void>;
   buy(id: ElementId): boolean;
+  /** recrute un responsable, ou le fait progresser d'un niveau */
+  hire(id: TeamId): boolean;
+  /** fait la petite action en cours ; null s'il n'y en a pas */
+  collect(): { kind: EventKind; cash: number } | null;
   move(): boolean;
   setQty(q: Qty): void;
   closeOffline(): void;

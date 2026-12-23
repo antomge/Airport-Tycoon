@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { encode, MAIN_KEY } from '../src/app/save.ts';
+import { encode, MAIN_KEY, VERSION } from '../src/app/save.ts';
+import { AIRPORTS } from '../src/content/airports.ts';
+import { createState } from '../src/sim/index.ts';
 import type { AirportId } from '../src/sim/types.ts';
 
 /** ouvre le jeu et vérifie qu'aucune erreur n'apparaît pendant tout le test */
@@ -95,8 +97,8 @@ const free = (page: Page) => page.evaluate(() => {
 
 /** place une sauvegarde avant l'ouverture */
 async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number): Promise<void> {
-  const now = Date.now(), ids = airport === 'aerodrome' ? ['checkin', 'baggage', 'gate', 'vending', 'tourism'] : ['checkin', 'baggage', 'security', 'gate', 'carousel', 'vending', 'coffee', 'press', 'tourism', 'turboprop'];
-  const raw = encode({ v: 1, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false }, state: { airport, cash, levels: Object.fromEntries(ids.map((i) => [i, level])), earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99 } });
+  const now = Date.now(), levels = Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level]));
+  const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99 } });
   await page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
 }
 
