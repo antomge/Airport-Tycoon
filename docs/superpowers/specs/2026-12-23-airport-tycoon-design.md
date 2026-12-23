@@ -104,6 +104,30 @@ Environ une action toutes les 60 à 120 secondes. **Ne pas les faire ne coûte j
 
 Trois missions sont actives en permanence, plus une série quotidienne qui ne punit pas les jours manqués. Elles donnent des **Miles**, la monnaie rare. Les Miles servent à acheter des boosts et des décorations (couleurs de la compagnie, styles de terminal).
 
+**Succès** **[Toi pour l'idée, ajoutée le 23/12 ; Moi pour les détails]**, dans l'esprit de ceux de Clash of Clans. Les missions sont des petits objectifs du moment ; les succès racontent toute la partie.
+
+- Chaque succès a trois étoiles, de plus en plus dures. Chaque étoile donne des Miles, à récupérer en touchant un bouton. Une barre montre où on en est.
+- Ils partagent la fenêtre des missions. Un repère calme signale une récompense à prendre, jamais une alerte.
+- Rien ne les remet à zéro : ni un déménagement, ni un Envol. Ce qui est déjà compté dans une partie en cours (passagers, vols, gains) compte tout de suite.
+- Aucun n'est limité dans le temps, et aucun ne demande de regarder une pub ou de payer.
+- À l'étape 4, ils sont reliés aux succès de l'App Store, du Play Store et de Steam.
+
+| Succès | Ce qu'on compte |
+|---|---|
+| Bon voyage | Passagers accueillis |
+| Ciel chargé | Vols traités |
+| Magnat des airs | Argent gagné en tout |
+| Toujours plus grand | Aéroports atteints |
+| Tapis rouge | VIP accueillis |
+| Bagagiste en chef | Valises décoincées |
+| Guide touristique | Cars de touristes guidés |
+| Rien ne m'arrête | Niveau du meilleur service |
+| Lèche-vitrines | Boutiques ouvertes dans un même aéroport |
+| Équipe de choc | Niveaux de l'équipe |
+| Nouveau départ | Envols |
+
+Les paliers exacts se fixent à l'équilibrage, pour qu'une étoile tombe souvent au début et que les dernières durent des semaines.
+
 ### 2.9 Rythme visé **[Moi]**
 
 | Étape | Moment visé |
@@ -215,7 +239,7 @@ Frais à prévoir, à revérifier au moment de payer : Apple 99 $ par an, Google
 Le projet est trop gros pour un seul plan. Chaque étape a son propre plan, se termine par une version jouable et attend ta validation.
 
 1. **Le cœur du jeu.** Aérodrome et aéroport régional complets : circuits de passagers et de bagages, améliorations, boutiques, déménagement, gains hors ligne, sauvegarde locale, prise en main, français et anglais. Jouable dans un navigateur, sur PC et sur téléphone. Les onglets Équipe et Envol sont visibles mais verrouillés.
-2. **Le jeu complet.** Les six aéroports, l'Envol, l'équipe, les petites actions, les missions, le son.
+2. **Le jeu complet.** Les six aéroports, l'Envol, l'équipe, les petites actions, les missions, les succès, le son.
 3. **Les comptes.** Connexion, sauvegarde en ligne, récupération sur un autre appareil, suppression.
 4. **Les boutiques.** Versions Android, iPhone et Steam, pubs et achats, fiches des stores, tests fermés.
 
