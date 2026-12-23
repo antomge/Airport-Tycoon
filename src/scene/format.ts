@@ -25,8 +25,8 @@ export interface MapArt {
   oy: number;
   /** par élément, stades 1 à 5 */
   elements: Partial<Record<ElementId, PatchRect[]>>;
-  /** boîte englobante de chaque élément, pour le toucher et le centrage */
-  hit: Partial<Record<ElementId, Rect>>;
+  /** boîtes englobantes de chaque élément, pour le toucher ; la première sert au centrage */
+  hit: Partial<Record<ElementId, Rect[]>>;
 }
 export interface Manifest {
   hash: string;

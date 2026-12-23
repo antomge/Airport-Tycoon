@@ -45,6 +45,8 @@ function once<T>(get: () => Promise<T>): () => Promise<T> {
     return kept;
   };
 }
+/** hauteur du bouton de la petite action, posé par les menus en bas de la carte, en pixels CSS */
+const BUTTON = 84;
 /** attente avant de recharger des images qui ne sont pas arrivées, en secondes */
 const RETRY = [1, 2, 4, 8];
 
@@ -132,7 +134,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
   }
 
   function focus(id: ElementId): void {
-    const r = map?.hit[id];
+    const r = map?.hit[id]?.[0];
     if (!r || !camera) { pendingFocus = id; return; }
     camera.lookAt(r.x + r.w / 2, r.y + r.h / 2, !input?.reducedMotion);
     dirty = true;
@@ -143,14 +145,20 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     if (!camera || !map) return null;
     const x = camera.x + px / camera.scale, y = camera.y + py / camera.scale;
     let best: ElementId | null = null, score = Infinity;
-    for (const [id, r] of Object.entries(map.hit) as [ElementId, Rect][]) {
-      if (input?.levels[id] === undefined) continue;
+    for (const [id, boxes] of Object.entries(map.hit) as [ElementId, Rect[]][]) for (const r of input?.levels[id] === undefined ? [] : boxes) {
       const dx = Math.max(r.x - x, 0, x - r.x - r.w), dy = Math.max(r.y - y, 0, y - r.y - r.h), out = Math.hypot(dx, dy);
       if (out > 14 * dpr / camera.scale) continue;
       const s = out * 40 + Math.hypot(x - r.x - r.w / 2, y - r.y - r.h / 2);
       if (s < score) { score = s; best = id; }
     }
     return best;
+  }
+
+  /** la petite action est-elle sous le doigt ? Zone d'au moins 44 px CSS, même quand l'objet est petit. */
+  function eventAt(px: number, py: number): boolean {
+    if (!camera || !life) return false;
+    const x = camera.x + px / camera.scale, y = camera.y + py / camera.scale, min = 44 * dpr / camera.scale;
+    return life.hotspots().some((r) => Math.abs(x - r.x - r.w / 2) <= Math.max(min, r.w) / 2 && Math.abs(y - r.y - r.h / 2) <= Math.max(min, r.h) / 2);
   }
 
   function tick(now: number): void {
@@ -165,7 +173,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     gliding = moved;
     clock += still ? 0 : dt;
     if (still && !moved && !dirty) return;
-    life.update(still ? 0 : dt, input);
+    life.update(still ? 0 : dt, input, gap);
     paint();
   }
 
@@ -176,6 +184,8 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
       if (key !== look) { renderer.compose(next); look = key; }
       composed = input.levels;
     }
+    const view = camera.visible();
+    life.view = { ...view, h: Math.max(0, view.h - BUTTON * dpr / camera.scale) };
     renderer.frame({ x: camera.x, y: camera.y, scale: camera.scale, ambience: ambienceAt(clock) }, (out) => life!.draw(out));
     dirty = false;
   }
@@ -214,6 +224,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     camera?.pinchEnd();
     if (e.timeStamp - f.t > 90) camera?.hold(); // doigt immobile avant de lâcher : pas d'élan
     if (e.type !== 'pointerup' || fingers.size || travel > 7 * dpr) return;
+    if (eventAt(f.x, f.y)) return options.onEvent();
     const id = elementAt(f.x, f.y);
     if (id) options.onTap(id);
   };
@@ -244,7 +255,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
   return {
     update(next) {
-      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.alert !== input.alert;
+      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.alert !== input.alert || next.event?.kind !== input.event?.kind;
       input = next;
       if (next.airport !== wanted) void enter(next.airport);
     },

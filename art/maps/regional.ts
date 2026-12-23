@@ -60,7 +60,7 @@ export function regional(): Model {
     for (const x of [d0 - 2, d1]) m.box(x, y1 - 3, 0, x + 2, y1 + 1, 20, C.coral);
     m.box(d0 - 2, y1 - 3, 20, d1 + 2, y1 + 1, 24, M('#ff6d57', { tex: (x, _y, z, _nx, ny) => ny > .9 && z > 21 && z < 23 && x > d0 + 1 && x < d1 - 1 && mod(x, 3) < 2 ? r.white : undefined }));
   });
-  m.at(-47, 55, 1, P.plant); m.at(8, 57, 1, P.plant); m.at(42, 56, 1, P.plant);
+  m.at(-47, 55, 1, P.plant); m.at(-20, 57, 1, P.plant); m.at(-31, 57, 1, P.plant);
   m.lamp(24, 48, 18, 44);
 
   // tour de contrôle

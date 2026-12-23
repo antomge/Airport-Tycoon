@@ -1,3 +1,4 @@
+import type { Rect } from './format.ts';
 import type { Insets } from './types.ts';
 
 /**
@@ -40,6 +41,12 @@ export class Camera {
     const keep = this.center();
     this.insets = i;
     if (this.ready) this.lookAt(keep.x, keep.y);
+  }
+
+  /** partie de la carte qu'aucun menu ne cache */
+  visible(): Rect {
+    const { insets: i, scale: k } = this;
+    return { x: this.x + i.left / k, y: this.y + i.top / k, w: Math.max(0, this.width - i.left - i.right) / k, h: Math.max(0, this.height - i.top - i.bottom) / k };
   }
 
   /** point de la carte au centre de la zone libre */

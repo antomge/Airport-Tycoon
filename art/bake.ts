@@ -2,21 +2,22 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AirportId, ElementId } from '../src/sim/types.ts';
+import { PLANS, type AirportPlan, type StandPlan } from '../src/scene/routes.ts';
 import { EMPTY, LIGHT_MAX, LUT_WIDTH, OBJECT, SHADED, type Manifest, type MapArt, type PatchRect, type Rect, type SpriteRect } from '../src/scene/format.ts';
-import { ISO, M, Model, ORDER, rampCount, render, sprite, SUN, table, type Render, type Sprite } from './engine.ts';
+import { ISO, M, Model, ORDER, ramp, rampCount, render, sprite, SUN, table, type Render, type Sprite } from './engine.ts';
 import { iconFiles } from './icons.ts';
 import { aerodrome } from './maps/aerodrome.ts';
+import { national } from './maps/national.ts';
 import { regional } from './maps/regional.ts';
 import { GLYPH_NAMES, glyph, person, type Look, type PersonSprites } from './people.ts';
-import { LIVERY, plane, PLANES, type PlaneSpec } from './planes.ts';
+import { LIVERY, plane, PLANES, vip, type PlaneSpec } from './planes.ts';
 import { png } from './png.ts';
-import { CAR, P } from './props.ts';
+import { C, CAR, P, r } from './props.ts';
 import { STAGES } from './stages.ts';
 
 /** Fabrique public/art à partir des modèles. Ne refait rien si les sources n'ont pas changé. */
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/art');
-export const MAP = { w: 560, h: 560, ox: 280, oy: 250 };
-const MODELS: Record<AirportId, () => Model> = { aerodrome, regional, national: regional };
+export const MODELS: Record<AirportId, () => Model> = { aerodrome, regional, national };
 
 function sourcesHash(): string {
   const files = [...fs.readdirSync(path.join(ROOT, 'art'), { recursive: true }).map((f) => path.join(ROOT, 'art', String(f))), path.join(ROOT, 'src/scene/routes.ts'), path.join(ROOT, 'src/scene/format.ts')]
@@ -70,7 +71,7 @@ function pack(rects: Rect[], width: number): number {
 const mapDepth = (z: number) => (z + 4) * 2;
 
 /** zone de l'écran qu'un ensemble de solides peut changer : volume, ombre et lumière */
-function reach(m: Model, from: number, lightsFrom: number): Rect {
+function reach(m: Model, from: number, lightsFrom: number, map: AirportPlan['map']): Rect {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   const see = (sx: number, sy: number, r = 2) => { x0 = Math.min(x0, sx - r); x1 = Math.max(x1, sx + r); y0 = Math.min(y0, sy - r); y1 = Math.max(y1, sy + r); };
   for (const { bb } of m.p.slice(from)) for (let c = 0; c < 8; c++) {
@@ -79,20 +80,20 @@ function reach(m: Model, from: number, lightsFrom: number): Rect {
     see(...ISO.p(x - SUN[0] / SUN[2] * z, y - SUN[1] / SUN[2] * z, 0));
   }
   for (const [x, y, z, r] of m.lights.slice(lightsFrom)) see(...ISO.p(x, y, z), r * 1.5);
-  x0 = Math.max(0, Math.floor(x0 + MAP.ox)); y0 = Math.max(0, Math.floor(y0 + MAP.oy));
-  return { x: x0, y: y0, w: Math.min(MAP.w, Math.ceil(x1 + MAP.ox)) - x0, h: Math.min(MAP.h, Math.ceil(y1 + MAP.oy)) - y0 };
+  x0 = Math.max(0, Math.floor(x0 + map.ox)); y0 = Math.max(0, Math.floor(y0 + map.oy));
+  return { x: x0, y: y0, w: Math.min(map.w, Math.ceil(x1 + map.ox)) - x0, h: Math.min(map.h, Math.ceil(y1 + map.oy)) - y0 };
 }
 
 export interface Patch { sheet: Sheet; at: Rect; changed: number }
 /** ce qui change dans la carte quand un élément passe au stade donné */
 export function bakePatch(id: AirportId, base: Render, el: ElementId, stage: number): Patch {
-  const m = MODELS[id](), solids = m.p.length, lights = m.lights.length;
+  const { map } = PLANS[id], m = MODELS[id](), solids = m.p.length, lights = m.lights.length;
   STAGES[id][el]!(m, stage);
-  const zone = reach(m, solids, lights), r = render(m, ISO, zone.w, zone.h, MAP.ox - zone.x, MAP.oy - zone.y);
+  const zone = reach(m, solids, lights, map), r = render(m, ISO, zone.w, zone.h, map.ox - zone.x, map.oy - zone.y);
   const s = new Sheet(zone.w, zone.h);
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, changed = 0;
   for (let y = 0; y < zone.h; y++) for (let x = 0; x < zone.w; x++) {
-    const i = y * zone.w + x, b = (y + zone.y) * MAP.w + x + zone.x, object = r.z[i]! > base.z[b]! + .3;
+    const i = y * zone.w + x, b = (y + zone.y) * map.w + x + zone.x, object = r.z[i]! > base.z[b]! + .3;
     const other = object || r.code[i] !== base.code[b] || r.sh[i] !== base.sh[b];
     const l = [0, 1, 2].map((q) => (object ? r.L[i * 3 + q]! : Math.max(0, r.L[i * 3 + q]! - base.L[b * 3 + q]!)));
     if (!other && l.every((v) => v < .02)) continue;
@@ -105,7 +106,7 @@ export function bakePatch(id: AirportId, base: Render, el: ElementId, stage: num
   return { sheet: out, at: { ...at, x: x0 + zone.x, y: y0 + zone.y }, changed };
 }
 
-export const bakeBase = (id: AirportId): Render => render(MODELS[id](), ISO, MAP.w, MAP.h, MAP.ox, MAP.oy);
+export function bakeBase(id: AirportId): Render { const { w, h, ox, oy } = PLANS[id].map; return render(MODELS[id](), ISO, w, h, ox, oy); }
 
 function objectBox(p: Patch): Rect {
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
@@ -113,14 +114,19 @@ function objectBox(p: Patch): Rect {
   return { x: p.at.x + x0, y: p.at.y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
+function planeBox({ plane: p, x, y }: StandPlan, { ox, oy }: AirportPlan['map']): Rect {
+  const { L, span } = PLANES[p], half = (L + span) * .42;
+  return { x: Math.round(x - y + ox - half), y: Math.round((x + y) / 2 + oy - half / 2 - 10), w: Math.round(half * 2), h: Math.round(half + 10) };
+}
+
 /** le nom change avec le contenu : après une mise à jour, aucune image ancienne ne peut rester en mémoire */
 let stamp = '';
 const save = (name: string, data: Buffer): string => { const f = `${name}.${stamp}.png`; fs.writeFileSync(path.join(OUT, f), data); return f; };
 
 function bakeMap(id: AirportId): MapArt {
-  const base = bakeBase(id), full = new Sheet(MAP.w, MAP.h);
-  for (let y = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++) {
-    const i = y * MAP.w + x;
+  const { map, stands } = PLANS[id], base = bakeBase(id), full = new Sheet(map.w, map.h);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const i = y * map.w + x;
     full.put(x, y, base.code[i]!, base.sh[i] ? SHADED : 0, mapDepth(base.z[i]!));
     full.light(x, y, base.L[i * 3]!, base.L[i * 3 + 1]!, base.L[i * 3 + 2]!);
   }
@@ -133,14 +139,16 @@ function bakeMap(id: AirportId): MapArt {
       boxes.push(objectBox(patch));
       return rect;
     });
-    hit[el] = boxes[0]!;
+    // un avion se touche là où il se gare, même quand il est en vol
+    const parked = stands.filter((s) => s.plane === el);
+    hit[el] = parked.length ? parked.map((s) => planeBox(s, map)) : [boxes[0]!];
   }
-  const width = 2048, height = pack(all.map((a) => a.rect), width), patches = new Sheet(width, height);
+  const width = 2048, height = Math.max(1, pack(all.map((a) => a.rect), width)), patches = new Sheet(width, height);
   for (const { rect, patch } of all) patches.copy(patch.sheet, { x: 0, y: 0, w: rect.w, h: rect.h }, rect.x, rect.y);
   const put = (name: string, px: Uint8Array, w: number, h: number) => save(`${id}-${name}`, png(px, w, h, 3));
   return {
-    ...MAP, elements, hit,
-    image: put('map', full.a, MAP.w, MAP.h), light: put('light', full.l, MAP.w, MAP.h),
+    ...map, elements, hit,
+    image: put('map', full.a, map.w, map.h), light: put('light', full.l, map.w, map.h),
     patches: put('patches', patches.a, width, height), patchLight: put('patches-light', patches.l, width, height),
   };
 }
@@ -156,11 +164,16 @@ export const WALKERS = 16;
 function sprites(): Record<string, Sprite> {
   const out: Record<string, Sprite> = {};
   const model = (f: (m: Model) => void) => { const m = new Model(); f(m); return m; };
-  for (const [name, spec] of Object.entries(PLANES) as [string, PlaneSpec][]) for (let f = 0; f < 2; f++) {
+  for (const [name, spec] of Object.entries(PLANES) as [string, PlaneSpec][]) for (let f = 0; f < (spec.low ? 1 : 2); f++) { // deux images pour les hélices, une pour les réacteurs
     const m = plane(spec, f * Math.PI / 4), size = Math.ceil(Math.max(spec.L, spec.span) * .75 + 24);
     for (let y = 0; y <= YAWS / 4; y++) for (let p = 0; p < (y ? 1 : 4); p++) out[`${name}.${y}.${p}.${f}`] = sprite(m, { yaw: y * 2 * Math.PI / YAWS, pitch: p / 16, size });
   }
   ['#ff6d57', '#f8f6f1', '#4b93e6', '#ffc93a'].forEach((c, i) => [0, 1].forEach((d) => { out[`car${i}.${d}`] = sprite(CAR.car(c), { yaw: d * Math.PI, size: 26 }); }));
+  const gold = vip();
+  for (let p = 0; p < 4; p++) out[`vip.0.${p}.0`] = sprite(gold, { pitch: p / 16, size: 46 });
+  out['coach.0'] = sprite(CAR.coach(), { size: 46 });
+  [false, true].forEach((long, i) => { out[`shuttle${i}.0`] = sprite(CAR.shuttle(long), { size: 44 }); });
+  out.cab = sprite(model(cab), { size: 30 });
   [0, 1].forEach((d) => { out[`bus.${d}`] = sprite(CAR.bus(), { yaw: d * Math.PI, size: 42 }); });
   [CAR.tug(), CAR.cart(0), CAR.cart(1)].forEach((m, i) => [0, 1, 2, 3].forEach((d) => { out[`train${i}.${d}`] = sprite(m, { yaw: d * quarter, size: 20 }); }));
   ['#ff6d57', '#4b93e6', '#ffc93a', '#8c5bb5', '#ad7446', '#1fb3a7'].forEach((c, i) => { out[`bag${i}`] = sprite(model((m) => P.suitcase(m, M(c))), { size: 12 }); });
@@ -174,12 +187,49 @@ function sprites(): Record<string, Sprite> {
   // ombre sous les pieds, et repère du goulot
   out.foot = { px: [], shadow: [-2, 0, -1, 0, 0, 0, 1, 0, 2, 0, 3, 0, -1, -1, 0, -1, 1, -1, 2, -1] };
   out.alert = marker();
-  const gold = M('#ffd76a', { glow: '#ffd76a' }).r * 5, light = M('#ffffff', { glow: '#ffffff' }).r * 5 + 3;
-  const spark = (rows: string[]): Sprite => ({ px: rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [x - 2, y - 2, 40, c === 'w' ? light : gold + 3]))), shadow: [] });
+  for (const [kind, rows] of Object.entries(BUBBLES)) out[`bubble-${kind}`] = bubble(rows);
+  [0, 1].forEach((on) => { out[`stuck${on}`] = sprite(model((m) => stuckBag(m, on > 0)), { size: 16 }); });
+  const amber = M('#ffd76a', { glow: '#ffd76a' }).r * 5, light = M('#ffffff', { glow: '#ffffff' }).r * 5 + 3;
+  const spark = (rows: string[]): Sprite => ({ px: rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [x - 2, y - 2, 40, c === 'w' ? light : amber + 3]))), shadow: [] });
   out.spark0 = spark(['..y..', '..y..', 'yywyy', '..y..', '..y..']);
   out.spark1 = spark(['.....', '..y..', '.ywy.', '..y..']);
   out.spark2 = spark(['.....', '.....', '..y..']);
   return out;
+}
+
+/** embout mobile de la passerelle : cabine blanche et soufflet sombre côté avion */
+function cab(m: Model): void {
+  m.box(-8, -4.4, 9.8, 0, 4.4, 18.6, M('#f4f7fb', { tex: (x, _y, z, _nx, ny, nz) => nz > .9 ? (x < -5.4 ? r.ink : undefined) : x < -5.4 ? (Math.floor(x * 1.2) & 1 ? r.ink : r.dark) : ny > .9 && z > 12 && z < 17 ? r.glass : undefined }));
+  m.box(-9.6, -4.8, 9.4, -8, 4.8, 19, C.ink);
+}
+/** la valise coincée : plus grosse que les autres, elle clignote en clair */
+function stuckBag(m: Model, on: boolean): void {
+  const c = on ? '#ffe27a' : '#ff6d57', band = ramp(on ? '#ffffff' : '#ffc93a', { glow: on ? '#ffffff' : '#ffc93a' });
+  m.box(-4, -2.2, 0, 4, 2.2, 8, M(c, { glow: c, tex: (x) => Math.abs(x) > 1.8 && Math.abs(x) < 3 ? band : undefined }));
+  m.box(-1.6, -.7, 8, 1.6, .7, 9.6, C.ink);
+}
+
+/** Bulles des petites actions : cadre doré, dessin lisible sans la couleur (couronne, groupe, valise). */
+const BUBBLES: Record<'vip' | 'rush' | 'bag', string[]> = {
+  vip: ['.....o.....', 'o...ooo...o', 'oo..ooo..oo', 'ooo.ooo.ooo', 'ooooooooooo', 'ooooooooooo', 'orooobooroo', 'ooooooooooo', '.nnnnnnnnn.'],
+  rush: ['..bb...rr..', '..bb...rr..', '....nnn....', '.bb.nnn.rr.', 'bbb.nnn.rrr', 'bb.ooooo.rr', 'bb.ooooo.rr', '...ooooo...', '...ooooo...'],
+  bag: ['....nnn....', '...n...n...', '.rrrrrrrrr.', '.roorrroor.', '.roorrroor.', '.roorrroor.', '.roorrroor.', '.roorrroor.', '.rrrrrrrrr.'],
+};
+function bubble(rows: string[]): Sprite {
+  const flat = (c: string) => M(c, { glow: c }).r * 5 + 3, ink = flat('#2b3553'), white = flat('#ffffff'), gold = flat('#ffc93a'), pale = flat('#ffe7a0');
+  const tint: Record<string, number> = { o: flat('#f29a1f'), n: ink, r: flat('#f0555f'), b: flat('#3f8cf0') }, px: number[] = [], W = 21, H = 19;
+  const put = (x: number, y: number, c: number) => px.push(x, y, 40, c);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    // coins arrondis : distance au bord, en marches de pixels
+    const cx = Math.max(5 - x, x - (W - 6), 0), cy = Math.max(5 - y, y - (H - 6), 0), d = Math.min(x, y, W - 1 - x, H - 1 - y, 5.4 - Math.hypot(cx, cy) + (cx && cy ? 0 : 9));
+    if (d < 0) continue;
+    const at = rows[y - 5]?.[x - 5];
+    put(x - 10, y - H - 4, d < 1 ? ink : d < 3 ? (y < 4 ? pale : gold) : at && at !== '.' ? tint[at]! : white);
+  }
+  // pointe
+  [[-3, 3], [-2, 2], [-1, 1], [0, 0]].forEach(([a, b], i) => { for (let x = a!; x <= b!; x++) put(x, i - 4, x === a || x === b ? ink : gold); });
+  for (let x = -2; x < 3; x++) put(x, -5, gold);
+  return { px, shadow: [] };
 }
 
 function marker(): Sprite {
