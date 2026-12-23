@@ -407,6 +407,7 @@ const fr = {
   'move.megahub': "Le plus grand aéroport du monde t'attend ! Tu revends tout et les niveaux reviennent à {level}.",
   'move.team': 'Ton équipe te suit !',
   'move.textSoon': 'Remplis ces deux objectifs pour déménager.',
+  'move.far': "C'est énorme ? C'est normal : chaque Envol t'en rapproche.",
   'move.auto': 'Ton pilote déménagera dès que ces deux objectifs seront remplis.',
   'move.budget': 'Ton budget de départ',
   'move.new': 'Ce qui t\'attend là-bas',
@@ -438,6 +439,9 @@ const fr = {
   'full.title': 'Jeu terminé à 100 % !',
   'full.text': "Chaque étoile, chaque décoration, chaque aéroport : tout est à toi. Merci d'avoir joué !",
   'full.next': 'Ton aéroport reste ouvert, pour le plaisir.',
+
+  'trial.title': "Version d'essai",
+  'trial.text': 'Choisis où commencer. Chaque départ garde sa propre partie, et la tienne ne change pas.',
 
   'settings.title': 'Réglages',
   'settings.self': 'Français',
@@ -890,6 +894,7 @@ const en: Record<Key, string> = {
   'move.megahub': 'The biggest airport in the world is waiting! You sell up, and levels go back to {level}.',
   'move.team': 'Your team comes with you!',
   'move.textSoon': 'Reach both goals and you can move.',
+  'move.far': 'Looks huge? It is: every take-off brings you closer.',
   'move.auto': 'Your autopilot will move as soon as both goals are reached.',
   'move.budget': 'Your starting budget',
   'move.new': "What's waiting for you",
@@ -921,6 +926,9 @@ const en: Record<Key, string> = {
   'full.title': 'Game 100% complete!',
   'full.text': 'Every star, every decoration, every airport: it is all yours. Thank you for playing!',
   'full.next': 'Your airport stays open, just for fun.',
+
+  'trial.title': 'Trial version',
+  'trial.text': 'Choose where to start. Each start keeps its own game, and yours stays untouched.',
 
   'settings.title': 'Settings',
   'settings.self': 'English',

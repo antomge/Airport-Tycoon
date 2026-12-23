@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeFlow, takeOffAdvised } from '../sim/index.ts';
+import { AUTOS, autoOpen, computeFlow, takeOffAdvised } from '../sim/index.ts';
 import type { AirportId } from '../sim/types.ts';
 import { fakePlatform } from './fake.ts';
 import { createStore } from './store.ts';
@@ -25,6 +25,16 @@ describe('version d’essai', () => {
     expect(takeOffAdvised(store.get().state)).toBe(true);
     expect(store.takeOff()).toBeGreaterThan(0);
     expect(store.get().state.airport).toBe('aerodrome');
+  });
+  it('au grand hub et au mégahub, le pilote automatique s’essaie aussitôt : trois tâches, puis toutes', async () => {
+    for (const [airport, tasks] of [['hub', 3], ['megahub', 5]] as const) {
+      const store = await open(fakePlatform().platform, airport), { state } = store.get();
+      expect(AUTOS.filter((id) => autoOpen(state, id)), airport).toHaveLength(tasks);
+      expect(state.auto.build).toBe(false);
+      expect(store.setAuto('build', true)).toBe(true);
+      expect(computeFlow(state).income).toBeGreaterThan(0);
+      expect(store.buy('checkin')).toBe(true);
+    }
   });
   it('reprend la partie d’essai déjà commencée', async () => {
     const { platform } = fakePlatform(), first = await open(platform, 'national');

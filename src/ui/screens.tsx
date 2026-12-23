@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
 import { TEXTS } from '../content/i18n.ts';
-import { autoOn, move, perk } from '../sim/index.ts';
+import { autoOn, move, perk, takeOffOpen } from '../sim/index.ts';
 import type { AirportId, OfflineReport, PlaneId } from '../sim/types.ts';
 import { Art, Dialog } from './Dialog.tsx';
 import { useEnv, useShown } from './env.ts';
@@ -42,6 +42,8 @@ export function OfflineScreen({ report }: { report: OfflineReport }) {
   );
 }
 
+/** en dessous, l'objectif paraît hors de portée : on dit que c'est normal, et comment y arriver */
+const FAR = 0.01;
 /** L'objectif de l'aéroport : en cours, ou prêt à déménager. Le dernier, une fois atteint, a son propre écran : EndScreen. */
 export function GoalScreen({ onClose, onMove, onFlight }: { onClose(): void; onMove(): void; onFlight(): void }) {
   const { store, airport, lang, tr } = useEnv();
@@ -51,7 +53,7 @@ export function GoalScreen({ onClose, onMove, onFlight }: { onClose(): void; onM
     return {
       next: g.next, ready: g.ready, level: g.level, servicesReady: g.servicesReady, services: g.services,
       earned: money(g.earned, lang), target: money(g.target, lang), part: Math.floor(g.progress * 100) / 100,
-      budget: money(g.ready ? move(state)?.cash ?? 0 : 0, lang), auto: autoOn(state, 'move'),
+      budget: money(g.ready ? move(state)?.cash ?? 0 : 0, lang), auto: autoOn(state, 'move'), far: takeOffOpen(state) && g.progress < FAR,
       team: Object.values(state.team).some((level) => level > 0), start: Math.max(1, perk(state, 'levels')),
     };
   });
@@ -67,7 +69,7 @@ export function GoalScreen({ onClose, onMove, onFlight }: { onClose(): void; onM
     return (
       <Dialog title={tr('end.titleSoon')} onClose={onClose} art={<Art sky="dusk" icon={PLANE_OF[airport]} />}
         actions={<><Button tone="plain" onClick={onFlight}>{tr('end.fly')}</Button><Button onClick={onClose}>{tr('ok')}</Button></>}>
-        <p>{tr('end.textSoon')}</p>
+        <p>{tr('end.textSoon')}{goal.far && ` ${tr('move.far')}`}</p>
         {goals}
       </Dialog>
     );
@@ -89,7 +91,7 @@ export function GoalScreen({ onClose, onMove, onFlight }: { onClose(): void; onM
     return (
       <Dialog title={tr('move.titleSoon', { name })} onClose={onClose} art={<Art sky="day" icon={PLANE_OF[goal.next]} />}
         actions={<Button onClick={onClose}>{tr('ok')}</Button>}>
-        <p>{tr(goal.auto ? 'move.auto' : 'move.textSoon')}</p>
+        <p>{tr(goal.auto ? 'move.auto' : 'move.textSoon')}{goal.far && ` ${tr('move.far')}`}</p>
         {goals}
         {news}
       </Dialog>

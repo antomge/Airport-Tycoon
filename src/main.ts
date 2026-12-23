@@ -13,7 +13,8 @@ const base = new URL('./', document.baseURI).href;
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = document.querySelector<HTMLElement>('#ui')!;
 
 // Une version d'essai commence plus loin, dans une partie à part : la vraie sauvegarde n'est ni lue ni touchée.
-const start = Object.values(AIRPORTS).find((a) => a.id === import.meta.env.VITE_START)?.id;
+const asked: unknown = import.meta.env.VITE_START, lang = webPlatform().language();
+const start = asked === 'choix' ? await (await import('./app/trial-menu.ts')).choose(base, lang) : Object.values(AIRPORTS).find((a) => a.id === asked)?.id;
 const store = createStore(webPlatform(start && `essai-${start}`), start && ((now) => arrival(start, now)));
 await store.start();
 

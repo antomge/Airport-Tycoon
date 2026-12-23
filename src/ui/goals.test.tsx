@@ -556,3 +556,12 @@ describe('téléphone occupé : le second toucher d’un double toucher est trai
     expect(store.get().state.miles).toBe(1000 - 2 * BOOSTS.warp.miles);
   });
 });
+
+test('un objectif encore immense dit que c’est normal, et comment y arriver ; tout proche, non', () => {
+  for (const [part, far] of [[0.001, true], [0.5, false]] as const) {
+    mount({ state: { airport: 'hub', levels: levels('hub', 20), earnedHere: AIRPORTS.hub.goal * part, tutorialStep: GUIDE_DONE } });
+    click($('[data-guide="goal"]'));
+    expect(dialog()!.textContent!.includes(t('fr', 'move.far'))).toBe(far);
+    unmount();
+  }
+});
