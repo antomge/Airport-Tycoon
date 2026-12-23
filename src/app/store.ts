@@ -1,0 +1,272 @@
+/** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
+import { buy, computeFlow, countFor, createState, move, offline, tick } from '../sim/index.ts';
+import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
+import type { Platform } from '../platform/types.ts';
+import { BACKUP_KEY, MAIN_KEY, decode, encode, load, write, type SaveFile } from './save.ts';
+import type { SaveStatus, Settings, Store, View } from './types.ts';
+
+const LOOP_MS = 100;
+const SAVE_MS = 10_000;
+/** au-delà, le jeu considère qu'on était absent : bilan affiché, pas de temps de jeu */
+const AWAY_SEC = 60;
+
+type Claim = Awaited<ReturnType<Platform['claim']>>;
+
+function merge(a: OfflineReport | null, b: OfflineReport): OfflineReport {
+  if (!a) return b;
+  return {
+    awaySec: a.awaySec + b.awaySec, countedSec: a.countedSec + b.countedSec, cash: a.cash + b.cash,
+    pax: a.pax + b.pax, flights: a.flights + b.flights, capped: a.capped || b.capped,
+  };
+}
+
+export function createStore(p: Platform): Store {
+  let state: GameState = createState(p.now());
+  let settings: Settings = { lang: p.language(), reducedMotion: p.prefersReducedMotion(), eco: false };
+  let qty: Qty = 1;
+  let report: OfflineReport | null = null;
+  let status: SaveStatus = 'ok';
+
+  let claim: Claim | null = null;
+  let started = false;
+  /** cet onglet joue : lui seul avance et écrit */
+  let running = false;
+  let paused = false;
+  /** le stockage n'a pas pu être lu : on n'écrit rien, pour ne rien écraser */
+  let blind = false;
+  /** ce que contient le stockage d'après nous ; autre chose de valide = un autre onglet a écrit */
+  let known: string | null = null;
+  /** la partie en mémoire n'est pas enregistrée */
+  let unsaved = false;
+  let hasGame = false;
+  let detach: (() => void)[] = [];
+
+  const listeners = new Set<() => void>();
+  let view: View | null = null;
+  const current = (): View => (view ??= { state, flow: computeFlow(state), settings, qty, offline: report, save: status });
+  const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
+  const setStatus = (next: SaveStatus) => { if (status !== next) { status = next; emit(); } };
+
+  /** Les écritures et les changements de vie passent chacun à la file. */
+  const queue = () => {
+    let tail: Promise<unknown> = Promise.resolve();
+    return (job: () => Promise<void>): Promise<void> => {
+      const done = tail.then(job);
+      tail = done.catch(() => {});
+      return done;
+    };
+  };
+  const writes = queue();
+  const life = queue();
+
+  /** Fait avancer la partie jusqu'à maintenant. Une horloge reculée ne change que l'horodatage. */
+  function advance(resumed = false) {
+    const now = p.now();
+    const dt = (now - state.lastSeen) / 1000;
+    if (resumed || dt >= AWAY_SEC) {
+      const r = offline(state, now);
+      state = r.state;
+      if (r.report.awaySec >= AWAY_SEC) report = merge(report, r.report);
+    } else {
+      state = dt > 0 ? { ...tick(state, dt), lastSeen: now } : { ...state, lastSeen: now };
+    }
+  }
+
+  const snapshot = (): SaveFile => ({ v: 1, savedAt: p.now(), state, settings });
+
+  /** Enregistre la partie telle qu'elle est à l'appel. Ne rejette jamais. */
+  function save(): Promise<void> {
+    const file = snapshot();
+    return writes(async () => {
+      if (blind) return;
+      try {
+        const stored = await p.storage.get(MAIN_KEY);
+        if (stored !== known && decode(stored)) return lose(false);
+        await write(p.storage, file);
+        known = encode(file);
+        unsaved = false;
+        if (running) setStatus('ok');
+      } catch {
+        unsaved = true;
+        if (running) setStatus('unavailable');
+      }
+    });
+  }
+
+  function halt() {
+    running = false;
+    paused = false;
+    for (const off of detach) off();
+    detach = [];
+  }
+
+  /** Un autre onglet prend la partie. `flush` : enregistrer d'abord (le garde-fou refuse s'il a déjà écrit). */
+  function lose(flush: boolean) {
+    if (!running) return;
+    let last: Promise<void> = Promise.resolve();
+    if (flush) {
+      if (!paused) advance();
+      last = save();
+    }
+    halt();
+    status = 'other-tab';
+    const mine = claim;
+    void last.then(() => { if (!running) mine?.release(); });
+    emit();
+  }
+
+  function attach() {
+    detach = [
+      p.every(LOOP_MS, () => { if (!paused) { advance(); emit(); } }),
+      p.every(SAVE_MS, () => { if (!paused) void save(); }),
+      p.onPause(() => {
+        if (paused) return;
+        advance();
+        paused = true;
+        void save();
+        emit();
+      }),
+      p.onResume(() => {
+        if (!paused) return;
+        paused = false;
+        advance(true);
+        emit();
+        void save();
+      }),
+    ];
+  }
+
+  /** Lit la sauvegarde puis, si cet onglet possède la partie, la fait tourner. */
+  async function enter(owned: boolean) {
+    await writes(async () => {});
+    try {
+      const stored = await p.storage.get(MAIN_KEY);
+      const { file } = await load(p.storage);
+      blind = false;
+      // Une partie jamais enregistrée ne cède la place que si quelqu'un d'autre a écrit depuis.
+      const keepMemory = hasGame && unsaved && (stored === known || !file);
+      known = stored;
+      if (file && !keepMemory) {
+        state = file.state;
+        settings = file.settings;
+        unsaved = false;
+      } else if (!file && !keepMemory && !hasGame) {
+        state = createState(p.now());
+      }
+      report = null;
+      status = 'ok';
+    } catch {
+      blind = true;
+      status = 'unavailable';
+    }
+    if (!owned) {
+      status = 'other-tab';
+      emit();
+      return;
+    }
+    hasGame = true;
+    running = true;
+    advance(true);
+    attach();
+    emit();
+    await save();
+  }
+
+  const onLost = () => lose(true);
+
+  return {
+    get: current,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => void listeners.delete(fn);
+    },
+    start: () => life(async () => {
+      if (started) return;
+      started = true;
+      try {
+        claim = await p.claim(onLost);
+      } catch {
+        claim = { owned: true, take: async () => {}, release: () => {} };
+      }
+      await enter(claim.owned);
+    }),
+    stop: () => life(async () => {
+      if (!started) return;
+      started = false;
+      if (running) {
+        if (!paused) advance();
+        const last = save();
+        halt();
+        await last;
+      }
+      claim?.release();
+      claim = null;
+    }),
+    takeOver: () => life(async () => {
+      if (running || !claim) return;
+      try {
+        await claim.take();
+      } catch {
+        return;
+      }
+      await enter(true);
+    }),
+    reset: () => life(async () => {
+      if (!running) return;
+      state = createState(p.now());
+      report = null;
+      emit();
+      const file = snapshot();
+      await writes(async () => {
+        const raw = encode(file);
+        try {
+          await p.storage.set(MAIN_KEY, raw);
+          known = raw;
+          blind = false;
+          // La secours aussi, sinon l'ancienne partie pourrait revenir.
+          await p.storage.set(BACKUP_KEY, raw).catch(() => p.storage.remove(BACKUP_KEY));
+          unsaved = false;
+          setStatus('ok');
+        } catch {
+          unsaved = true;
+          setStatus('unavailable');
+        }
+      });
+    }),
+    buy(id) {
+      if (!running) return false;
+      advance();
+      const next = buy(state, id, countFor(state, id, qty));
+      if (next) state = next;
+      emit();
+      return next !== null;
+    },
+    move() {
+      if (!running) return false;
+      advance();
+      const next = move(state);
+      if (next) state = next;
+      emit();
+      if (next) void save();
+      return next !== null;
+    },
+    setQty(q) {
+      qty = q;
+      emit();
+    },
+    closeOffline() {
+      report = null;
+      emit();
+    },
+    setSettings(patch) {
+      settings = { ...settings, ...patch };
+      emit();
+      if (running) void save();
+    },
+    setTutorialStep(n) {
+      if (!running) return;
+      state = { ...state, tutorialStep: n };
+      emit();
+    },
+  };
+}

@@ -1,0 +1,18 @@
+/** Ce que le jeu demande à la machine. Une version par plateforme, derrière la même interface. */
+export interface KeyValue {
+  get(k: string): Promise<string | null>;
+  set(k: string, v: string): Promise<void>;
+  remove(k: string): Promise<void>;
+}
+
+export interface Platform {
+  storage: KeyValue;
+  now(): number;
+  language(): 'fr' | 'en';
+  prefersReducedMotion(): boolean;
+  onPause(fn: () => void): () => void;
+  onResume(fn: () => void): () => void;
+  every(ms: number, fn: () => void): () => void;
+  /** un seul onglet joue */
+  claim(onLost: () => void): Promise<{ owned: boolean; take(): Promise<void>; release(): void }>;
+}
