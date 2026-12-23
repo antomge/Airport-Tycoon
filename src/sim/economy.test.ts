@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { alertOf, buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, visualStage } from './index.ts';
+import { alertOf, blockerOf, buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, visualStage } from './index.ts';
 import type { AirportDef, ElementId, GameState } from './index.ts';
 
 // Aéroport d'essai aux nombres ronds : ces tests vérifient les règles, pas l'équilibrage.
@@ -165,4 +165,19 @@ test('alerte : seulement quand un service va deux fois moins vite que tous les a
   expect(alert({ checkin: 7, baggage: 6, gate: 4 }, 'checkin')).toBe('checkin');
   expect(alert({ checkin: 7, baggage: 6, gate: 4 }, 'gate')).toBeNull();
   expect(alert({ checkin: 8, baggage: 6, gate: 4 }, 'checkin')).toBeNull();
+});
+
+test('ce qui retient un service : l’autre étape qui limite son circuit', () => {
+  const blocker = (levels: GameState['levels'], id: ElementId) => {
+    const s = state(levels);
+    expect(gainOf(s, id, 1)).toBe(0);
+    return blockerOf(s, computeFlow(s), id);
+  };
+  // enregistrement 6, bagages 8, porte 12, avions 10
+  expect(blocker({}, 'gate')).toBe('checkin');
+  // enregistrement 24, porte 24 : aucun des deux ne débloque seul
+  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'gate')).toBe('checkin');
+  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'checkin')).toBe('gate');
+  // les avions limitent tout, dans les deux sens
+  for (const id of ['checkin', 'baggage', 'gate'] as const) expect(blocker({ checkin: 9, baggage: 9, gate: 9 }, id)).toBe('tourism');
 });

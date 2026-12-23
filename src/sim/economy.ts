@@ -24,6 +24,15 @@ export function visualStage(level: number): 0 | 1 | 2 | 3 | 4 | 5 {
 
 const output = (level: number) => level * 2 ** milestone(level);
 
+/** Les avions forment une seule étape : le type à améliorer est le moins cher. */
+function planeToImprove(s: GameState): PlaneId | null {
+  const planes = airportOf(s).elements.filter((e): e is PlaneDef => e.family === 'plane' && (s.levels[e.id] ?? 0) > 0);
+  const cost = (p: PlaneDef) => nextCost(p, s.levels[p.id] ?? 0);
+  return planes.length ? planes.reduce((a, b) => (cost(b) < cost(a) ? b : a)).id : null;
+}
+const seatsOf = (air: AirportDef, capacity: Flow['capacity']) =>
+  air.elements.reduce((sum, e) => sum + (e.family === 'plane' ? capacity[e.id] ?? 0 : 0), 0);
+
 /** Débits et revenus pour un état donné. Le service le plus lent limite tout son circuit. */
 export function computeFlow(s: GameState): Flow {
   const air = airportOf(s);
@@ -51,8 +60,7 @@ export function computeFlow(s: GameState): Flow {
   for (const id of air.arrivals) load[id] = Math.max(load[id] ?? 0, ratio(arrivals, capacity[id] ?? 0));
   for (const p of planes) load[p.id] = ratio(Math.max(departures, arrivals), seats);
 
-  let bottleneck: ServiceId | PlaneId | null = air.departures.find((id) => (capacity[id] ?? 0) <= departures) ?? null;
-  if (!bottleneck && planes.length) bottleneck = planes.reduce((a, b) => (nextCost(b, level(b.id)) < nextCost(a, level(a.id)) ? b : a)).id;
+  const bottleneck = air.departures.find((id) => (capacity[id] ?? 0) <= departures) ?? planeToImprove(s);
 
   const byElement: Flow['byElement'] = {};
   let perMin = departures * air.ticket + arrivals * air.arrivalTax;
@@ -79,11 +87,21 @@ const ALERT_ON = 0.5, ALERT_OFF = 0.9;
 export function alertOf(s: GameState, { capacity, bottleneck }: Flow, before: ElementId | null): Flow['bottleneck'] {
   if (!bottleneck) return null;
   const air = airportOf(s), planes: ElementId[] = air.elements.filter((e) => e.family === 'plane').map((e) => e.id);
-  const seats = planes.reduce((sum, id) => sum + (capacity[id] ?? 0), 0);
-  const [slowest, second] = [...air.departures.map((id) => capacity[id] ?? 0), seats].sort((a, b) => a - b) as [number, number];
+  const [slowest, second] = [...air.departures.map((id) => capacity[id] ?? 0), seatsOf(air, capacity)].sort((a, b) => a - b) as [number, number];
   // Les avions forment une seule étape, quel que soit le type à améliorer.
   const same = before !== null && (before === bottleneck || (planes.includes(before) && planes.includes(bottleneck)));
   return slowest < second * (same ? ALERT_OFF : ALERT_ON) ? bottleneck : null;
+}
+
+/** Pour un service dont l'amélioration ne rapporte rien : l'autre étape qui limite son circuit, à améliorer d'abord. */
+export function blockerOf(s: GameState, { capacity, departures, arrivals }: Flow, id: ElementId): ServiceId | PlaneId | null {
+  const air = airportOf(s), circuits: [ServiceId[], number][] = [[air.departures, departures], [air.arrivals, arrivals]];
+  for (const [chain, limit] of circuits) {
+    if (!chain.some((step) => step === id)) continue;
+    const other = chain.find((step) => step !== id && (capacity[step] ?? 0) <= limit) ?? (seatsOf(air, capacity) <= limit ? planeToImprove(s) : null);
+    if (other) return other;
+  }
+  return null;
 }
 
 const nextCost = (e: ElementDef, level: number) => e.baseCost * e.growth ** level;

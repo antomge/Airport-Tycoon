@@ -146,6 +146,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .info { display: grid; gap: .125rem; }
 .name { font-size: .9375rem; line-height: 1.15; font-weight: 700; }
 .meta { display: flex; align-items: center; gap: .25rem; font-size: .8125rem; line-height: 1.25; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.who { font-style: normal; }
 .about { text-wrap: balance; font-size: .75rem; line-height: 1.25; font-weight: 500; color: var(--muted); }
 .gain { color: #14706a; }
 /* un ruban posé sur le bouton à toucher : il ne change ni la hauteur ni la largeur de la fiche */
@@ -165,6 +166,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .buy b { display: block; font-size: .9375rem; line-height: 1.2; font-weight: 800; }
 .buy small { display: block; font-size: .75rem; line-height: 1.25; font-weight: 600; }
 .buy em { font-weight: 800; }
+/* achat possible mais sans gain immédiat */
+.buy[data-idle] { --face: #ffefc2; --side: #e2cd97; }
 .buy[aria-disabled=true] { --face: linear-gradient(90deg, #cbd3df var(--part, 0%), var(--off) 0); --side: var(--off-d); color: var(--on-off); cursor: default; }
 .buy[data-no] { animation: shake .28s; }
 
@@ -265,6 +268,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 /* ---- petit téléphone ---- */
 @container (max-width: 359px) {
   .buy { width: 6.375rem; }
+  .who { display: none; }
   .row-main { gap: .5rem; }
   .pill b { font-size: 1.0625rem; }
   .pill { gap: .375rem; padding-right: .5rem; }
@@ -282,7 +286,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 /* ---- tablette, ordinateur : les menus passent sur les côtés ---- */
 /* un téléphone couché garde aussi la carte visible de cette façon */
 @container (min-width: 900px) or ((min-width: 640px) and (max-height: 520px)) {
-  .stage { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) 360px; }
+  .stage { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) 376px; }
   .hud { grid-area: 1 / 2; max-width: 32rem; padding: 1rem 1rem 0; }
   .nav { grid-area: 1 / 1 / -1 / 2; width: calc(6rem + var(--sal)); height: 100%; grid-template-columns: minmax(0, 1fr); align-content: start; padding: var(--sat) 0 var(--sab) var(--sal); }
   .nav button { height: min(5rem, 19cqh); font-size: .8125rem; gap: .1875rem; }

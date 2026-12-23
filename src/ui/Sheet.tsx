@@ -49,8 +49,10 @@ export function Sheet({ tab, pick, list, onPick, onShow, onBought }: SheetProps)
 /** Une phrase courte. Un goulot : la toucher y conduit. Aucun : on le dit aussi, c'est une bonne nouvelle. */
 function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
   const { store, tr } = useEnv();
-  const { slow, home } = useShown(store, ({ state, alert }) =>
-    ({ slow: alert, home: alert && TAB_OF[elementOf(state, alert).family] }))!;
+  const { slow, home, plane } = useShown(store, ({ state, flow, alert }) => {
+    const slow = alert ?? flow.bottleneck, home = slow && TAB_OF[elementOf(state, slow).family];
+    return { slow: alert, home, plane: home === 'planes' ? slow : null };
+  })!;
   if (slow && (tab === 'services' || tab === home)) {
     return (
       <button type="button" class="hint slow-hint" onClick={() => onShow(slow)}>
@@ -58,6 +60,10 @@ function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
         <span>{tr(home === 'planes' ? 'hint.slowPlane' : 'hint.slowService')}<span class="sr"> {tr('hint.show')}</span></span>
       </button>
     );
+  }
+  // Aucun service ne rapporte tant que les avions sont pleins : on indique où aller, sans alerte.
+  if (tab === 'services' && plane) {
+    return <button type="button" class="hint" onClick={() => onShow(plane)}><i class="px ok" aria-hidden="true" /><span>{tr('hint.planesNext')}</span></button>;
   }
   if (tab === 'services') return <p class="hint"><i class="px ok" aria-hidden="true" />{tr('hint.flowing')}</p>;
   return <p class="hint">{tr(tab === 'shops' ? 'hint.shops' : 'hint.planes')}</p>;

@@ -68,6 +68,7 @@ const fr = {
   'hint.shops': 'Plus tu as de passagers, plus tu vends.',
   'hint.planes': 'Chaque vol rapporte une taxe.',
   'hint.flowing': 'Tout roule, aucun goulot.',
+  'hint.planesNext': "Tes services ont de l'avance : améliore tes avions.",
   'hint.show': 'Montrer le goulot',
 
   'qty.label': 'Quantité par achat',
@@ -76,6 +77,8 @@ const fr = {
   'row.level': 'Niv. {level}',
   'row.perMin': '{n}/min',
   'row.slow': 'Goulot',
+  'row.who': 'pass.',
+  'row.first': "L'améliorer ne rapporte rien pour l'instant : commence par « {name} ».",
   'row.next': 'Au niveau {level}, son rendement double.',
   'row.new': 'Ouvert !',
   'row.boost': '×{n} !',
@@ -248,6 +251,7 @@ const en: Record<Key, string> = {
   'hint.shops': 'More passengers means more sales.',
   'hint.planes': 'Every flight pays a landing fee.',
   'hint.flowing': 'Smooth sailing, no bottleneck.',
+  'hint.planesNext': 'Your services are ahead: upgrade your planes.',
   'hint.show': 'Show the bottleneck',
 
   'qty.label': 'Levels per purchase',
@@ -256,6 +260,8 @@ const en: Record<Key, string> = {
   'row.level': 'Lv. {level}',
   'row.perMin': '{n}/min',
   'row.slow': 'Bottleneck',
+  'row.who': 'pass.',
+  'row.first': "Upgrading this won't earn more for now: start with {name}.",
   'row.next': 'Its output doubles at level {level}.',
   'row.new': 'Now open!',
   'row.boost': '×{n}!',

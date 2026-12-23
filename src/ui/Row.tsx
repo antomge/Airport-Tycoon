@@ -1,9 +1,9 @@
 /** Une fiche : un service, une boutique ou un avion, et son bouton d'achat. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { View } from '../app/types.ts';
-import { t, type Lang } from '../content/i18n.ts';
-import { computeFlow, costOf, countFor, gainOf, milestone, nextMilestone } from '../sim/index.ts';
-import type { ElementDef, GameState } from '../sim/types.ts';
+import type { Lang } from '../content/i18n.ts';
+import { blockerOf, costOf, countFor, gainOf, milestone, nextMilestone } from '../sim/index.ts';
+import type { ElementDef } from '../sim/types.ts';
 import { count, price, rate } from './format.ts';
 import { useEnv, useShown } from './env.ts';
 import { useHold } from './hold.ts';
@@ -12,20 +12,18 @@ import { Icon } from './parts.tsx';
 /** durée d'affichage de « ×2 ! » et « Ouvert ! » */
 const CHEER_MS = 1400;
 
-/** Ce que l'achat apporte. Un service qui ne limite rien ne rapporte pas tout de suite : on montre la place qu'il gagne. */
-function benefit(state: GameState, { id, family }: ElementDef, level: number, n: number, lang: Lang): string {
-  const gain = gainOf(state, id, n);
-  if (family !== 'service' || level === 0 || gain >= 0.01) return rate(gain, lang, level > 0);
-  const capacity = (l: number) => computeFlow({ ...state, levels: { ...state.levels, [id]: l } }).capacity[id] ?? 0;
-  return `+${t(lang, 'row.perMin', { n: count(capacity(level + n) - capacity(level), lang, true) })}`;
-}
+/** en dessous, le gain s'affiche « +0 $/s » : l'achat ne rapporte rien pour l'instant */
+const NOTHING = 0.01;
 
 /** Tout ce que la fiche montre, déjà arrondi : tant que rien de ceci ne change, elle n'est pas redessinée. */
 function shownOf({ state, flow, alert, qty }: View, def: ElementDef, lang: Lang) {
   const { id, family } = def;
   const level = state.levels[id] ?? 0, n = countFor(state, id, qty), cost = costOf(state, id, n), can = state.cash >= cost;
+  const gain = gainOf(state, id, n), idle = family === 'service' && gain < NOTHING;
   return {
-    level, n, can, slow: alert === id, cost: price(cost, lang), gain: benefit(state, def, level, n, lang),
+    level, n, can, slow: alert === id, cost: price(cost, lang), gain: rate(gain, lang, level > 0), idle,
+    /** pourquoi l'achat ne rapporte rien : ce qu'il faut améliorer d'abord */
+    first: idle ? blockerOf(state, flow, id) : null,
     does: family === 'service' ? count(flow.capacity[id] ?? 0, lang) : rate(flow.byElement[id] ?? 0, lang),
     /** part du prix déjà en caisse, par pas de 5 % */
     part: can ? 100 : Math.floor((state.cash / cost) * 20) * 5,
@@ -57,7 +55,8 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
   if (!shown) return null;
 
   const { level, slow } = shown, next = nextMilestone(level);
-  const does = def.family === 'service' ? tr('row.perMin', { n: shown.does }) : shown.does;
+  // « pass./min » quand il y a la place ; les grands nombres se contentent de « /min »
+  const { does } = shown, long = does.length + String(level).length;
   const bought = (before: number, after: number, wasSlow: boolean) => {
     setBumps((n) => n + 1);
     const boost = 2 ** (milestone(after) - milestone(before));
@@ -81,8 +80,9 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
             </>
           ) : (
             <>
-              <span class={does.length + String(level).length > 14 ? 'meta tight' : 'meta'}>
-                <span>{tr('row.level', { level })} · </span><span>{does}</span>
+              <span class={long > 7 ? 'meta tight' : 'meta'}>
+                <span>{tr('row.level', { level })} · </span>
+                <span>{does}{def.family === 'service' && <>{long <= 7 && <i class="who">{' '}{tr('row.who')}</i>}{tr('row.perMin', { n: '' })}</>}</span>
                 {slow && <span class="sr">, {tr('row.slow')}</span>}
               </span>
               <span class="track-line">
@@ -98,7 +98,7 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
         <BuyButton def={def} shown={shown} onBought={bought} />
         {slow && <span class="slow px" data-guide="slow" aria-hidden="true"><i>!</i>{tr('row.slow')}</span>}
       </span>
-      {level > 0 && <p class="more">{tr(`about.${id}`)} {tr('row.next', { level: next })}</p>}
+      {level > 0 && <p class="more">{shown.first ? tr('row.first', { name: nameOf(shown.first) }) : tr(`about.${id}`)} {tr('row.next', { level: next })}</p>}
       {cheer && <span key={cheer.n} class="cheer px" aria-hidden="true">{cheer.text}</span>}
     </li>
   );
@@ -106,7 +106,7 @@ export function Row({ def, open, lit, onPick, onBought }: RowProps) {
 
 interface BuyProps { def: ElementDef; shown: ReturnType<typeof shownOf>; onBought: RowProps['onBought'] }
 
-function BuyButton({ def: { id }, shown: { level, n, can, cost, gain, part }, onBought }: BuyProps) {
+function BuyButton({ def: { id }, shown: { level, n, can, cost, gain, idle, part }, onBought }: BuyProps) {
   const { store, lang, tr, nameOf, say } = useEnv();
   const button = useRef<HTMLButtonElement>(null), fresh = level === 0;
 
@@ -124,7 +124,7 @@ function BuyButton({ def: { id }, shown: { level, n, can, cost, gain, part }, on
   const hold = useHold(fire, !fresh);
 
   return (
-    <button {...hold} ref={button} type="button" class="buy btn px sun" aria-disabled={!can} data-guide={`buy-${id}`}
+    <button {...hold} ref={button} type="button" class="buy btn px sun" aria-disabled={!can} data-idle={idle || undefined} data-guide={`buy-${id}`}
       style={{ '--part': `${part}%` }}>
       <span class="sr">{tr(fresh ? 'buy.openLabel' : 'buy.upLabel', { name: nameOf(id) })}{' '}</span>
       {fresh ? <b>{tr('buy.open')}</b> : <b>{cost}</b>}{' '}

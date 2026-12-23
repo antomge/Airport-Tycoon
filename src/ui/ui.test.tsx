@@ -333,10 +333,29 @@ describe('fenêtres', () => {
     expect(actions().map((b) => b.textContent)).toEqual(['Recharger']);
   });
 
-  test('un service qui ne limite rien annonce la place gagnée, pas « +0 $/s »', () => {
-    mount();
-    for (const b of all('.buy small')) expect(b.textContent).not.toMatch(/\+0\s?\$/);
-    expect(buyButton('gate').textContent).toMatch(/\+9\/min/);
+  test('chaque bouton annonce un gain en $/s ; un gain nul se voit et s’explique', () => {
+    // les niveaux de la partie qui a révélé le défaut : une Porte très en avance
+    const { store } = mount({ state: { cash: 6616, levels: { checkin: 32, baggage: 27, gate: 51, vending: 2, tourism: 40 } } });
+    for (const b of all('.buy small')) expect(b.textContent).toMatch(/\+.*\$\/s$/);
+    expect(buyButton('gate').textContent).toMatch(/\+0\s\$\/s/);
+    expect(all('.buy[data-idle]').map((b) => b.dataset.guide)).toEqual(['buy-gate']);
+    expect($('[data-row=gate] .meta').textContent).toMatch(/3\s672 pass\.\/min/);
+    expect($('[data-row=gate] .more').textContent).toMatch(/ne rapporte rien.*Accueil/);
+    expect($('[data-row=checkin] .more').textContent).not.toContain('ne rapporte rien');
+    // l'Accueil rattrape la Porte : elle rapporte de nouveau
+    patch(store, { levels: { ...store.get().state.levels, checkin: 100, baggage: 100, tourism: 100 } });
+    expect(all('.buy[data-idle]').map((b) => b.dataset.guide)).not.toContain('buy-gate');
+  });
+
+  test('avions pleins : aucun service ne rapporte, la phrase envoie vers les avions sans alerte', () => {
+    const { store, onFocus } = mount({ state: { levels: { checkin: 9, baggage: 9, gate: 9, vending: 0, tourism: 4 } } });
+    expect(store.get().alert).toBeNull();
+    expect(all('.buy[data-idle]')).toHaveLength(3);
+    expect(all('.slow, .nav .dot')).toEqual([]);
+    expect($('.hint').textContent).toContain('améliore tes avions');
+    click($('.hint'));
+    expect(onFocus).toHaveBeenCalledWith('tourism');
+    expect($('#tab-planes').getAttribute('aria-selected')).toBe('true');
   });
 
   test('sauvegarde impossible : prévenu une fois, puis un repère reste sur les réglages', () => {
