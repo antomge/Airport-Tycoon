@@ -1,3 +1,4 @@
+import { A, tone, type Role } from './decor.ts';
 import { hash, M, Model, ramp, S, type Mat, type Tex } from './engine.ts';
 
 const { floor, PI, abs } = Math;
@@ -18,10 +19,14 @@ const PIC = {
   bag: ['...###...', '...#.#...', '.#######.', '.#######.', '.##.#.##.', '.#######.', '.#######.', '.#######.', '.........'],
   fork: ['#.#.#..##', '#.#.#..##', '#.#.#..##', '.###...##', '..#.....#', '..#.....#', '..#.....#', '..#.....#', '.........']
 };
+/** couleur ordinaire, ou couleur du terminal que le style du joueur remplace */
+const paint = (h: string, role: Role | undefined, o: Parameters<typeof M>[1]): Mat => (role ? A(role, h, o) : M(h, o));
 /* panneau : face avant (+y) ou côté (+x) avec pictogramme centré */
-export const sign = (bg: string, fg: string, pic: keyof typeof PIC, x0: number, z0: number, w: number, h: number): Mat => { const f = ramp(fg, { glow: fg }); return M(bg, { glow: bg, tex: (x, y, z, nx, ny) => { if (ny < .9) return; const c = floor(x - x0 - (w - 9) / 2), q = floor((h + 9) / 2 - z + z0); return PIC[pic][q]?.[c] === '#' ? f : undefined; } }); };
+export const sign = (bg: string, fg: string, pic: keyof typeof PIC, x0: number, z0: number, w: number, h: number, role?: Role): Mat => { const f = ramp(fg, { glow: fg }); return paint(bg, role, { glow: bg, tex: (x, y, z, nx, ny) => { if (ny < .9) return; const c = floor(x - x0 - (w - 9) / 2), q = floor((h + 9) / 2 - z + z0); return PIC[pic][q]?.[c] === '#' ? f : undefined; } }); };
 
 /* ---------- petits objets ---------- */
+/** turquoise du mobilier, que le style du joueur remplace */
+const own = tone('main', '#1fb3a7'), chair = A('seat', '#1fb3a7');
 const leafTex = (a: number, b: number): Tex => (x, y, z) => { const h = hash(floor(x / 1.7) + 91, floor(z / 1.5) * 31 + floor(y / 1.7)); return h < .15 ? S(a, 1) : h > .86 ? S(a, -1) : h > .8 ? b : undefined; };
 const foliage = [['#63bf5f', '#8fd46a'], ['#43a866', '#6cc36c'], ['#8cc755', '#b3dc68']].map(([a, b]) => M(a!, { tex: leafTex(ramp(a!), ramp(b!)), hl: 0 }));
 const blossom = M('#ff9fb0', { tex: leafTex(ramp('#ff9fb0'), ramp('#ffd0d2')), hl: 0 });
@@ -37,7 +42,7 @@ export const P = {
     m.lamp(5, 12, 9, 20, [150, 215, 255], .8);
   },
   desk(m: Model, w = 16) { /* comptoir d'enregistrement : la face client regarde +y */
-    m.box(0, 0, 0, w, 6, 7, M('#f8f6f1', { tex: (x, y, z, nx, ny) => ny > .9 && z < 5 ? r.teal : ny > .9 && z < 5.8 ? S(r.teal, 1) : undefined }));
+    m.box(0, 0, 0, w, 6, 7, M('#f8f6f1', { tex: (x, y, z, nx, ny) => ny > .9 && z < 5 ? own : ny > .9 && z < 5.8 ? S(own, 1) : undefined }));
     m.box(-.6, -.6, 7, w + .6, 6.6, 8.2, C.wood); m.box(w - 6, 1.5, 8.2, w - 1.5, 2.6, 12, C.ink);
     m.box(w, 0, 0, w + 7, 6, 2.4, M('#59667f', { tex: (x, y, z, nx, ny, nz) => nz > .9 && y > 1 && y < 5 ? S(ramp('#414c63'), mod(x, 3) < 1 ? 1 : 0) : undefined }));
   },
@@ -46,8 +51,8 @@ export const P = {
   },
   scanner(m: Model) { m.box(0, 0, 0, 7, 22, 4, M('#59667f', { tex: (x, y, z, nx, ny, nz) => nz > .9 && x > 1 && x < 6 ? S(ramp('#39445c'), mod(y, 3) < 1 ? 1 : 0) : undefined })); m.box(-.8, 6, 0, 7.8, 16, 12, M('#dfe6ee', { tex: (x, y, z, nx, ny) => ny > .9 && z > 4 && z < 9.5 && x > .8 && x < 6.2 ? S(r.ink, -1) : nx > .9 && z > 7 && z < 10 && y > 2 && y < 7 ? r.dglass : undefined })); },
   arch(m: Model) { m.box(0, 0, 0, 2, 4, 16, C.steel); m.box(10, 0, 0, 12, 4, 16, C.steel); m.box(0, 0, 16, 12, 4, 19, M('#b3bece', { tex: (x, y, z, nx, ny) => ny > .9 && z > 17 && z < 18.4 && x > 3 && x < 9 ? ramp('#6fe08d', { glow: '#7dffa0' }) : undefined })); },
-  seats(m: Model, n = 4, c = C.teal) { m.box(0, 1.6, 2, n * 5.4, 2.6, 3, C.dark); for (let i = 0; i < n; i++) { m.box(i * 5.4 + .4, 0, 3, i * 5.4 + 4.8, 4.8, 4.4, c); m.box(i * 5.4 + .4, 0, 4.4, i * 5.4 + 4.8, 1.2, 9, c); } },
-  seatsX(m: Model, n = 3, c = C.teal) { for (let i = 0; i < n; i++) { m.box(0, i * 5.4 + .4, 2.4, 4.8, i * 5.4 + 4.8, 4, c); m.box(0, i * 5.4 + .4, 4, 1.2, i * 5.4 + 4.8, 8.6, c); } },
+  seats(m: Model, n = 4, c = chair) { m.box(0, 1.6, 2, n * 5.4, 2.6, 3, C.dark); for (let i = 0; i < n; i++) { m.box(i * 5.4 + .4, 0, 3, i * 5.4 + 4.8, 4.8, 4.4, c); m.box(i * 5.4 + .4, 0, 4.4, i * 5.4 + 4.8, 1.2, 9, c); } },
+  seatsX(m: Model, n = 3, c = chair) { for (let i = 0; i < n; i++) { m.box(0, i * 5.4 + .4, 2.4, 4.8, i * 5.4 + 4.8, 4, c); m.box(0, i * 5.4 + .4, 4, 1.2, i * 5.4 + 4.8, 8.6, c); } },
   carousel(m: Model, w = 40, d = 20) {
     const belt = ramp('#454f66'), t: Tex = (x, y, z, nx, ny, nz) => nz < .9 ? undefined : S(belt, mod(x + y, 4) < 1 ? 1 : 0);
     m.box(0, 0, 0, w, d, 4, M('#cfd7e2', { tex: (x, y, z, nx, ny, nz) => nz > .9 && x > 1.4 && x < w - 1.4 && y > 1.4 && y < d - 1.4 ? t(x, y, z, nx, ny, nz) : undefined }));
@@ -61,7 +66,7 @@ export const P = {
 };
 
 /* ---------- boutiques, de plus en plus grandes ---------- */
-export const stripes = (a: string, b: string, s = 4, ax = 0): Mat => M(a, { tex: (x, y) => mod(ax ? y : x, s * 2) < s ? ramp(b) : undefined });
+export const stripes = (a: string, b: string, s = 4, ax = 0, role?: Role): Mat => paint(a, role, { tex: (x, y) => mod(ax ? y : x, s * 2) < s ? ramp(b) : undefined });
 export const shopWin = (w: number, z0: number, z1: number): Tex => (x, y, z, nx, ny) => { const u = ny > .9 ? x : nx > .9 ? y : -1; if (u < 0 || z < z0 || z > z1 || u < 2 || u > w - 2) return; const q = mod(u - 2, 9); return q < 1 ? r.white : mod(u + z, 16) < 3 ? r.glassL : r.glass; };
 export const SHOP = {
   vending(m: Model) { P.vending(m); m.at(15, 4, 0, P.plant); },

@@ -1,8 +1,9 @@
-import { ISO, M, Model, ramp, render, table, type Cam } from './engine.ts';
+import { A, swaps, tone } from './decor.ts';
+import { ISO, M, Model, ramp, render, S, table, type Cam } from './engine.ts';
 import { person, type Look } from './people.ts';
 import { LIVERY, plane, PLANES, vip } from './planes.ts';
 import { png } from './png.ts';
-import { C, CAR, P, r, sign, stripes } from './props.ts';
+import { C, CAR, mod, P, r, sign, stripes } from './props.ts';
 
 /** Icônes de 32 × 32, dessinées avec les mêmes objets que le jeu. */
 const SIZE = 32;
@@ -46,16 +47,67 @@ const MODELS: Record<string, () => Model> = {
   'event-vip': vip,
   'event-rush': CAR.coach,
   'event-bag': () => build((m) => { m.box(-6, -3, 1, 6, 3, 14, M('#ff6d57', { tex: (x, _y, z, _nx, ny) => ny > .9 && (Math.abs(x) > 3.4 && Math.abs(x) < 4.8) ? r.yellow : ny > .9 && Math.hypot(x, z - 7.6) < 2 ? r.white : undefined })); m.box(-2.6, -.8, 14, -1.4, .8, 17.6, C.dark); m.box(1.4, -.8, 14, 2.6, .8, 17.6, C.dark); m.box(-2.6, -.8, 17, 2.6, .8, 18.4, C.dark); for (const x of [-4.4, 4.4]) m.cyl('y', x, 1, 1, -2.4, 2.4, C.rubber); }),
+  widebody: () => plane({ ...PLANES.widebody, L: 92, span: 88, R: 9 }, 0),
+  // guérite de douane, sa vitre et sa barrière
+  customs: () => build((m) => {
+    m.box(0, 0, 0, 11, 10, 19, M('#f8f6f1', { tex: (x, y, z, nx, ny) => { const u = ny > .9 ? x : y, w = ny > .9 ? 11 : 10; return nx < .9 && ny < .9 ? undefined : z < 7 ? ramp('#7a5cf0') : z > 8 && z < 16 && u > 1 && u < w - 1 ? r.glass : undefined; } }));
+    m.box(-1.4, -1.4, 19, 12.4, 11.4, 21.4, M('#7a5cf0')); m.box(1, 10, 21.4, 10, 11, 28, sign('#ffc93a', '#35435f', 'plane', 1, 21.4, 9, 6.6));
+    m.box(12, 7, 0, 14, 9, 9, C.dark); m.box(14, 7.4, 7, 27, 8.6, 9, M('#f8f6f1', { tex: (x) => mod(x - 14, 5) < 2.5 ? r.coral : undefined }));
+  }),
+  // flacon doré, sac et paquet
+  dutyfree: () => build((m) => {
+    m.box(-9, -4, 0, 2, 3, 15, M('#7a5cf0', { tex: (x, _y, z, _nx, ny, nz) => nz > .9 ? r.ink : ny > .9 && Math.hypot(x + 3.5, z - 7) < 2.8 ? r.white : undefined }));
+    for (const x of [-7, -1]) m.box(x, -1, 15, x + 1, 0, 19, C.white); m.box(-7, -1, 19, 0, 0, 20, C.white);
+    m.box(3, 3, 0, 11, 8, 10, M('#ffcf5a', { tex: (x, _y, z, nx, ny) => ny > .9 && z > 3 && z < 7 && x > 4.4 && x < 9.6 ? r.white : nx > .9 ? undefined : z > 8.6 ? r.amber : undefined })); m.box(5, 4, 10, 9, 7, 12, C.steel); m.box(5.4, 4.4, 12, 8.6, 6.6, 16, C.ink);
+    m.box(-6, 6, 0, 1, 12, 6, M('#ff7fa8', { tex: (x, y) => Math.abs(x + 2.5) < 1 || Math.abs(y - 9) < 1 ? r.white : undefined }));
+  }),
+  // cloche d'argent sur son assiette
+  restaurant: () => build((m) => {
+    m.cyl('z', 0, 0, 13, 0, 1.4, C.white); m.cyl('z', 0, 0, 10.6, 1.4, 2.4, M('#ffc93a'));
+    m.ell(0, 0, 2.4, 9.4, 9.4, 11, M('#c9d3e0', { tex: (x, y, z) => { const u = x - y, v = z - (x + y) / 2; return u < -3 && u > -7 && v > 3 && v < 9 ? r.white : z < 4 ? S(C.steel.r, 0) : undefined; } })); m.ell(0, 0, 14.4, 1.9, 1.9, 1.9, C.yellow);
+  }),
+  gift: () => build((m) => {
+    const ribbon = M('#ffd257');
+    m.box(-8, -8, 0, 8, 8, 11, M('#ff5f8f', { tex: (x, y, _z, nx, ny) => (ny > .9 && Math.abs(x) < 2) || (nx > .9 && Math.abs(y) < 2) ? ribbon.r : undefined }));
+    m.box(-9, -9, 11, 9, 9, 15, M('#ff7fa8', { tex: (x, y, _z, nx, ny, nz) => (nz > .9 ? Math.abs(x) < 2 || Math.abs(y) < 2 : ny > .9 ? Math.abs(x) < 2 : nx > .9 && Math.abs(y) < 2) ? ribbon.r : undefined }));
+    m.ell(-4, 2.4, 17.6, 4, 2.6, 3, ribbon); m.ell(2.4, -4, 17.6, 2.6, 4, 3, ribbon); m.ell(0, 0, 17, 2, 2, 2.2, C.yellow);
+  }),
+  // échoppe à auvent rayé
+  market: () => build((m) => {
+    m.box(0, 4, 0, 20, 11, 8, M('#8b5cf6', { tex: (x, _y, z, _nx, ny) => ny > .9 && z < 6.4 && mod(x, 4) < 1 ? ramp('#5b34c4') : undefined })); m.box(-.6, 3.4, 8, 20.6, 11.6, 9.4, C.white);
+    m.box(0, 0, 0, 20, 1.6, 22, C.cream); for (const x of [0, 18.6]) m.box(x, 10, 9.4, x + 1.4, 11.4, 18, C.woodD);
+    m.ext('x', [[-1, 26], [14, 18], [14, 20], [-1, 28]], -1.4, 21.4, stripes('#8b5cf6', '#f8f6f1', 4)); m.box(3, 6, 9.4, 7, 9, 13, C.yellow); m.ell(11, 7.4, 11.4, 2.2, 2.2, 2.2, C.coral); m.box(14, 6, 9.4, 17, 9, 14, C.teal);
+  }),
   flight: () => build((m) => { m.box(-7, -7, 0, 7, 7, 4, C.white); m.cyl('z', 0, 0, 4, 4, 18, C.white); m.cyl('z', 0, 0, 7, 18, 20, C.steel); m.cyl('z', 0, 0, 6.4, 20, 26, C.glass); m.cyl('z', 0, 0, 7.4, 26, 28, C.coral); }),
 };
+/** petit avion rebondi : assez de carlingue pour bien montrer la livrée */
+const chubby = () => plane({ L: 40, R: 5.4, span: 38, g: 3.4, chord: 12, eng: 9, low: true }, 0);
+/** un bout de terminal : socle, vitrage, bandeau, enseigne, tapis et siège */
+const corner = () => build((m) => {
+  const wall = (u: number, z: number, w: number) => z < 3 ? tone('deep', '#4b34ab') : z > 4.4 && z < 17 && u > 1.4 && u < w - 1.4 ? (mod(u - 1.4, 7) < 1 ? r.white : mod(u + z, 13) < 3 ? tone('tintL', '#ece8ff', '#d9c8ff') : tone('tint', '#cfc9fb', '#a78bf5')) : undefined;
+  m.box(0, 0, 0, 24, 3, 20, M('#f8f6f1', { tex: (x, _y, z, _nx, ny) => ny > .9 ? wall(x, z, 24) : undefined })); m.box(0, 3, 0, 3, 20, 20, M('#f8f6f1', { tex: (_x, y, z, nx) => nx > .9 ? wall(y, z, 20) : undefined }));
+  m.box(-1.4, -1.4, 20, 25.4, 5, 23.4, A('main', '#7a5cf0')); m.box(-1.4, 5, 20, 5, 21.4, 23.4, A('main', '#7a5cf0'));
+  m.box(3, 3, 0, 24, 20, 1, M('#f4f1fb', { tex: (x, y, _z, _nx, _ny, nz) => nz > .9 && x > 11 && x < 19 ? tone('soft', '#cfc2fb') : (Math.floor(x / 4) + Math.floor(y / 4)) & 1 ? r.white : undefined }));
+  m.box(6, 5, 23.4, 20, 7, 33, sign('#ffffff', '#35435f', 'plane', 6, 23.4, 14, 9.6));
+  m.box(12.4, 9, 1, 17.6, 13, 5, A('seat', '#ffb14a')); m.box(12.4, 7.6, 5, 17.6, 9, 11, A('seat', '#ffb14a'));
+});
 const ALIAS: Record<string, string> = { services: 'checkin', shops: 'vending', planes: 'turboprop' };
 
-const PAL: Record<string, string> = { o: '#b8731a', y: '#ffcf4a', w: '#fff3c2', d: '#eaa62c', t: '#1fb3a7', T: '#15878a', i: '#35435f', s: '#b3bece', S: '#8b98b2', W: '#fbfaf6', r: '#ff6d57', R: '#d94f49' };
+const PAL: Record<string, string> = { o: '#b8731a', y: '#ffcf4a', w: '#fff3c2', d: '#eaa62c', t: '#1fb3a7', T: '#15878a', i: '#35435f', s: '#b3bece', S: '#8b98b2', W: '#fbfaf6', r: '#ff6d57', R: '#d94f49', v: '#8b5cf6', V: '#4f2bb5', l: '#c4a8ff', D: '#6d3fe0', g: '#4cc26a', G: '#c9d1dd', B: '#4b93e6' };
 const BITMAPS: Record<string, string[]> = {
   coin: ['...ooooo...', '..oyyyyyo..', '.oywwyyyyo.', 'oywyyoyyyyo', 'oywyoooyyyo', 'oyyyoyyyyyo', 'oyyyoooyyyo', 'oyyyyyoyydo', 'oyyyoooydyo', '.oyyyoyydo.', '..oydddyo..', '...ooooo...'],
   wing: ['...........', '.......ttt.', '.....tttWt.', '...ttttWtt.', '.tttttWttt.', 'ttttttttt..', '.Tttttttt..', '..TTttttt..', '....TTtt...', '......TT...', '...........'],
   settings: ['....sss....', '.ss.sss.ss.', '.sssssssss.', '..sssssss..', 'ssss...ssss', 'ssss...ssss', 'SSSS...SSSS', '..SSSSSSS..', '.SSSSSSSSS.', '.SS.SSS.SS.', '....SSS....'],
   lock: ['...iiiii...', '..ii...ii..', '..ii...ii..', '..ii...ii..', '.yyyyyyyyy.', '.yyyyyyyyy.', '.yyyyiyyyy.', '.yyyyiyyyy.', '.yyyyiyyyy.', '.ddddddddd.', '...........'],
+  // jeton hexagonal violet, avec un avion : ni la pièce d'or, ni l'Aile
+  miles: ['....VVVVV....', '..VVlllvvVV..', 'VVllvvWvvvvVV', 'VllvvvWvvvvvV', 'VlvvvWWWvvvvV', 'VlvWWWWWWWvvV', 'VvWWWWWWWWWvV', 'VvvvvWWWvvvDV', 'VvvvvvWvvvvDV', 'VvvvWWWWWvvDV', 'VVvvvvvvvDDVV', '..VVvvvDDVV..', '....VVVVV....'],
+  missions: ['....iiiii....', '.iiiisssiiii.', '.iWWisssiWWi.', '.iWWWWWWWWWi.', '.iggWiiiiiWi.', '.iggWWWWWWWi.', '.iWWWWWWWWWi.', '.iggWiiiiWWi.', '.iggWWWWWWWi.', '.iWWWWWWWWWi.', '.iGGWGGGGGWi.', '.iGGWWWWWWWi.', '.iiiiiiiiiii.'],
+  awards: ['..ooooooooo..', 'ooowyyyyyooo.', 'o.owyyyyyo.o.', 'o.owyyyydo.o.', 'oo.owyydo.oo.', '.ooowyydooo..', '....owdo.....', '.....oo......', '.....oo......', '...VVVVVV....', '...VvvvvV....', '...VVVVVV....'],
+  star: ['......o......', '.....owo.....', '.....owo.....', '....owwyo....', 'ooooowyyooooo', 'owwwwyyyyyydo', '.oywyyyyyydo.', '..oyyyyyydo..', '..oyyyyyydo..', '.oyyydoydddo.', '.oyddo.oodddo', 'oddoo....oodo', 'ooo........oo'],
+  'star-empty': ['......G......', '.....G.G.....', '.....G.G.....', '....G...G....', 'GGGGG...GGGGG', 'G...........G', '.G.........G.', '..G.......G..', '..G.......G..', '.G....G....G.', '.G...G.G...G.', 'G..GG...GG..G', 'GGG.......GGG'],
+  'boost-double': ['...ooooooo...', '..owwyyyyyo..', '.owyyyyyyyyo.', 'owyyyyiiiyyyo', 'owyyyiyyyiyyo', 'oyiyiyyyyiyyo', 'oyyiyyyyiyydo', 'oyiyiyyiyyydo', 'oyyyyyiyyyydo', '.oyyyiiiiido.', '..odddddddo..', '...ooooooo...'],
+  'boost-warp': ['...ttttttt...', '..tWWWWWWWt..', '.tWWWWWWWWWt.', 'tWWrWWWrWWWWt', 'tWWrrWWrrWWWt', 'tWWrrrWrrrWWt', 'tWWrrrWrrrWWt', 'tWWrrWWrrWWWT', 'tWWrWWWrWWWWT', '.TWWWWWWWWWT.', '..TWWWWWWWT..', '...TTTTTTT...'],
+  'boost-vip': ['o.....o.....o', 'oo...oyo...oo', 'oyo.oyyyo.oyo', 'owyoowyyooyyo', 'owyyywyyyyyyo', 'owyyyyyyyyydo', 'oyyyyyyyyyydo', 'oyrryBBByrrdo', 'oyrryBBByrrdo', 'oyyyyyyyyyddo', 'odddddddddddo', 'ooooooooooooo'],
   alert: ['.....r.....', '....rrr....', '....rrr....', '...rrWrr...', '...rrWrr...', '..rrrWrrr..', '..rrrWrrr..', '.rrrrrrrrr.', '.rrrrWrrrr.', 'RRRRRRRRRRR', '...........'],
 };
 
@@ -116,7 +168,12 @@ const portrait = (look: Look): Dot[] => {
 export function iconFiles(): Record<string, Buffer> {
   // tout dessiner d'abord : les couleurs se déclarent en dessinant, la palette se lit ensuite
   const drawn: Record<string, Dot[]> = { pax: portrait({}), team: portrait({ bag: false, vest: true, cap: '#ffc93a', top: '#ff8a4d' }) };
-  for (const [name, make] of Object.entries(MODELS)) drawn[name] = icon(make(), name === 'jet' ? 10 : 0);
+  for (const [name, make] of Object.entries(MODELS)) drawn[name] = icon(make(), name === 'jet' ? 10 : name === 'widebody' ? 19 : 0);
+  // les pastilles des décorations : un seul dessin par genre, puis le même échange de rampes que dans le jeu
+  const little = icon(chubby()), hall = icon(corner()), worn = swaps();
+  const dress = (dots: Dot[], list: number[]) => { const to = new Map<number, number>(); for (let i = 0; i < list.length; i += 2) to.set(list[i]!, list[i + 1]!); return dots.map(([x, y, c]): Dot => [x, y, (to.get(Math.floor(c / 5)) ?? Math.floor(c / 5)) * 5 + c % 5]); };
+  for (const [id, list] of Object.entries(worn.livery)) drawn[`decor-${id}`] = dress(little, list);
+  for (const [id, list] of Object.entries(worn.style)) drawn[`decor-${id}`] = dress(hall, list);
   for (const [name, b] of Object.entries(BUSTS)) drawn[name] = bust(b);
   const day = table('day').out, out: Record<string, Buffer> = {};
   const save = (name: string, dots: Dot[], color: (code: number) => ArrayLike<number>) => {

@@ -10,17 +10,21 @@ interface DialogProps {
   onClose?: () => void;
   /** montre une croix, pour les fenêtres ouvertes par le joueur */
   cross?: boolean;
-  /** s'ouvre sans qu'on l'ait demandé : ignore un toucher destiné à ce qu'il y avait dessous */
-  sudden?: boolean;
+  /** millisecondes pendant lesquelles les touchers sont ignorés : ils visaient ce qu'il y avait dessous */
+  shield?: number;
+  /** occupe presque tout l'écran et garde sa taille quand le contenu change */
+  big?: boolean;
+  /** sous le titre, et toujours visible même si le contenu défile */
+  bar?: ComponentChildren;
   art?: ComponentChildren;
   /** les boutons, toujours visibles même si le contenu défile */
   actions?: ComponentChildren;
   children: ComponentChildren;
 }
 
-const FOCUSABLE = 'button:not([disabled]), a[href], input, select, [tabindex="0"]';
+const FOCUSABLE = 'button:not([disabled], [tabindex="-1"]), a[href], input, select, [tabindex="0"]';
 
-export function Dialog({ title, onClose, cross, sudden, art, actions, children }: DialogProps) {
+export function Dialog({ title, onClose, cross, shield = 0, big, bar, art, actions, children }: DialogProps) {
   const { tr } = useEnv();
   const card = useRef<HTMLDivElement>(null);
   const opened = useRef(0);
@@ -44,16 +48,21 @@ export function Dialog({ title, onClose, cross, sudden, art, actions, children }
     }
   };
   const onClickCapture = (e: MouseEvent) => {
-    if (sudden && performance.now() - opened.current < 350) e.stopPropagation();
+    // « Immediate » : un toucher à côté de la fenêtre arrive directement ici, et la fermerait
+    if (performance.now() - opened.current < shield) return e.stopImmediatePropagation();
+    // Un bouton disparaît souvent une fois touché. Sa fiche garde le focus : le clavier et le lecteur d'écran ne sont pas perdus.
+    const item = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-card]') : null;
+    if (item) setTimeout(() => { if (item.isConnected && !card.current?.contains(document.activeElement)) item.focus({ preventScroll: true }); });
   };
 
   return (
     <div class="modal" onKeyDown={onKeyDown} onClickCapture={onClickCapture}
       onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
-      <div class="card px" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} ref={card}>
+      <div class={big ? 'card px big' : 'card px'} role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} ref={card}>
         {art}
+        {bar && <div class="card-bar"><h2 id="dialog-title">{title}</h2>{bar}</div>}
         <div class="card-body">
-          <h2 id="dialog-title">{title}</h2>
+          {!bar && <h2 id="dialog-title">{title}</h2>}
           {children}
         </div>
         {actions && <div class="actions">{actions}</div>}

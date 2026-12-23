@@ -21,17 +21,23 @@ export interface Sink {
 }
 /** personnes à l'écran, au plus : par défaut, et pendant un rush sur la plus grande carte */
 const PEOPLE = 40;
-export const MAX_PEOPLE = 75;
+export const MAX_PEOPLE = 100;
 const WALK = 14, FLOOR = 1, WALKERS = 16;
 /** pendant un rush : pas plus rapide, passages plus fréquents */
 const HURRY = 1.6, RUSH = 1.9;
 /** le service qui limite sert moins vite que les gens n'arrivent : sa file s'allonge */
 const SLOW = 1.35;
 
+/** noms des images de marche, rangés par personnage, dos, sens et pas */
+const WALKING = Array.from({ length: WALKERS * 12 }, (_, i) => `p${Math.floor(i / 12)}.${Math.floor(i / 6) % 2}${Math.floor(i / 3) % 2}${i % 3}`), STEP = [0, 1, 0, 2], ON_FLOOR: SpriteOptions = { bias: 1.2 };
+
 type Lane = 'departures' | 'arrivals' | 'apron' | 'coach';
-/** 'line' : attend dans la file du car */
-type Stop = { k: 'go'; to: Pt[] } | { k: 'queue'; service: ServiceId } | { k: 'shop'; id: ShopId } | { k: 'browse' } | { k: 'line' };
+/** 'line' : attend dans la file du car. `near` : déjà au bout de la file, il y prend rang. */
+type Stop = { k: 'go'; to: Pt[] } | { k: 'queue'; service: ServiceId; near?: boolean } | { k: 'shop'; id: ShopId } | { k: 'browse' } | { k: 'line' };
 interface Walker { look: number; x: number; y: number; path: Pt[]; stops: Stop[]; lane: Lane; shop: ShopId | null; wait: number; dist: number; dx: number; dy: number }
+/** file d'un service ; un service traversé dans les deux sens en a deux */
+interface Queue { service: ServiceId; line: Walker[]; timer: number; slots: Pt[]; before: Pt[]; after: Pt[] }
+type Way = 'departures' | 'arrivals';
 interface Pop { x: number; y: number; z: number; text: string; age: number }
 /** étincelles : petite amélioration, palier, petite action réussie */
 interface Burst { at: [number, number, number]; size: 0 | 1 | 2; turn: number; age: number }
@@ -42,7 +48,9 @@ export class Life {
   /** partie visible de la carte : la bulle d'une petite action reste au bord quand celle-ci se passe plus loin */
   view: Rect | null = null;
   private readonly plan: AirportPlan;
-  private readonly queues = new Map<ServiceId, { line: Walker[]; timer: number }>();
+  private readonly queues: Queue[] = [];
+  /** les files réservées à ceux qui arrivent */
+  private readonly back = new Map<ServiceId, Queue>();
   private readonly spawn = { departures: 0, arrivals: 0 };
   private readonly stands: { plan: StandPlan; t: number; owned: boolean; boarded: number }[];
   private readonly road: Road[];
@@ -79,8 +87,11 @@ export class Life {
     this.money = money;
     this.random = random;
     this.plan = PLANS[id];
-    for (const s of Object.keys(this.plan.queues) as ServiceId[]) this.queues.set(s, { line: [], timer: 0 });
-    this.stands = this.plan.stands.map((plan, i) => ({ plan, t: Math.min(PARKED + 2 + i * plan.loop / this.plan.stands.length, leave(plan) - .5), owned: false, boarded: 0 }));
+    const { queues, before, after, back } = this.plan;
+    for (const [service, slots] of Object.entries(queues) as [ServiceId, Pt[]][]) this.queues.push({ service, line: [], timer: 0, slots, before: before?.[service] ?? [], after: after[service] ?? [] });
+    for (const [service, q] of Object.entries(back ?? {}) as [ServiceId, NonNullable<NonNullable<AirportPlan['back']>[ServiceId]>][]) this.back.set(service, { service, line: [], timer: 0, slots: q.line, before: q.before, after: q.after });
+    this.queues.push(...this.back.values());
+    this.stands = this.plan.stands.map((plan, i) => ({ plan, t: Math.min(parked(plan) + 2 + i * plan.loop / this.plan.stands.length, leave(plan) - .5), owned: false, boarded: 0 }));
     this.crowd = this.plan.people ?? PEOPLE;
     this.road = roads(this.plan);
     this.reach = { departures: this.walkTimes('departures'), arrivals: this.walkTimes('arrivals') };
@@ -91,13 +102,15 @@ export class Life {
     this.quiet = true;
     for (let i = 0; i < seconds * 10; i++) this.update(.1, input);
     this.quiet = false;
-    for (const s of this.stands) if (s.owned) s.t = Math.max(PARKED + 2, Math.min(s.t, leave(s.plan) - 2));
+    for (const s of this.stands) if (s.owned) s.t = Math.max(parked(s.plan) + 2, Math.min(s.t, leave(s.plan) - 2));
     this.busy = 0;
     if (this.vip) this.vip.t = VIP_LANDS;
   }
 
-  /** personnes debout dans la file, sans celles qui marchent encore vers elle */
-  queueLength(s: ServiceId): number { return this.queues.get(s)?.line.filter((w) => { const to = w.path.at(-1); return !to || Math.hypot(to[0] - w.x, to[1] - w.y) < 7; }).length ?? 0; }
+  /** personnes debout dans la file (la plus longue des deux, s'il y en a une par sens), sans celles qui marchent encore vers elle */
+  queueLength(s: ServiceId): number { return Math.max(0, ...this.queues.map((q) => (q.service === s ? q.line.filter((w) => { const to = w.path.at(-1); return !to || Math.hypot(to[0] - w.x, to[1] - w.y) < 7; }).length : 0))); }
+  /** la file d'un service, selon le sens de passage */
+  private queue(way: Way, s: ServiceId): Queue { return (way === 'arrivals' && this.back.get(s)) || this.queues.find((q) => q.service === s)!; }
 
   update(dt: number, input: SceneInput): void {
     if (this.input && !this.quiet && !input.reducedMotion) this.cheer(this.input.levels, input.levels);
@@ -112,7 +125,7 @@ export class Life {
     const { flow } = input;
     this.spawnLane('departures', dt, flow.departures);
     this.spawnLane('arrivals', dt, flow.arrivals);
-    for (const [service, q] of this.queues) this.serve(service, q, dt);
+    for (const q of this.queues) this.serve(q, dt);
     for (let i = this.walkers.length - 1; i >= 0; i--) if (!this.walk(this.walkers[i]!, dt)) this.walkers.splice(i, 1);
     this.stands.forEach((s) => this.fly(s, dt));
     const jam = flow.load.baggage === 1 && this.plan.pile ? this.plan.pile.length : 0;
@@ -237,18 +250,19 @@ export class Life {
   private spot(id: ElementId): [number, number, number] | null {
     const { plan } = this, stand = plan.stands.find((s) => s.plane === id);
     if (stand) return [stand.x, stand.y, 24];
-    const at = plan.queues[id as ServiceId]?.[0] ?? plan.shops[id as ShopId] ?? (id === 'baggage' ? plan.pile?.[0] : undefined);
+    const at = id === 'customs' ? plan.center : plan.queues[id as ServiceId]?.[0] ?? plan.shops[id as ShopId] ?? (id === 'baggage' ? plan.pile?.[0] : undefined);
     return at ? [at[0], at[1], 20] : null;
   }
 
   /** secondes entre deux passagers à l'écran : quelques-uns au début, un flot continu ensuite */
-  private interval(perMin: number): number { return 1 / Math.min(.85 * this.crowd / PEOPLE, .2 + .13 * Math.log2(1 + perMin / 6)) / (this.input?.rush ? RUSH : 1); }
+  private interval(perMin: number): number { return 1 / Math.min(this.plan.rate ?? .85 * this.crowd / PEOPLE, .2 + .13 * Math.log2(1 + perMin / 6)) / (this.input?.rush ? RUSH : 1); }
 
   private spawnLane(lane: 'departures' | 'arrivals', dt: number, perMin: number): void {
     if (perMin <= 0) return;
     this.spawn[lane] += dt;
     if (this.spawn[lane] < this.interval(perMin)) return;
-    if (this.walkers.length >= this.most() - 6 || this.full(lane, this.chain(lane)[0]!) || !this.room(lane)) return;
+    // aucun des deux sens ne prend toute la place de l'autre
+    if (this.walkers.length >= this.most() - 6 || this.walkers.filter((w) => w.lane === lane).length > .64 * this.most() || this.full(lane, this.chain(lane)[0]!) || !this.room(lane)) return;
     this.spawn[lane] = 0;
     const { plan } = this;
     if (lane === 'departures') {
@@ -258,17 +272,19 @@ export class Life {
     const stops: Stop[] = this.chain(lane).map((service) => ({ k: 'queue', service })), shop = this.pickShop(lane), bridge = this.pickBridge();
     // avec un couloir, on passe devant les boutiques avant de prendre ses bagages
     if (shop) stops.splice(plan.aisle === undefined ? stops.length : 0, 0, { k: 'shop', id: shop });
-    this.add(lane, bridge?.[0] ?? [this.gateX('in'), -3], [{ k: 'go', to: bridge?.slice(1) ?? plan.after.land ?? [] }, ...stops, { k: 'go', to: plan.street.out }]);
+    this.add(lane, bridge?.[0] ?? [this.gateX('in'), -3], [{ k: 'go', to: bridge?.slice(1) ?? plan.after.land ?? this.foot('in') }, ...stops, { k: 'go', to: plan.street.out }]);
   }
   /** services à file visible d'un circuit */
-  private chain(lane: 'departures' | 'arrivals'): ServiceId[] { return AIRPORTS[this.id][lane].filter((s) => this.queues.has(s)); }
+  private chain(lane: 'departures' | 'arrivals'): ServiceId[] { return AIRPORTS[this.id][lane].filter((s) => this.plan.queues[s]); }
   /** un départ : les services, une boutique peut-être, puis l'avion */
   private journey(chain: ServiceId[]): Stop[] {
     const { plan } = this, x = this.gateX('out'), shop = this.pickShop('departures'), bridge = this.pickBridge();
     const stops: Stop[] = chain.map((service) => ({ k: 'queue', service }));
     if (shop) stops.splice(-1, 0, { k: 'shop', id: shop });
-    return [...stops, { k: 'go', to: bridge ? [...(plan.toBridge ?? []), ...[...bridge].reverse()] : [[x, 1], [x, -3]] }];
+    return [...stops, { k: 'go', to: bridge ? [...(plan.toBridge ?? []), ...[...bridge].reverse()] : plan.foot ? [...(plan.toBridge ?? []), ...this.foot('out').reverse(), [x, -3]] : [[x, 1], [x, -3]] }];
   }
+  /** à pied entre la porte de la piste et le couloir */
+  private foot(way: 'in' | 'out'): Pt[] { const x = this.gateX(way); return (this.plan.foot ?? []).map(([, y]): Pt => [x, y]); }
   private most(): number { return Math.round(this.crowd * (this.input?.rush ? 1.25 : 1)); }
   private gateX(way: 'in' | 'out'): number { const { gateDoor: [a, b], gateIn, gateOut } = this.plan; return (way === 'in' ? gateIn : gateOut) ?? (a + b) / 2; }
   /** passerelle d'un des avions du joueur, ou rien : on passe alors par la piste */
@@ -279,29 +295,36 @@ export class Life {
   private pickShop(lane: 'departures' | 'arrivals'): ShopId | null { return this.random() < .45 ? this.openShop(lane) : null; }
 
   private walkTimes(lane: 'departures' | 'arrivals'): Partial<Record<ServiceId, number>> {
-    const { street, after, before, queues } = this.plan, [first, ...rest] = lane === 'departures' ? street.in : after.land ?? [], times: Partial<Record<ServiceId, number>> = {};
+    const { street, after } = this.plan, [first, ...rest] = lane === 'departures' ? street.in : after.land ?? [], times: Partial<Record<ServiceId, number>> = {};
     let at = first, far = 0;
     const go = (path: Pt[] = []) => { for (const p of path) { if (at) far += Math.hypot(p[0] - at[0], p[1] - at[1]); at = p; } };
     go(rest);
-    for (const s of this.chain(lane)) { go(before?.[s]); go([queues[s]![0]!]); times[s] = far / WALK; go(after[s]); }
+    if (!first) { // pas d'entrée unique : on compte sur les portes d'embarquement les plus proches
+      const { stands } = this.plan, goal = this.queue(lane, this.chain(lane)[0]!).before[0] ?? this.queue(lane, this.chain(lane)[0]!).slots[0]!;
+      far = stands.map(({ bridge }) => { const path = bridge ?? this.foot('in'), [x, y] = path[0]!, way = this.around({ x, y }, [...path.slice(1), goal]); return way.reduce((sum, p, i) => sum + Math.hypot(p[0] - (way[i - 1]?.[0] ?? x), p[1] - (way[i - 1]?.[1] ?? y)), 0); }).reduce((a, b) => a + b, 0) / stands.length * .6;
+      at = goal;
+    }
+    for (const s of this.chain(lane)) { const q = this.queue(lane, s); go(q.before); go([q.slots[0]!]); times[s] = far / WALK; go(q.after); }
     return times;
   }
   /** On n'envoie personne si la file du service qui limite va déborder : les places devant lui, plus ceux qu'il aura servis le temps d'y arriver. */
   private room(lane: 'departures' | 'arrivals'): boolean {
     const each = this.each(lane);
     return this.chain(lane).every((s) => {
-      const { line } = this.queues.get(s)!, coming = this.walkers.filter((w) => line.includes(w) || w.stops.some((q) => q.k === 'queue' && q.service === s)).length;
-      return coming < this.plan.queues[s]!.length - 2 + this.reach[lane][s]! / each;
+      const { line, slots } = this.queue(lane, s), coming = this.walkers.filter((w) => line.includes(w) || (this.queue(this.way(w), s).line === line && w.stops.some((q) => q.k === 'queue' && q.service === s))).length;
+      return coming < slots.length - 3 + this.reach[lane][s]! / each;
     });
   }
   /** secondes entre deux passagers servis là où ça bloque */
   private each(lane: 'departures' | 'arrivals'): number { const { flow } = this.input!; return this.interval(lane === 'arrivals' ? flow.arrivals : flow.departures) * SLOW; }
   /** même calcul entre un service et le suivant, avec ceux qui marchent déjà vers lui */
   private full(lane: 'departures' | 'arrivals', s: ServiceId): boolean {
-    const lines = [...this.queues.values()], here = this.queues.get(s)!.line.length, chain = this.chain(lane), before = chain[chain.indexOf(s) - 1], leg = this.reach[lane][s]! - (before ? this.reach[lane][before]! : 0);
-    const coming = this.walkers.filter((w) => { const next = w.stops.find((q) => q.k === 'queue'); return next?.k === 'queue' && next.service === s && !lines.some((q) => q.line.includes(w)); }).length;
-    return here + coming >= this.plan.queues[s]!.length - 2 + leg / this.each(lane);
+    const { line, slots } = this.queue(lane, s), here = line.length, chain = this.chain(lane), before = chain[chain.indexOf(s) - 1], leg = this.reach[lane][s]! - (before ? this.reach[lane][before]! : 0);
+    const coming = this.walkers.filter((w) => { const next = w.stops.find((q) => q.k === 'queue'); return next?.k === 'queue' && next.service === s && this.queue(this.way(w), s).line === line && !this.queues.some((q) => q.line.includes(w)); }).length;
+    return here + coming >= slots.length - 3 + leg / this.each(lane);
   }
+  /** les touristes du car partent en voyage */
+  private way(w: Walker): Way { return w.lane === 'arrivals' ? 'arrivals' : 'departures'; }
   private openShop(lane: 'departures' | 'arrivals'): ShopId | null {
     const open = this.plan.visits[lane].filter((s) => (this.input?.levels[s] ?? 0) > 0 && !this.walkers.some((w) => w.shop === s));
     return open[Math.floor(this.random() * open.length)] ?? null;
@@ -311,11 +334,11 @@ export class Life {
     this.walkers.push({ look: Math.floor(this.random() * WALKERS), x: at[0], y: at[1], path: [], stops, lane, shop: shop?.k === 'shop' ? shop.id : null, wait: 0, dist: this.random() * 9, dx: 0, dy: 0 });
   }
 
-  private serve(service: ServiceId, q: { line: Walker[]; timer: number }, dt: number): void {
-    const head = q.line[0], slots = this.plan.queues[service]!;
+  private serve(q: Queue, dt: number): void {
+    const head = q.line[0], { service, slots } = q;
     if (!head) { q.timer = 0; return; }
     if (Math.hypot(head.x - slots[0]![0], head.y - slots[0]![1]) > 1) return;
-    const { flow } = this.input!, way = head.lane === 'arrivals' ? 'arrivals' : 'departures', load = flow.load[service] ?? 0;
+    const { flow } = this.input!, way = this.way(head), load = flow.load[service] ?? 0;
     q.timer += dt;
     if (q.timer < this.interval(flow[way]) * (load >= .999 ? SLOW : .3 + .4 * load)) return;
     // la file suivante est pleine : il patiente ici plutôt que de se tenir sur quelqu'un
@@ -323,9 +346,24 @@ export class Life {
     if (next?.k === 'queue' && this.full(way, next.service)) return;
     q.timer = 0;
     q.line.shift();
-    head.path = [...(this.plan.after[service] ?? [])];
+    head.path = this.around(head, q.after);
     // chacun avance d'une place en suivant la file, sans couper au plus court
     q.line.forEach((w, i) => { if (i < slots.length) w.path.push(slots[i]!); });
+  }
+
+  /** Terminal en angle : d'une aile à l'autre, on suit le couloir par ses coudes au lieu de couper à travers le hall. */
+  private around(w: { x: number; y: number }, path: Pt[]): Pt[] {
+    const { bend } = this.plan, out: Pt[] = [];
+    if (!bend) return [...path];
+    const side = ([x, y]: Pt) => (!bend.air(x, y) ? 'town' : y < 50 && x > bend.north[0] ? 'north' : x < 50 && y > bend.west[1] ? 'west' : 'middle');
+    let at: Pt = [w.x, w.y];
+    for (const p of path) {
+      const a = side(at), b = side(p);
+      if (a !== b && a !== 'town' && b !== 'town') { if (a !== 'middle') out.push(bend[a]); if (b !== 'middle') out.push(bend[b]); }
+      out.push(p);
+      at = p;
+    }
+    return out;
   }
 
   /** faux quand le personnage quitte la carte */
@@ -340,13 +378,13 @@ export class Life {
       const to = w.path[0];
       if (!to) {
         w.dx = w.dy = 0;
-        if ([...this.queues.values()].some((q) => q.line.includes(w))) return true;
+        if (this.queues.some((q) => q.line.includes(w))) return true;
         const next = w.stops.shift();
         if (!next) return false;
-        if (next.k === 'go') w.path = [...next.to];
+        if (next.k === 'go') w.path = this.around(w, next.to);
         else if (next.k === 'shop') {
-          const at = this.plan.shops[next.id]!, { aisle, via } = this.plan, way: Pt[] = aisle === undefined ? via?.[next.id] ?? [] : [[at[0], aisle]];
-          w.path = [...way, at];
+          const at = this.plan.shops[next.id]!, { aisle, via } = this.plan, way: Pt[] = via?.[next.id] ?? (aisle === undefined ? [] : [[at[0], aisle]]);
+          w.path = this.around(w, [...way, at]);
           w.stops.unshift({ k: 'browse' }, { k: 'go', to: [...way].reverse() });
         } else if (next.k === 'browse') { w.wait = 2.2; return true; }
         else if (next.k === 'line') {
@@ -360,7 +398,13 @@ export class Life {
           const shop = w.stops.find((s) => s.k === 'shop');
           w.shop = shop?.k === 'shop' ? shop.id : null;
           continue;
-        } else { const { line } = this.queues.get(next.service)!, slots = this.plan.queues[next.service]!; line.push(w); w.path = [...(this.plan.before?.[next.service] ?? []), slots[Math.min(line.length - 1, slots.length - 1)]!]; }
+        } else {
+          const { line, slots, before } = this.queue(this.way(w), next.service);
+          // on prend rang en arrivant, pas de loin : personne n'attend derrière quelqu'un qui marche encore
+          if (!next.near && before.length) { w.stops.unshift({ ...next, near: true }); w.path = this.around(w, before); continue; }
+          line.push(w);
+          w.path = [slots[Math.min(line.length - 1, slots.length - 1)]!];
+        }
         if (!w.path.length) { if (next.k === 'go') continue; return true; }
         continue;
       }
@@ -377,18 +421,18 @@ export class Life {
     const { input } = this, owned = (input!.levels[s.plan.plane] ?? 0) > 0;
     if (owned && !s.owned && !this.quiet) { s.t = 0; s.boarded = 0; }
     s.owned = owned;
-    if (!owned || input!.reducedMotion) { s.t = Math.max(s.t, PARKED + 1); if (owned) s.t = Math.min(s.t, leave(s.plan) - 1); return; }
-    const before = s.t, D = leave(s.plan);
-    // atterrir et repartir demandent la piste : sinon il attend, hors de la carte ou à sa place
-    if (before === 0 || (before < D && before + dt >= D)) {
+    if (!owned || input!.reducedMotion) { s.t = Math.max(s.t, parked(s.plan) + 1); if (owned) s.t = Math.min(s.t, leave(s.plan) - 1); return; }
+    const before = s.t, D = leave(s.plan), { ask, runs } = departure(s.plan), here = parked(s.plan);
+    // atterrir et repartir demandent la piste : sinon il attend, hors de la carte, à sa place ou au point d'arrêt
+    if (before === 0 || (before < ask && before + dt >= ask)) {
       if (dt <= 0 || !this.clear()) return;
-      this.busy = before === 0 ? 6.5 : 6;
+      this.busy = before === 0 ? 6.5 : runs - ask + 1.6;
     }
     s.t += dt;
     if (s.t >= s.plan.loop) { s.t = 0; s.boarded = 0; return; }
-    if (before < PARKED && s.t >= PARKED) this.pop(s.plan.plane, s.plan.x, s.plan.y, 26);
+    if (before < here && s.t >= here) this.pop(s.plan.plane, s.plan.x, s.plan.y, 26);
     // six passagers descendent, puis six montent
-    const n = Math.floor((s.t - PARKED - .8) / .9);
+    const n = Math.floor((s.t - here - .8) / .9);
     if (n > s.boarded && s.boarded < 14 && s.t < D - 3 && !s.plan.bridge) {
       s.boarded++;
       if (this.walkers.length >= this.most() || s.boarded === 7 || s.boarded === 8) return;
@@ -416,9 +460,9 @@ export class Life {
     for (const w of this.walkers) {
       const z = level(plan, w.x, w.y);
       const sx = w.dx - w.dy, sy = w.dx + w.dy, moving = w.dx !== 0 || w.dy !== 0, waiting = !moving && w.lane !== 'apron';
-      const frame = moving ? [0, 1, 0, 2][Math.floor(w.dist / 2.2) & 3]! : 0;
+      const frame = moving ? STEP[Math.floor(w.dist / 2.2) & 3]! : 0;
       out.shadow('foot.sh', w.x, w.y, z, z);
-      out.sprite(`p${w.look}.${sy < -.01 || waiting ? 1 : 0}${sx < -.01 ? 1 : 0}${frame}`, w.x, w.y, z, { bias: 1.2 });
+      out.sprite(WALKING[w.look * 12 + (sy < -.01 || waiting ? 6 : 0) + (sx < -.01 ? 3 : 0) + frame]!, w.x, w.y, z, ON_FLOOR);
     }
     for (const s of plan.staff) {
       const st = stage(s.needs), z = level(plan, ...s.at);
@@ -474,15 +518,16 @@ export class Life {
   }
 
   private drawPlane(out: Sink, s: (typeof this.stands)[number], stage: number): void {
-    const { bridge } = s.plan, D = leave(s.plan);
-    // l'embout de la passerelle s'avance vers la porte de l'avion garé
-    if (bridge) out.sprite('cab', bridge[0]![0] + 5.4 * (1 - (s.owned ? ease((s.t - PARKED) / 1.6) * (1 - ease((s.t - D + 1.8) / 1.6)) : 0)), s.plan.y + 20, 0, { bias: .3 });
+    const { bridge, cabs = bridge ? [{ at: [bridge[0]![0], s.plan.y + 20] as Pt, along: 'x' as const }] : [] } = s.plan, D = leave(s.plan);
+    // les embouts des passerelles s'avancent vers les portes de l'avion garé
+    const away = 5.4 * (1 - (s.owned ? ease((s.t - parked(s.plan)) / 1.6) * (1 - ease((s.t - D + 1.8) / 1.6)) : 0));
+    for (const { at: [x, y], along } of cabs) if (along === 'x') out.sprite('cab', x + away, y, 0, { bias: .3 }); else out.sprite('caby', x, y + away, 0, { bias: .3 });
     const p = s.owned && s.t > 0 && flight(s.t, s.plan, this.plan.runway);
     if (!p) return;
     const yaw = Math.round(p.yaw / (Math.PI / 24)), pitch = yaw ? 0 : Math.max(0, Math.min(3, Math.round(p.pitch * 16))), name = `${s.plan.plane}.${yaw}.${pitch}`;
     // en vol, l'ombre s'écarte de l'avion, du côté opposé au soleil
     out.shadow(`${name}.0.sh`, p.x + p.z * .529, p.y - p.z * .23, 0, 0);
-    out.sprite(`${name}.${p.spin && s.plan.plane !== 'jet' ? Math.floor(this.t * 24) & 1 : 0}`, p.x, p.y, p.z, { livery: stage - 1 + LIVERY_OF[s.plan.plane], plane: true });
+    out.sprite(`${name}.${p.spin && PROPELLERS.has(s.plan.plane) ? Math.floor(this.t * 24) & 1 : 0}`, p.x, p.y, p.z, { livery: stage - 1 + LIVERY_OF[s.plan.plane], plane: true });
   }
 
   private traffic(out: Sink): void {
@@ -497,7 +542,8 @@ export class Life {
   }
 }
 /** hauteur du sol : le plancher du terminal est un peu plus haut que la rue */
-function level({ terminal: { x0, x1, y1 }, wing }: AirportPlan, x: number, y: number): number {
+function level({ terminal: { x0, x1, y1 }, wing, floor }: AirportPlan, x: number, y: number): number {
+  if (floor) return floor(x, y) ? FLOOR : 0;
   return y > 0 && x > x0 && ((x < x1 && y < y1) || (wing && x < wing.x1 && y < wing.y1)) ? FLOOR : 0;
 }
 
@@ -554,29 +600,39 @@ function drive(r: Road, dt: number, random: () => number): void {
   }
 }
 
-/** instant où l'avion est garé, et celui où il repart */
-export const PARKED = 9;
-const LIVERY_OF = { tourism: 0, turboprop: 5, jet: 10, widebody: 10 } as const;
-const leave = (s: StandPlan) => s.loop - 11;
+const LIVERY_OF = { tourism: 0, turboprop: 5, jet: 10, widebody: 15 } as const, PROPELLERS = new Set(['tourism', 'turboprop']);
+/** instant où l'avion est garé */
+export const parked = (s: StandPlan): number => 9 + (s.taxi ?? 0);
+/** Départ : `ask`, l'instant où il lui faut la piste (à sa place, ou au point d'arrêt d'une longue voie) ; `runs`, celui où il s'élance. */
+function departure(s: StandPlan): { ask: number; pushed: number; runs: number } {
+  const D = leave(s), wait = s.hold ? 1 + (s.taxi ?? 0) * .6 : 0, pushed = D + wait + 2.4 + (s.taxi ?? 0) * (s.hold ? .3 : .6);
+  return { ask: D + wait, pushed, runs: pushed + 2 };
+}
+/** instant où il quitte sa place */
+const leave = (s: StandPlan): number => s.loop - 11 - (s.taxi ? 3.4 + s.taxi : 0);
 const ease = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k));
 const mod = (a: number, b: number) => ((a % b) + b) % b;
 
 interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; spin: boolean }
 /** cycle d'un avion : approche, roulage, stationnement, repoussage, décollage */
 export function flight(t: number, s: StandPlan, runway: number): Pose | null {
-  const rad = 16, turn = s.x - rad, quarter = Math.PI / 2, D = leave(s), pose = { z: 0, pitch: 0, spin: true };
+  const yaw = s.yaw ?? Math.PI / 2, rad = s.yaw ? 30 : 16, D = leave(s), { ask, pushed, runs } = departure(s), pose = { z: 0, pitch: 0, spin: true };
+  // la voie part de la piste en virage, puis file tout droit vers la place
+  const from = runway + rad * (1 - Math.cos(yaw)), long = (s.y - from) / Math.sin(yaw), turn = s.x - rad * Math.sin(yaw) - long * Math.cos(yaw), far = s.yaw ? 760 : 560;
   if (t < 5) { const q = t / 5; return { ...pose, x: turn - 460 * (1 - q) ** 1.35, y: runway, z: Math.max(0, 118 * (1 - q * 1.45)), yaw: 0, pitch: q < .69 ? .12 : .12 * Math.max(0, 1 - (q - .69) * 8) }; }
   const arc = (a: number): Pose => ({ ...pose, x: turn + rad * Math.sin(a), y: runway + rad * (1 - Math.cos(a)), yaw: a });
-  const lane = (q: number): Pose => ({ ...pose, x: s.x, y: runway + rad + (s.y - runway - rad) * q, yaw: quarter });
-  if (t < 6.8) return arc(ease((t - 5) / 1.8) * quarter);
-  if (t < PARKED) return lane(ease((t - 6.8) / (PARKED - 6.8)));
+  const lane = (q: number): Pose => ({ ...pose, x: s.x - (1 - q) * long * Math.cos(yaw), y: q === 1 ? s.y : from + (s.y - from) * q, yaw });
+  if (t < 6.8) return arc(ease((t - 5) / 1.8) * yaw);
+  if (t < parked(s)) return lane(ease((t - 6.8) / (parked(s) - 6.8)));
   if (t < D) return { ...lane(1), spin: false };
-  if (t < D + 2.4) return lane(1 - ease((t - D) / 2.4));
-  if (t < D + 4.4) return arc(quarter * (1 - ease((t - D - 2.4) / 2)));
-  const q = (t - D - 4.4) / 5;
+  const stop = s.hold ?? 1;
+  if (t < ask) return lane(1 - (1 - stop) * ease((t - D) / (ask - D - .4)));
+  if (t < pushed) return lane(stop * (1 - ease((t - ask) / (pushed - ask))));
+  if (t < runs) return arc(yaw * (1 - ease((t - pushed) / 2)));
+  const q = (t - runs) / (s.yaw ? 5.8 : 5);
   if (q > 1) return null;
-  const run = q * q * 560;
-  return { ...pose, x: turn + run, y: runway, z: Math.max(0, run - 110) * .4, yaw: 0, pitch: run > 90 ? .2 : 0 };
+  const run = q * q * far, lift = s.yaw ? 150 : 110;
+  return { ...pose, x: turn + run, y: runway, z: Math.max(0, run - lift) * .4, yaw: 0, pitch: run > lift - 20 ? .2 : 0 };
 }
 
 /** L'avion VIP se pose, s'arrête sur la piste devant l'aérogare, et redécolle quand `gone` avance. */

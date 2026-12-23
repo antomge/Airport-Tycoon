@@ -7,7 +7,7 @@ import type { EventKind, GameState } from './types.ts';
 const MODULO = 2_147_483_647;
 /** La graine vit dans la partie : même partie, mêmes actions. */
 export function roll(s: GameState): [value: number, next: GameState] {
-  const seed = (s.seed * 48_271) % MODULO || 1;
+  const seed = (Math.abs(s.seed) * 48_271) % MODULO || 1;
   return [seed / MODULO, { ...s, seed }];
 }
 

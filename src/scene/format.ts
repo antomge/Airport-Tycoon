@@ -1,4 +1,4 @@
-import type { AirportId, ElementId } from '../sim/types.ts';
+import type { AirportId, ElementId, LiveryId, StyleId } from '../sim/types.ts';
 
 /**
  * Format des images fabriquées par art/bake.ts et lues par la scène.
@@ -34,5 +34,7 @@ export interface Manifest {
   atlas: string;
   sprites: Record<string, SpriteRect>;
   livery: { main: number; band: number; count: number };
+  /** décorations : rampes à échanger dans la table de couleurs, [de, vers, de, vers…] */
+  decor: { style: Record<StyleId, number[]>; livery: Record<LiveryId, number[]> };
   maps: Record<AirportId, MapArt>;
 }

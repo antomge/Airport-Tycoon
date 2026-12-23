@@ -3,6 +3,7 @@ import { FIRST_EVENT, RUSH_BOOST } from '../content/events.ts';
 import { BOOST_FACTOR } from '../content/market.ts';
 import { airportOf, computeFlow } from './economy.ts';
 import { perk, takeOffOpen, wingsAhead } from './envol.ts';
+import { missionOf } from './goals.ts';
 import type { AirportId, GameState, OfflineReport } from './types.ts';
 
 /** Absence payée au maximum, en secondes. */
@@ -79,10 +80,13 @@ export function takeOff(s: GameState): GameState | null {
   const gain = wingsAhead(s);
   if (!takeOffOpen(s) || gain < 1) return null;
   const { cash, airport, earnedHere, event, nextEvent, rush, earnedRun } = createState(s.lastSeen), up = { ...s, wings: s.wings + gain }, helper = perk(up, 'team');
+  // Argent et passagers se comptaient à l'échelle de l'international : ces missions seraient sans fin ici.
+  // D'autres les remplacent, et celles qui étaient finies sont payées.
+  const stuck = s.missions.filter((m) => m.kind === 'earn' || (m.kind === 'pax' && !missionOf(s, m).ready));
+  const owed = stuck.reduce((sum, m) => sum + (missionOf(s, m).ready ? m.miles : 0), 0);
   return {
     ...up, airport, earnedHere, event, nextEvent, rush, earnedRun, cash: cash * perk(up, 'cash'),
     levels: startLevels(airport, perk(up, 'levels')), team: { services: helper, shops: helper, runway: helper },
-    // une mission d'argent visait les revenus d'avant : elle serait sans fin ici
-    missions: s.missions.filter((m) => m.kind !== 'earn'), stats: { ...s.stats, takeoffs: s.stats.takeoffs + 1 },
+    miles: s.miles + owed, missions: s.missions.filter((m) => !stuck.includes(m)), stats: { ...s.stats, takeoffs: s.stats.takeoffs + 1 },
   };
 }

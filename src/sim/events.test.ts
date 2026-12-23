@@ -22,7 +22,7 @@ describe('récompenses', () => {
       expect(eventCash(s, kind)).toBeCloseTo(cash, 9);
       expect(done.kind).toBe(kind);
       expect(done.cash).toBeCloseTo(cash, 9);
-      expect(done.state).toEqual({ ...s, event: null, cash: 100 + done.cash, earnedHere: done.cash, earnedTotal: done.cash, rush });
+      expect(done.state).toEqual({ ...s, event: null, cash: 100 + done.cash, earnedHere: done.cash, earnedTotal: done.cash, earnedRun: done.cash, rush, stats: { ...s.stats, [kind]: 1 } });
     }
   });
 
@@ -88,10 +88,11 @@ describe('le temps qui passe', () => {
   });
 
   test('tout argent reçu compte aussi dans les revenus cumulés, une seule fois', () => {
-    let s = state({ airport: 'regional', team: everyone, earnedHere: 7, earnedTotal: 50 });
+    let s = state({ airport: 'regional', team: everyone, earnedHere: 7, earnedTotal: 50, earnedRun: 20 });
     for (let i = 0; i < 400; i++) { s = play(s, 5); if (i % 2) s = collect(s)?.state ?? s; }
     expect(s.earnedHere - 7).toBeCloseTo(s.cash - 100, 6);
     expect(s.earnedTotal - 50).toBeCloseTo(s.cash - 100, 6);
+    expect(s.earnedRun - 20).toBeCloseTo(s.cash - 100, 6);
   });
 
   test('durée nulle, négative ou illisible : rien ne change', () => {
@@ -153,7 +154,7 @@ describe('apparitions', () => {
   });
 
   test('n’importe quelle graine et n’importe quel compteur donnent une partie qui avance', () => {
-    for (const seed of [0, 1, 0.5, 2_147_483_646, 2_147_483_647, 1e300, Number.MAX_VALUE, NaN]) for (const nextEvent of [0, 1e-300, 1e300, NaN]) {
+    for (const seed of [0, 1, 0.5, -7, 2_147_483_646, 2_147_483_647, 1e300, Number.MAX_VALUE, NaN]) for (const nextEvent of [0, 1e-300, 1e300, NaN]) {
       const after = play(state({ seed, nextEvent, event: { kind: 'bag', left: 0 } }), 3600);
       expect(after.playedSec).toBeCloseTo(3600, 6);
       expect(after.cash).toBeCloseTo(100 + 106 * 60, 4);

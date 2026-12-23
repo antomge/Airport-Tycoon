@@ -15,6 +15,11 @@ export function Icon({ name, size = 32 }: { name: string; size?: 32 | 48 | 96 })
   );
 }
 
+/** Un gain en grand : de l'argent, ou des Ailes. */
+export function Prize({ label, value, note, icon = 'coin', tone }: { label: string; value: string; note?: string; icon?: string; tone?: 'wings' }) {
+  return <p class="prize px" data-tone={tone}><Icon name={icon} /><span><small>{label}</small><b>{value}</b>{note && <small>{note}</small>}</span></p>;
+}
+
 interface ButtonProps {
   tone?: 'sun' | 'plain' | 'danger';
   onClick(): void;

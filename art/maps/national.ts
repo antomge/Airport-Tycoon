@@ -1,14 +1,15 @@
 import { PLANS } from '../../src/scene/routes.ts';
+import { A, tone } from '../decor.ts';
 import { hash, M, Model, ramp, S, type Tex } from '../engine.ts';
 import { G, grass, planksX, runway, slab, tiles } from '../ground.ts';
 import { azure, bridge, pearl } from '../kit.ts';
 import { C, mod, P, r } from '../props.ts';
 
 const { abs, PI, cos, sin, atan2, floor, hypot } = Math;
-const blue = azure.r, deep = ramp('#2b5fb8'), lawn = ramp('#7cc566'), lawnL = ramp('#89cf6f'), paveA = ramp('#e9e6df'), paveB = ramp('#dedbd5'), stripe = ramp('#a9cbf5');
-const hallA = ramp('#eef2f7'), hallB = ramp('#e2e8f0'), loungeA = ramp('#a9c8f4'), loungeB = ramp('#9dbef0'), terraA = ramp('#f0dfc6'), terraB = ramp('#e8d3b5'), coolA = ramp('#d3e6f3'), coolB = ramp('#c5dcee');
+const blue = azure.r, deep = tone('deep', '#2b5fb8'), lawn = ramp('#7cc566'), lawnL = ramp('#89cf6f'), paveA = ramp('#e9e6df'), paveB = ramp('#dedbd5'), stripe = tone('soft', '#a9cbf5');
+const hallA = ramp('#eef2f7'), hallB = ramp('#e2e8f0'), loungeA = tone('floor', '#a9c8f4'), loungeB = tone('floorB', '#9dbef0'), terraA = ramp('#f0dfc6'), terraB = ramp('#e8d3b5'), coolA = tone('floor', '#d3e6f3'), coolB = tone('floorB', '#c5dcee');
 /** verre de l'aérogare : bleu le jour, bleu clair la nuit */
-const pale = ramp('#a9def4', { glow: '#7fb6ee' }), paleL = ramp('#d5f1fb', { glow: '#b9dcff' });
+const pale = tone('tint', '#a9def4', '#7fb6ee'), paleL = tone('tintL', '#d5f1fb', '#b9dcff');
 const lit = ramp('#8fb4d8', { glow: '#ffd68c' }), dim = ramp('#86aacf', { glow: '#3a4a78' }), flowerbed = ['#ff6d57', '#ffc93a', '#ff9fb0', '#ffffff'].map((c) => ramp(c));
 
 /** Aéroport national : long terminal de verre bleu, quatre places dont deux à passerelle, grande tour, boulevard et ville au loin. */
@@ -83,7 +84,7 @@ export function national(): Model {
     let from = x0;
     for (const [a, b] of [[g0, g1], [50, 62], [128, 140]] as const) { // porte de la piste, puis les deux passerelles
       m.box(from, 0, 0, a, 3, wall, back);
-      m.box(a, 0, 20, b, 3, wall, M('#3f8cf0', { tex: (x, _y, z, _nx, ny) => ny > .9 && z > 21.5 && z < 23 && x > a + 1 && x < b - 1 ? r.white : ny > .9 && z > 25 ? pane(x - x0 - 3, z) : undefined }));
+      m.box(a, 0, 20, b, 3, wall, A('main', '#3f8cf0', { tex: (x, _y, z, _nx, ny) => ny > .9 && z > 21.5 && z < 23 && x > a + 1 && x < b - 1 ? r.white : ny > .9 && z > 25 ? pane(x - x0 - 3, z) : undefined }));
       from = b;
     }
     m.box(from, 0, 0, wing.x1, 3, wall, back);
@@ -108,7 +109,7 @@ export function national(): Model {
   // grand portail
   m.at(0, 0, 0, () => {
     for (const x of [d0 - 3, d1]) m.box(x, y1 - 3, 0, x + 3, y1 + 1, 24, azure);
-    m.box(d0 - 5, y1 - 4, 24, d1 + 5, y1 + 2, 30, M('#3f8cf0', { glow: '#4f97f5', tex: (x, _y, z, _nx, ny, nz) => nz > .9 ? r.white : ny > .9 && z > 25.4 && z < 28.6 && x > d0 - 2 && x < d1 + 2 && mod(x - d0 + 2, 3.3) < 2.4 ? r.white : undefined }));
+    m.box(d0 - 5, y1 - 4, 24, d1 + 5, y1 + 2, 30, A('main', '#3f8cf0', { glow: '#4f97f5', tex: (x, _y, z, _nx, ny, nz) => nz > .9 ? r.white : ny > .9 && z > 25.4 && z < 28.6 && x > d0 - 2 && x < d1 + 2 && mod(x - d0 + 2, 3.3) < 2.4 ? r.white : undefined }));
     m.lamp(7, 94, 18, 50, [210, 230, 255], .9);
   });
   for (const [x, y] of [[-115, 82], [-60, 83], [-10, 83], [26, 83], [60, 83], [62, 40], [-57, 40], [165, 38]] as const) m.at(x, y, 1, P.plant);
@@ -118,7 +119,7 @@ export function national(): Model {
   for (const s of plan.stands) if (s.bridge) m.at(s.bridge[0]![0], 0, 0, (q) => bridge(q, s.y + 17));
   tower(m, -160, 32);
   // hangars bleus
-  for (const [x, y] of [[-268, -232], [-206, -232]] as const) m.at(x, y, 0, (q) => q.cyl('x', 0, 2, 26, -25, 25, M('#4b93e6', { tex: (a, b, z, nx) => nx > .9 ? (abs(b) < 19 && z < 20 ? (mod(b, 9.5) < 1 ? S(r.steel, -1) : r.steel) : r.white) : mod(a, 7) < 1 ? S(C.blue.r, -1) : z > 24 ? r.glassL : undefined })));
+  for (const [x, y] of [[-268, -232], [-206, -232]] as const) m.at(x, y, 0, (q) => q.cyl('x', 0, 2, 26, -25, 25, A('main', '#4b93e6', { tex: (a, b, z, nx) => nx > .9 ? (abs(b) < 19 && z < 20 ? (mod(b, 9.5) < 1 ? S(r.steel, -1) : r.steel) : r.white) : mod(a, 7) < 1 ? S(tone('main', '#4b93e6'), -1) : z > 24 ? r.glassL : undefined })));
   m.at(-70, -149.5, 0, (q) => { q.box(-.6, -.6, 0, .6, .6, 17, C.dark); q.cyl('x', 0, 16, 2.4, .6, 4.6, C.coral); q.cyl('x', 0, 16, 2, 4.6, 8, C.white); q.cyl('x', 0, 16, 1.6, 8, 11, C.coral); });
   city(m);
   surroundings(m);
@@ -186,7 +187,7 @@ function surroundings(m: Model): void {
   at(-184, 98, (q) => {
     q.cyl('z', 0, 0, 13, 0, 1.6, pearl); q.cyl('z', 0, 0, 11, 1.6, 2.6, M('#5cb85f', { hl: 0, tex: (a, b) => hash(floor(a / 1.6), floor(b / 1.6)) > .5 ? flowerbed[floor(atan2(b, a) + 4) % 4] : undefined })); q.ext('z', oct(4), 2.6, 12, pearl);
     q.ext('y', [[-9, 12], [-5, 12], [13, 25], [-11, 19]], -.8, .8, azure);
-    for (const s of [-1, 1]) q.ext('z', [[12, 0], [-11, s], [-13, s * 12]], 19.6, 21, M('#6aa9f7'));
+    for (const s of [-1, 1]) q.ext('z', [[12, 0], [-11, s], [-13, s * 12]], 19.6, 21, A('main', '#6aa9f7'));
     q.lamp(0, 8, 12, 26, [170, 210, 255], .8);
   });
   // station de navette urbaine, d'où l'on repart

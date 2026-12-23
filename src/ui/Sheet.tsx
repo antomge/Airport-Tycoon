@@ -12,6 +12,8 @@ import { nextUp } from './gain.ts';
 import { Row, type Was } from './Row.tsx';
 import { TAB_OF, isListTab, isLocked, type ListTab, type TabId } from './tabs.ts';
 import { TeamRow } from './TeamRow.tsx';
+import { WING_BONUS } from '../content/envol.ts';
+import { Flight } from './Flight.tsx';
 
 export interface Picked { id: ElementId; n: number; fromMap: boolean }
 
@@ -22,10 +24,12 @@ interface SheetProps {
   onPick(id: ElementId): void;
   onShow(id: ElementId): void;
   onBought(id: ElementId, before: number, after: number, was: Was): void;
+  /** le joueur veut s'envoler : il reste à confirmer */
+  onFly(): void;
 }
 
-export function Sheet({ tab, pick, list, onPick, onShow, onBought }: SheetProps) {
-  const { airport, tr } = useEnv();
+export function Sheet({ tab, pick, list, onPick, onShow, onBought, onFly }: SheetProps) {
+  const { store, airport, tr } = useEnv(), { locked } = useShown(store, (v) => ({ locked: isLocked(tab, v.state) }))!;
   return (
     <section class="sheet" data-part="sheet" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
       <div class="sheet-in" key={`${airport}-${tab}`}>
@@ -44,7 +48,7 @@ export function Sheet({ tab, pick, list, onPick, onShow, onBought }: SheetProps)
             </ul>
             <Stats />
           </>
-        ) : isLocked(tab, airport) ? <Locked tab={tab} /> : <Team />}
+        ) : locked ? <Locked tab={tab} /> : tab === 'flight' ? <Flight onFly={onFly} /> : <Team />}
       </div>
     </section>
   );
@@ -130,17 +134,19 @@ function Stats() {
   );
 }
 
-/** Ce qu'on trouvera ici plus tard, et à partir d'où quand on le sait. */
+/** Ce qu'on trouvera ici plus tard, et à partir d'où. */
 function Locked({ tab }: { tab: 'team' | 'flight' }) {
-  const { tr } = useEnv(), from = tab === 'team' && Object.values(AIRPORTS).find((a) => a.team);
+  const { store, tr } = useEnv(), from = Object.values(AIRPORTS).find((a) => (tab === 'team' ? a.team : a.takeOff))!;
+  // après un Envol, les Ailes offrent déjà une équipe : elle travaille avant de pouvoir progresser
+  const { hired } = useShown(store, ({ state }) => ({ hired: Object.values(state.team).some((level) => level > 0) }))!;
   return (
     <div class="locked">
       <span class="tile px"><Icon name={tab} size={48} /></span>
       <div>
         <h2>{tr(`${tab}.title`)}</h2>
-        <span class="tag px"><i class="padlock" aria-hidden="true" />{from ? tr('locked.from', { name: tr(`the.${from.id}`) }) : tr('locked.tag')}</span>
+        <span class="tag px"><i class="padlock" aria-hidden="true" />{tr('locked.from', { name: tr(`the.${from.id}`) })}</span>
       </div>
-      <p>{tr(`${tab}.text`)}</p>
+      <p>{tab === 'team' ? tr(hired ? 'team.ready' : 'team.text') : tr('flight.text', { n: Math.round(WING_BONUS * 100) })}</p>
     </div>
   );
 }

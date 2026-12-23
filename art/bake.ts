@@ -5,19 +5,22 @@ import type { AirportId, ElementId } from '../src/sim/types.ts';
 import { PLANS, type AirportPlan, type StandPlan } from '../src/scene/routes.ts';
 import { EMPTY, LIGHT_MAX, LUT_WIDTH, OBJECT, SHADED, type Manifest, type MapArt, type PatchRect, type Rect, type SpriteRect } from '../src/scene/format.ts';
 import { ISO, M, Model, ORDER, ramp, rampCount, render, sprite, SUN, table, type Render, type Sprite } from './engine.ts';
+import { swaps } from './decor.ts';
 import { iconFiles } from './icons.ts';
 import { aerodrome } from './maps/aerodrome.ts';
+import { international } from './maps/international.ts';
 import { national } from './maps/national.ts';
 import { regional } from './maps/regional.ts';
 import { GLYPH_NAMES, glyph, person, type Look, type PersonSprites } from './people.ts';
 import { LIVERY, plane, PLANES, vip, type PlaneSpec } from './planes.ts';
+import { turned } from './kit.ts';
 import { png } from './png.ts';
 import { C, CAR, P, r } from './props.ts';
 import { STAGES } from './stages.ts';
 
 /** Fabrique public/art à partir des modèles. Ne refait rien si les sources n'ont pas changé. */
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/art');
-export const MODELS: Record<AirportId, () => Model> = { aerodrome, regional, national, international: national };
+export const MODELS: Record<AirportId, () => Model> = { aerodrome, regional, national, international };
 
 function sourcesHash(): string {
   const files = [...fs.readdirSync(path.join(ROOT, 'art'), { recursive: true }).map((f) => path.join(ROOT, 'art', String(f))), path.join(ROOT, 'src/scene/routes.ts'), path.join(ROOT, 'src/scene/format.ts')]
@@ -70,18 +73,19 @@ function pack(rects: Rect[], width: number): number {
 
 const mapDepth = (z: number) => (z + 4) * 2;
 
-/** zone de l'écran qu'un ensemble de solides peut changer : volume, ombre et lumière */
-function reach(m: Model, from: number, lightsFrom: number, map: AirportPlan['map']): Rect {
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  const see = (sx: number, sy: number, r = 2) => { x0 = Math.min(x0, sx - r); x1 = Math.max(x1, sx + r); y0 = Math.min(y0, sy - r); y1 = Math.max(y1, sy + r); };
-  for (const { bb } of m.p.slice(from)) for (let c = 0; c < 8; c++) {
-    const x = bb[c & 1 ? 3 : 0], y = bb[c & 2 ? 4 : 1], z = bb[c & 4 ? 5 : 2];
-    see(...ISO.p(x, y, z));
-    see(...ISO.p(x - SUN[0] / SUN[2] * z, y - SUN[1] / SUN[2] * z, 0));
+/** Zone de l'écran que des solides ajoutés peuvent changer : volume, ombre et lumière de chacun. Le reste n'est pas recalculé. */
+function reach(m: Model, from: number, lightsFrom: number, map: AirportPlan['map']): { zone: Rect; mask: Uint8Array } {
+  const parts: [x0: number, y0: number, x1: number, y1: number][] = [], part = (pts: [number, number][], r: number) => { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); parts.push([Math.floor(Math.min(...xs) - r + map.ox), Math.floor(Math.min(...ys) - r + map.oy), Math.ceil(Math.max(...xs) + r + map.ox), Math.ceil(Math.max(...ys) + r + map.oy)]); };
+  for (const { bb } of m.p.slice(from)) {
+    const pts = Array.from({ length: 8 }, (_, c) => [bb[c & 1 ? 3 : 0], bb[c & 2 ? 4 : 1], bb[c & 4 ? 5 : 2]] as const);
+    part([...pts.map((p) => ISO.p(...p)), ...pts.map(([x, y, z]) => ISO.p(x - SUN[0] / SUN[2] * z, y - SUN[1] / SUN[2] * z, 0))], 3);
   }
-  for (const [x, y, z, r] of m.lights.slice(lightsFrom)) see(...ISO.p(x, y, z), r * 1.5);
-  x0 = Math.max(0, Math.floor(x0 + map.ox)); y0 = Math.max(0, Math.floor(y0 + map.oy));
-  return { x: x0, y: y0, w: Math.min(map.w, Math.ceil(x1 + map.ox)) - x0, h: Math.min(map.h, Math.ceil(y1 + map.oy)) - y0 };
+  for (const [x, y, z, r] of m.lights.slice(lightsFrom)) part([ISO.p(x, y, z)], r * 1.5);
+  const edge = (i: 0 | 1 | 2 | 3, f: (...n: number[]) => number) => f(...parts.map((p) => p[i]));
+  const x0 = Math.max(0, edge(0, Math.min)), y0 = Math.max(0, edge(1, Math.min)), zone = { x: x0, y: y0, w: Math.min(map.w, edge(2, Math.max)) - x0, h: Math.min(map.h, edge(3, Math.max)) - y0 }, mask = new Uint8Array(zone.w * zone.h);
+  // deux pixels de plus autour, pour que les contours soient justes : 1 = voisin, 2 = peut changer
+  for (const [wide, value] of [[2, 1], [0, 2]] as const) for (const [a, b, c, d] of parts) for (let y = Math.max(0, b - wide - y0); y < Math.min(zone.h, d + wide - y0); y++) mask.fill(value, y * zone.w + Math.max(0, Math.min(zone.w, a - wide - x0)), y * zone.w + Math.max(0, Math.min(zone.w, c + wide - x0)));
+  return { zone, mask };
 }
 
 export interface Patch { sheet: Sheet; at: Rect; changed: number }
@@ -89,12 +93,15 @@ export interface Patch { sheet: Sheet; at: Rect; changed: number }
 export function bakePatch(id: AirportId, base: Render, el: ElementId, stage: number): Patch {
   const { map } = PLANS[id], m = MODELS[id](), solids = m.p.length, lights = m.lights.length;
   STAGES[id][el]!(m, stage);
-  const zone = reach(m, solids, lights, map), r = render(m, ISO, zone.w, zone.h, map.ox - zone.x, map.oy - zone.y);
+  const { zone, mask } = reach(m, solids, lights, map), r = render(m, ISO, zone.w, zone.h, map.ox - zone.x, map.oy - zone.y, { mask, base: { render: base, x: zone.x, y: zone.y, solids, lights } });
   const s = new Sheet(zone.w, zone.h);
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, changed = 0;
   for (let y = 0; y < zone.h; y++) for (let x = 0; x < zone.w; x++) {
-    const i = y * zone.w + x, b = (y + zone.y) * map.w + x + zone.x, object = r.z[i]! > base.z[b]! + .3;
+    const i = y * zone.w + x, b = (y + zone.y) * map.w + x + zone.x;
+    if (mask[i] !== 2) continue;
+    const object = r.z[i]! > base.z[b]! + .3;
     const other = object || r.code[i] !== base.code[b] || r.sh[i] !== base.sh[b];
+    if (!other && r.L[i * 3] === base.L[b * 3] && r.L[i * 3 + 1] === base.L[b * 3 + 1] && r.L[i * 3 + 2] === base.L[b * 3 + 2]) continue;
     const l = [0, 1, 2].map((q) => (object ? r.L[i * 3 + q]! : Math.max(0, r.L[i * 3 + q]! - base.L[b * 3 + q]!)));
     if (!other && l.every((v) => v < .02)) continue;
     if (other) { s.put(x, y, r.code[i]!, (object ? OBJECT : 0) | (r.sh[i] ? SHADED : 0), mapDepth(r.z[i]!)); changed++; }
@@ -157,7 +164,7 @@ const YAWS = 48;
 const quarter = Math.PI / 2;
 export const STAFF: Look[] = [
   { bag: false, top: '#1fb3a7' }, { bag: false, vest: true, cap: '#ffc93a', top: '#ff8a4d' }, { bag: false, top: '#35435f', cap: '#ff6d57' },
-  { bag: false, top: '#35435f', cap: '#35435f' }, { bag: false, top: '#f8f6f1' },
+  { bag: false, top: '#35435f', cap: '#35435f' }, { bag: false, top: '#f8f6f1' }, { bag: false, top: '#f8f6f1', cap: '#f8f6f1' },
 ];
 export const WALKERS = 16;
 
@@ -166,7 +173,9 @@ function sprites(): Record<string, Sprite> {
   const model = (f: (m: Model) => void) => { const m = new Model(); f(m); return m; };
   for (const [name, spec] of Object.entries(PLANES) as [string, PlaneSpec][]) for (let f = 0; f < (spec.low ? 1 : 2); f++) { // deux images pour les hélices, une pour les réacteurs
     const m = plane(spec, f * Math.PI / 4), size = Math.ceil(Math.max(spec.L, spec.span) * .75 + 24);
-    for (let y = 0; y <= YAWS / 4; y++) for (let p = 0; p < (y ? 1 : 4); p++) out[`${name}.${y}.${p}.${f}`] = sprite(m, { yaw: y * 2 * Math.PI / YAWS, pitch: p / 16, size });
+    // un avion ne tourne pas plus que la direction de ses places
+    const most = Math.round(Math.max(...Object.values(PLANS).flatMap((p) => p.stands.filter((s) => s.plane === name).map((s) => s.yaw ?? quarter))) / (2 * Math.PI) * YAWS);
+    for (let y = 0; y <= most; y++) for (let p = 0; p < (y ? 1 : 4); p++) out[`${name}.${y}.${p}.${f}`] = sprite(m, { yaw: y * 2 * Math.PI / YAWS, pitch: p / 16, size });
   }
   ['#ff6d57', '#f8f6f1', '#4b93e6', '#ffc93a'].forEach((c, i) => [0, 1].forEach((d) => { out[`car${i}.${d}`] = sprite(CAR.car(c), { yaw: d * Math.PI, size: 26 }); }));
   const gold = vip();
@@ -174,6 +183,7 @@ function sprites(): Record<string, Sprite> {
   out['coach.0'] = sprite(CAR.coach(), { size: 46 });
   [false, true].forEach((long, i) => { out[`shuttle${i}.0`] = sprite(CAR.shuttle(long), { size: 44 }); });
   out.cab = sprite(model(cab), { size: 30 });
+  out.caby = sprite(model((m) => turned(m, 0, 0, 0, cab)), { size: 30 });
   [0, 1].forEach((d) => { out[`bus.${d}`] = sprite(CAR.bus(), { yaw: d * Math.PI, size: 42 }); });
   [CAR.tug(), CAR.cart(0), CAR.cart(1)].forEach((m, i) => [0, 1, 2, 3].forEach((d) => { out[`train${i}.${d}`] = sprite(m, { yaw: d * quarter, size: 20 }); }));
   ['#ff6d57', '#4b93e6', '#ffc93a', '#8c5bb5', '#ad7446', '#1fb3a7'].forEach((c, i) => { out[`bag${i}`] = sprite(model((m) => P.suitcase(m, M(c))), { size: 12 }); });
@@ -278,9 +288,9 @@ export function bakeAll(): void {
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.rmSync(path.join(OUT, f));
   stamp = hash.slice(0, 8);
   for (const [name, data] of Object.entries(iconFiles())) fs.writeFileSync(path.join(OUT, 'icons', `${name}.png`), data);
-  const maps = { aerodrome: bakeMap('aerodrome'), regional: bakeMap('regional'), national: bakeMap('national'), international: bakeMap('international') }, { atlas, rects } = bakeSprites(), lut = bakeLut();
+  const maps = { aerodrome: bakeMap('aerodrome'), regional: bakeMap('regional'), national: bakeMap('national'), international: bakeMap('international') }, { atlas, rects } = bakeSprites(), decor = swaps(), lut = bakeLut();
   if (rampCount() * 5 >= EMPTY) throw new Error('Trop de couleurs pour le format des images');
-  const manifest: Manifest = { hash, lut, atlas, sprites: rects, livery: LIVERY, maps };
+  const manifest: Manifest = { hash, lut, atlas, sprites: rects, livery: LIVERY, decor, maps };
   fs.writeFileSync(file, JSON.stringify(manifest));
   console.log(`Images fabriquées en ${((Date.now() - t0) / 1000).toFixed(1)} s (${rampCount()} rampes, ${Object.keys(rects).length} sprites).`);
 }

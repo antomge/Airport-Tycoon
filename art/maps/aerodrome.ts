@@ -1,7 +1,10 @@
 import { PLANS } from '../../src/scene/routes.ts';
+import { A, tone } from '../decor.ts';
 import { hash, M, Model, S, type Tex } from '../engine.ts';
 import { field, G, grass, lot, planksX, runway, slab, tiles } from '../ground.ts';
 import { C, CAR, mod, P, r } from '../props.ts';
+
+const teal = A('main', '#1fb3a7'), glass = tone('tint', '#a9def4', '#ffd68c'), glassL = tone('tintL', '#d5f1fb', '#ffe6ad');
 
 /** Aérodrome de campagne : petit bâtiment en bois et turquoise au milieu des champs. */
 export function aerodrome(): Model {
@@ -40,7 +43,7 @@ export function aerodrome(): Model {
     return planksX(x);
   } })));
 
-  const win = (u: number, z: number, a: number, b: number) => u < a || u > b || z < 6 || z > 15 ? (z < 3.4 ? C.teal.r : mod(z, 4) < 1 ? S(C.cream.r, -1) : undefined) : mod(u - a, 10) < 1.4 ? r.white : mod(u + z, 17) < 3 ? r.glassL : r.glass;
+  const win = (u: number, z: number, a: number, b: number) => u < a || u > b || z < 6 || z > 15 ? (z < 3.4 ? teal.r : mod(z, 4) < 1 ? S(C.cream.r, -1) : undefined) : mod(u - a, 10) < 1.4 ? r.white : mod(u + z, 17) < 3 ? glassL : glass;
   const side = (a: number, b: number): Tex => (x, y, z, nx, ny) => ny > .9 ? win(x, z, a, b) : nx > .9 ? win(y, z, 8, y1 - 6) : undefined;
   m.at(0, 0, 0, () => {
     const back = M('#f3e7d0', { tex: side(x0 + 5, x1 - 4) });
@@ -48,16 +51,16 @@ export function aerodrome(): Model {
     m.box(g1, 0, 0, x1, 3, wall, back);
     m.box(g0, 0, 15, g1, 3, wall, C.wood);
     m.box(x0, 3, 0, x0 + 3, y1, wall, back);
-    m.box(x0 - 1, -1, wall, x1 + 1, 4, wall + 2, C.teal);
-    m.box(x0 - 1, 4, wall, x0 + 4, y1 + 1, wall + 2, C.teal);
+    m.box(x0 - 1, -1, wall, x1 + 1, 4, wall + 2, teal);
+    m.box(x0 - 1, 4, wall, x0 + 4, y1 + 1, wall + 2, teal);
   });
   m.at(0, 0, 0, () => {
     const low = M('#e0a468', { tex: (x, y, _z, nx) => mod(nx > .9 ? y : x, 4) < 1 ? S(C.wood.r, -1) : undefined });
     m.box(x0 + 3, y1 - 2, 0, d0 - 2, y1, 6, low);
     m.box(d1 + 2, y1 - 2, 0, x1, y1, 6, low);
     m.box(x1 - 2, 3, 0, x1, y1 - 2, 6, low);
-    for (const x of [d0 - 2, d1]) m.box(x, y1 - 3, 0, x + 2, y1 + 1, 17, C.teal);
-    m.box(d0 - 2, y1 - 3, 17, d1 + 2, y1 + 1, 21, M('#1fb3a7', { tex: (x, _y, z, _nx, ny) => ny > .9 && z > 18 && z < 20 && x > d0 + 1 && x < d1 - 1 && mod(x, 3) < 2 ? r.white : undefined }));
+    for (const x of [d0 - 2, d1]) m.box(x, y1 - 3, 0, x + 2, y1 + 1, 17, teal);
+    m.box(d0 - 2, y1 - 3, 17, d1 + 2, y1 + 1, 21, A('main', '#1fb3a7', { tex: (x, _y, z, _nx, ny) => ny > .9 && z > 18 && z < 20 && x > d0 + 1 && x < d1 - 1 && mod(x, 3) < 2 ? r.white : undefined }));
   });
   m.lamp(20, 30, 16, 40);
 
@@ -67,7 +70,7 @@ export function aerodrome(): Model {
     for (const z of [10, 21]) { q.box(-6, 5, z, 6.4, 6.4, z + 1.2, C.wood); q.box(5, -6, z, 6.4, 6.4, z + 1.2, C.wood); }
     q.box(-8, -8, 34, 8.4, 8.4, 36, C.wood);
     q.box(-7, -7, 36, 7.4, 7.4, 45, M('#a9def4', { glow: '#bfe6ff', tex: (x, y, z, nx) => mod((nx > .9 ? y : x) + 7, 5) < 1 || z < 37.4 ? r.white : z > 42 ? r.glassL : undefined }));
-    q.ext('x', [[-9.5, 45], [9.8, 45], [0, 52]], -9.5, 9.8, C.teal);
+    q.ext('x', [[-9.5, 45], [9.8, 45], [0, 52]], -9.5, 9.8, teal);
     q.lamp(0, 0, 40, 28, [150, 200, 255], .8);
   });
   // hangar

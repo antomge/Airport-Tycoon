@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { computeFlow } from '../sim/index.ts';
+import { computeFlow, takeOffAdvised } from '../sim/index.ts';
+import type { AirportId } from '../sim/types.ts';
 import { fakePlatform } from './fake.ts';
 import { createStore } from './store.ts';
 import { arrival } from './trial.ts';
 
-const open = async (platform: ReturnType<typeof fakePlatform>['platform'], airport: 'national' | 'regional') => {
+const open = async (platform: ReturnType<typeof fakePlatform>['platform'], airport: AirportId) => {
   const store = createStore(platform, (now) => arrival(airport, now));
   await store.start();
   return store;
@@ -17,6 +18,13 @@ describe('version d’essai', () => {
     expect(state.team.services).toBeGreaterThan(0);
     expect(computeFlow(state).income).toBeGreaterThan(0);
     expect(store.buy('checkin')).toBe(true);
+  });
+  it('à l’international, l’Envol et la boutique s’essaient tout de suite', async () => {
+    const store = await open(fakePlatform().platform, 'international');
+    expect(store.useBoost('double')).not.toBeNull();
+    expect(takeOffAdvised(store.get().state)).toBe(true);
+    expect(store.takeOff()).toBeGreaterThan(0);
+    expect(store.get().state.airport).toBe('aerodrome');
   });
   it('reprend la partie d’essai déjà commencée', async () => {
     const { platform } = fakePlatform(), first = await open(platform, 'national');

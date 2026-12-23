@@ -1,5 +1,5 @@
 import type { ElementId } from '../sim/types.ts';
-import { LIGHT_MAX, type Manifest, type MapArt, type SpriteRect } from './format.ts';
+import { LIGHT_MAX, LUT_WIDTH, type Manifest, type MapArt, type SpriteRect } from './format.ts';
 import type { Sink, SpriteOptions } from './actors.ts';
 
 /**
@@ -129,7 +129,9 @@ class Batch {
   n = 0;
   push(x: number, y: number, r: SpriteRect, z: number, bias: number, alpha: number, livery: number, plane: number): void {
     if ((this.n + 1) * STRIDE > this.data.length) { const more = new Float32Array(this.data.length * 2); more.set(this.data); this.data = more; }
-    this.data.set([x + r.ox, y + r.oy, r.w, r.h, r.x, r.y, z, bias, alpha, livery, plane], this.n++ * STRIDE);
+    // une centaine d'appels par image : on écrit case par case, sans tableau intermédiaire
+    const d = this.data, i = this.n++ * STRIDE;
+    d[i] = x + r.ox; d[i + 1] = y + r.oy; d[i + 2] = r.w; d[i + 3] = r.h; d[i + 4] = r.x; d[i + 5] = r.y; d[i + 6] = z; d[i + 7] = bias; d[i + 8] = alpha; d[i + 9] = livery; d[i + 10] = plane;
   }
 }
 
@@ -147,6 +149,8 @@ export class Renderer implements Sink {
   private mask!: Target;
   private moving!: Target;
   private color!: Target;
+  /** table de couleurs d'origine, relue une fois : on la recopie avec les rampes échangées */
+  private readonly palette: { px: Uint8Array; h: number };
   private readonly shadows = new Batch();
   private readonly sprites = new Batch();
 
@@ -172,12 +176,29 @@ export class Renderer implements Sink {
       gl.vertexAttribPointer(i, size!, gl.FLOAT, false, STRIDE * 4, offset! * 4);
       gl.vertexAttribDivisor(i, 1);
     });
+    this.palette = this.read(tex.lut);
     this.still = [this.target(art.w, art.h, 2, false), this.target(art.w, art.h, 2, false)];
     this.resize(1, 1);
     gl.disable(gl.BLEND);
     gl.disable(gl.DITHER);
     const error = gl.getError();
     if (error && error !== gl.CONTEXT_LOST_WEBGL) throw new Error(`WebGL : erreur ${error}`);
+  }
+
+  private read(lut: WebGLTexture): { px: Uint8Array; h: number } {
+    const { gl } = this, rows = Object.values(this.manifest.decor).flatMap((d) => Object.values(d)).flat().reduce((a, b) => Math.max(a, b), 0), h = (Math.floor((rows * 5 + 4) / LUT_WIDTH) + 1) * 6, px = new Uint8Array(LUT_WIDTH * h * 4), frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, lut, 0);
+    gl.readPixels(0, 0, LUT_WIDTH, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.deleteFramebuffer(frame);
+    return { px, h };
+  }
+  /** Repeint les avions et le terminal : chaque rampe à remplacer prend les couleurs d'une autre, à toute heure. Aucun coût ensuite. */
+  dress(swaps: readonly number[]): void {
+    const { gl, palette: { px, h } } = this, next = px.slice(), at = (code: number, row: number) => ((Math.floor(code / LUT_WIDTH) * 6 + row) * LUT_WIDTH + code % LUT_WIDTH) * 4;
+    for (let i = 0; i < swaps.length; i += 2) for (let tone = 0; tone < 5; tone++) for (let row = 0; row < 6; row++) { const from = at(swaps[i + 1]! * 5 + tone, row); next.set(px.subarray(from, from + 4), at(swaps[i]! * 5 + tone, row)); }
+    gl.bindTexture(gl.TEXTURE_2D, this.tex.lut);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LUT_WIDTH, h, gl.RGBA, gl.UNSIGNED_BYTE, next);
   }
 
   private texture(): WebGLTexture {
@@ -261,14 +282,11 @@ export class Renderer implements Sink {
 
   sprite(name: string, x: number, y: number, z: number, o: SpriteOptions = {}): void {
     const r = this.manifest.sprites[name];
-    if (r) this.sprites.push(...this.anchor(x, y, z), r, z, o.bias ?? 0, o.alpha ?? 1, o.livery ?? 0, o.plane ? 1 : 0);
+    if (r) this.sprites.push(Math.round(x - y + this.art.ox), Math.round((x + y) / 2 - z + this.art.oy), r, z, o.bias ?? 0, o.alpha ?? 1, o.livery ?? 0, o.plane ? 1 : 0);
   }
   shadow(name: string, x: number, y: number, z: number, base: number): void {
     const r = this.manifest.sprites[name];
-    if (r) this.shadows.push(...this.anchor(x, y, z), r, base, 0, 1, 0, 0);
-  }
-  private anchor(x: number, y: number, z: number): [number, number] {
-    return [Math.round(x - y + this.art.ox), Math.round((x + y) / 2 - z + this.art.oy)];
+    if (r) this.shadows.push(Math.round(x - y + this.art.ox), Math.round((x + y) / 2 - z + this.art.oy), r, base, 0, 1, 0, 0);
   }
 
   private batch(b: Batch, p: Program, to: Target, x: number, y: number): void {

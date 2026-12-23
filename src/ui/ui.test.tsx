@@ -1,61 +1,26 @@
 // @vitest-environment happy-dom
 import { act } from 'preact/test-utils';
-import { render } from 'preact';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
 import { EVENTS, RUSH_BOOST } from '../content/events.ts';
 import { t } from '../content/i18n.ts';
+import { BOOST_FACTOR } from '../content/market.ts';
 import { TEAM } from '../content/team.ts';
 import { computeFlow, costOf, createState, eventCash, gainOf, teamCost, teamGain } from '../sim/index.ts';
-import type { AirportId, ElementId, EventKind, GameState, TeamId } from '../sim/types.ts';
-import { mountUI } from './App.tsx';
-import { demoStore, type DemoOptions, type DemoStore } from './demoStore.ts';
+import type { ElementId, EventKind, GameState, TeamId } from '../sim/types.ts';
+import type { DemoStore } from './demoStore.ts';
 import { brief, rate } from './format.ts';
 import { nextUp } from './gain.ts';
 import { GUIDE, GUIDE_END, guideCue, guideStep } from './guide.ts';
+import { levels, RICH, setup } from './harness.ts';
 import { HOLD_EVERY_MS, HOLD_WAIT_MS } from './hold.ts';
 import { iconSize } from './layout.ts';
 
-const RICH = 1e30;
-let root: HTMLElement;
-
-function mount(o: DemoOptions = {}) {
-  const store = demoStore({ ...o, state: { tutorialStep: GUIDE_END, ...o.state } });
-  const onFocus = vi.fn<(id: ElementId) => void>(), onInsets = vi.fn();
-  let ui = { select: (_: ElementId) => {}, collect: () => {} };
-  act(() => { ui = mountUI(root, store, { base: './', onFocus, onInsets }); });
-  return { store, onFocus, onInsets, ui };
-}
-const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
-/** la dernière annonce faite au lecteur d'écran */
-const news = () => all('[aria-live]').at(-1)!.textContent;
-const buyButton = (id: ElementId) => $(`[data-guide="buy-${id}"]`);
-/** un vrai toucher se termine par un clic dont `detail` vaut 1 ; le clavier envoie 0 */
-const click = (el: Element, detail = 1) => act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })); });
-const pointer = (el: Element, type: string) =>
-  act(() => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, pointerId: 1 })); });
-const key = (el: Element, k: string, more: KeyboardEventInit = {}) =>
-  act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more })); });
-const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
-const patch = (store: DemoStore, p: Partial<GameState>) => act(() => store.patch(p));
+const { mount, unmount, page, $, all, dialog, actions, news, buyButton, click, pointer, key, wait, patch } = setup();
 const level = (store: DemoStore, id: ElementId) => store.get().state.levels[id] ?? 0;
-const levels = (airport: AirportId, n: number) =>
-  Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, n])) as GameState['levels'];
 
 /** un vrai goulot : les bagages traitent trois fois moins de monde que le reste */
 const JAMMED: GameState['levels'] = { checkin: 4, baggage: 1, gate: 3, vending: 0, tourism: 3 };
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  root = document.createElement('div');
-  document.body.append(root);
-});
-afterEach(() => {
-  act(() => render(null, root));
-  root.remove();
-  vi.useRealTimers();
-});
 
 describe('acheter', () => {
   test('toucher le bouton appelle store.buy une fois', () => {
@@ -273,8 +238,8 @@ describe('fiches', () => {
           return all('.row').map((r) => r.dataset.row);
         });
         expect(seen.sort()).toEqual(AIRPORTS[airport].elements.map((e) => e.id).sort());
-        expect(root.textContent).not.toMatch(/undefined|NaN|\{\w+\}/);
-        act(() => render(null, root));
+        expect(page().textContent).not.toMatch(/undefined|NaN|\{\w+\}/);
+        unmount();
       }
     }
   });
@@ -284,8 +249,9 @@ describe('fiches', () => {
     click($('#tab-team'));
     expect($('.sheet').textContent).toContain(t('fr', 'team.text'));
     expect($('.tag').textContent).toContain('l’aéroport régional');
-    click($('.wings'));
-    expect($('.sheet').textContent).toContain(t('fr', 'flight.text'));
+    click($('.wings-pill'));
+    expect($('.sheet').textContent).toContain('repartir de l’aérodrome avec des Ailes');
+    expect($('.tag').textContent).toContain('l’aéroport international');
   });
 
   test('onglets au clavier', () => {
@@ -300,9 +266,6 @@ describe('fiches', () => {
 });
 
 describe('fenêtres', () => {
-  const dialog = () => root.querySelector<HTMLElement>('[role=dialog]');
-  const actions = () => all('.actions .btn');
-
   test('retour après absence : le bilan se ferme par le bouton ou Échap', () => {
     const { store } = mount({ offline: { awaySec: 99_999, countedSec: 28_800, cash: 1.24e6, pax: 12_000.7, flights: 31.9, capped: true } });
     expect(dialog()!.textContent).toMatch(/\+1,24\sM\$/);
@@ -376,13 +339,28 @@ describe('fenêtres', () => {
     expect(actions()).toHaveLength(1);
   });
 
-  test('fin de l’étape : s’ouvre seule quand l’objectif est atteint en jouant, et le jeu continue', () => {
+  test('du national à l’international : ses nouveautés, dont l’Envol, et son accueil', () => {
     const { goal, goalServiceLevel } = AIRPORTS.national;
-    const state = { airport: 'national' as const, levels: levels('national', goalServiceLevel), earnedHere: goal * 0.999, playedSec: 5000 };
-    const { store } = mount({ state });
+    const { store } = mount({ state: { airport: 'national', levels: levels('national', goalServiceLevel), earnedHere: goal } });
+    expect($('.goal').textContent).toContain('Aéroport international');
+    click($('.goal'));
+    for (const id of ['customs', 'dutyfree', 'restaurant', 'widebody'] as const) expect($('.news').textContent).toContain(t('fr', `name.${id}`));
+    expect($('.news').textContent).toContain(t('fr', 'flight.title'));
+    click(actions()[1]!);
+    expect(store.get().state.airport).toBe('international');
+    expect(dialog()!.textContent).toContain('Voici ton aéroport international');
+    click(actions()[0]!);
+    expect($('.goal').textContent).toContain('Grand hub');
+    expect($('#tab-flight').dataset.locked).toBeUndefined();
+  });
+
+  const { goal: LAST, goalServiceLevel: LAST_LEVEL } = AIRPORTS.international;
+  const last = { airport: 'international' as const, levels: levels('international', LAST_LEVEL), playedSec: 5000 };
+  test('fin du contenu : s’ouvre seule quand l’objectif est atteint en jouant, et le jeu continue', () => {
+    const { store } = mount({ state: { ...last, earnedHere: LAST * 0.999 } });
     expect(dialog()).toBeNull();
-    patch(store, { earnedHere: goal, playedSec: 5000.1 });
-    expect(dialog()!.textContent).toContain('L’aéroport international arrive bientôt');
+    patch(store, { earnedHere: LAST, playedSec: 5000.1 });
+    expect(dialog()!.textContent).toContain('Le grand hub arrive bientôt');
     wait(400);
     click(actions()[0]!);
     expect(dialog()).toBeNull();
@@ -391,12 +369,21 @@ describe('fenêtres', () => {
     click(buyButton('checkin'));
   });
 
-  test('fin de l’étape : une partie rechargée déjà finie n’ouvre rien', () => {
-    const { goal, goalServiceLevel } = AIRPORTS.national;
+  test('fin du contenu : une partie rechargée déjà finie n’ouvre rien', () => {
     const { store } = mount();
-    patch(store, { airport: 'national', levels: levels('national', goalServiceLevel), earnedHere: goal, playedSec: 9000 });
+    patch(store, { ...last, earnedHere: LAST, playedSec: 9000 });
     expect(dialog()).toBeNull();
     expect($('.goal').textContent).toContain('Objectif atteint');
+  });
+
+  test.each([['en cours', LAST / 2], ['atteint', LAST]])('fin du contenu, objectif %s : propose l’Envol et y conduit', (_, earnedHere) => {
+    mount({ state: { ...last, earnedHere } });
+    click($('.goal'));
+    expect(dialog()!.textContent).toContain('Le grand hub arrive bientôt');
+    const go = actions().find((b) => b.textContent === t('fr', 'end.fly'))!;
+    click(go);
+    expect(dialog()).toBeNull();
+    expect($('#tab-flight').getAttribute('aria-selected')).toBe('true');
   });
 
   test('autre onglet : bloque le jeu jusqu’à « Jouer ici »', async () => {
@@ -442,12 +429,12 @@ describe('fenêtres', () => {
           expect(!!row.querySelector('.row-main .wait'), `${airport} ${spread} ${row.dataset.row}`).toBe(!!row.querySelector('.buy[data-idle]'));
         }
         // un seul nom dans la phrase du haut : son bouton annonce un gain. Plusieurs : chacun dit qu'il est à égalité.
-        const steps = nextUp(store.get()), rows = steps.map((id) => root.querySelector(`[data-row="${id}"]`)).filter((r) => r !== null);
+        const steps = nextUp(store.get()), rows = steps.map((id) => page().querySelector(`[data-row="${id}"]`)).filter((r) => r !== null);
         for (const r of rows) {
           if (steps.length === 1) expect(r.querySelector('.buy[data-idle]')).toBeNull();
           else expect(r.querySelector('.wait')!.textContent).toMatch(/^À égalité/);
         }
-        act(() => render(null, root));
+        unmount();
       }
     }
   });
@@ -491,6 +478,7 @@ describe('fenêtres', () => {
     const spy = vi.spyOn(store, 'reset');
     click($('.gear'));
     click($('.card .link'));
+    for (const lost of ['Ailes', 'Miles', 'succès', 'décorations']) expect(dialog()!.textContent).toContain(lost);
     click($('.actions .danger'));
     expect(spy).not.toHaveBeenCalled();
     click($('.actions .danger'));
@@ -599,8 +587,8 @@ describe('équipe', () => {
 });
 
 describe('petites actions', () => {
-  const action = () => root.querySelector<HTMLElement>('button.act');
-  const won = () => root.querySelector<HTMLElement>('.act.won');
+  const action = () => page().querySelector<HTMLElement>('button.act');
+  const won = () => page().querySelector<HTMLElement>('.act.won');
   const event = (kind: EventKind, left = EVENTS[kind].stays) => ({ kind, left });
 
   test('rien sans action ; sinon un bouton avec son nom et sa récompense', () => {
@@ -624,7 +612,7 @@ describe('petites actions', () => {
     expect(won()!.textContent).toContain(`+${brief(cash, 'fr')}`);
     expect(news()).toContain(`+${brief(cash, 'fr')}`);
     wait(3000);
-    expect(root.querySelector('.act')).toBeNull();
+    expect(page().querySelector('.act')).toBeNull();
   });
 
   test('touchée sur la carte : la même confirmation', () => {
@@ -644,13 +632,13 @@ describe('petites actions', () => {
     expect(store.get().state.cash).toBe(0);
     expect(news()).toBe(said);
     wait(1000);
-    expect(root.querySelector('.act')).toBeNull();
+    expect(page().querySelector('.act')).toBeNull();
   });
 
   test('aucun bouton pendant une fenêtre ; il revient après', () => {
     const { store, ui } = mount({ state: { event: event('vip') } });
     click($('.gear'));
-    expect(root.querySelector('.act')).toBeNull();
+    expect(page().querySelector('.act')).toBeNull();
     act(() => ui.collect());
     expect(store.get().state.event).not.toBeNull();
     key($('[role=dialog]'), 'Escape');
@@ -671,7 +659,7 @@ describe('petites actions', () => {
   test('le temps qui reste s’écrit une fois par seconde, pas à chaque battement', () => {
     const { store } = mount({ state: { event: event('vip', 20), rush: 20 } });
     const watch = new MutationObserver(() => {});
-    watch.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    watch.observe(page(), { subtree: true, childList: true, attributes: true, characterData: true });
     for (let i = 1; i <= 30; i++) patch(store, { event: event('vip', 20 - i / 10), rush: 20 - i / 10 });
     // trois secondes, deux écritures par seconde : la barre et le compte à rebours
     expect(watch.takeRecords().length).toBeLessThanOrEqual(8);
@@ -694,14 +682,47 @@ describe('petites actions', () => {
     patch(store, { rush: 23.4 });
     expect($('.cash .rush').textContent).toMatch(/24\ss$/);
     patch(store, { rush: 0 });
-    expect(root.querySelector('.cash .rush')).toBeNull();
+    expect(page().querySelector('.cash .rush')).toBeNull();
     expect(cash()).toContain(rate(income, 'fr'));
+  });
+});
+
+describe('boost', () => {
+  const cash = () => $('.cash .purse').textContent!, badge = () => page().querySelector('.cash .rush')?.textContent ?? null;
+  test('le revenu du haut est multiplié, avec le temps qui reste en heures, minutes ou secondes', () => {
+    const { store } = mount({ state: { boost: 7200 } }), { income } = store.get().flow;
+    expect(cash()).toContain(rate(income * BOOST_FACTOR, 'fr'));
+    expect(badge()).toMatch(new RegExp(`^×${BOOST_FACTOR}\\s*2\\sh$`));
+    for (const [boost, text] of [[7140, /1\sh\s59$/], [3660, /1\sh\s01$/], [2700, /45\smin$/], [60, /60\ss$/], [9.2, /10\ss$/]] as const) {
+      patch(store, { boost });
+      expect(badge(), String(boost)).toMatch(text);
+    }
+    patch(store, { boost: 0 });
+    expect(badge()).toBeNull();
+    expect(cash()).toContain(rate(income, 'fr'));
+  });
+
+  test('avec un rush en plus : les deux se multiplient, et le temps est celui du premier qui s’arrête', () => {
+    const { store } = mount({ state: { boost: 3600 * 5, rush: 24 } }), { income } = store.get().flow, both = BOOST_FACTOR * RUSH_BOOST;
+    expect(cash()).toContain(rate(income * both, 'fr'));
+    expect(badge()).toMatch(new RegExp(`^×${both}\\s*24\\ss$`));
+    patch(store, { rush: 0 });
+    expect(badge()).toMatch(new RegExp(`^×${BOOST_FACTOR}\\s*5\\sh$`));
+    patch(store, { rush: 30, boost: 12 });
+    expect(badge()).toMatch(new RegExp(`^×${both}\\s*12\\ss$`));
+  });
+
+  test('un long boost ne se réécrit qu’une fois par minute', () => {
+    const { store } = mount({ state: { boost: 7000 } }), watch = new MutationObserver(() => {});
+    watch.observe(page(), { subtree: true, childList: true, attributes: true, characterData: true });
+    for (let i = 1; i <= 100; i++) patch(store, { boost: 7000 - i / 10 });
+    expect(watch.takeRecords().length).toBeLessThanOrEqual(1);
   });
 });
 
 describe('prise en main', () => {
   const start = (s: Partial<GameState> = {}) => mount({ state: { tutorialStep: 0, ...s } });
-  const bubble = () => root.querySelector<HTMLElement>('.bubble');
+  const bubble = () => page().querySelector<HTMLElement>('.bubble');
   const step = (store: DemoStore) => store.get().state.tutorialStep;
 
   test('avance quand l’action est faite, dans l’ordre utile au joueur, jusqu’au bout', () => {
@@ -795,7 +816,7 @@ describe('prise en main', () => {
     const { store } = start({ tutorialStep: GUIDE.goal, cash: 0 });
     click($('.goal'));
     expect(step(store)).toBe(GUIDE.slow);
-    act(() => render(null, root));
+    unmount();
     const early = start({ tutorialStep: GUIDE.checkin });
     click($('.goal'));
     expect(step(early.store)).toBe(GUIDE.checkin);
@@ -822,7 +843,7 @@ describe('prise en main', () => {
         const cue = guideCue(store.get(), at, tab)!;
         expect($(`[data-guide="${cue.target}"]`), `${at} ${tab}`).not.toBeNull();
       }
-      act(() => render(null, root));
+      unmount();
     }
   });
 });
@@ -831,7 +852,7 @@ describe('fluidité', () => {
   test('un battement de la partie ne touche qu’au compteur, pas aux fiches', () => {
     const { store } = mount({ state: { cash: 5e8, earnedHere: 10 } });
     const touched = new Set<string>(), watch = new MutationObserver(() => {});
-    watch.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    watch.observe(page(), { subtree: true, childList: true, attributes: true, characterData: true });
     for (let i = 1; i <= 20; i++) patch(store, { cash: 5e8 + i * 1e6, playedSec: i / 10 });
     for (const m of watch.takeRecords()) {
       const el = m.target instanceof Element ? m.target : m.target.parentElement!;
@@ -843,7 +864,7 @@ describe('fluidité', () => {
   test('si le montant affiché ne change pas, rien n’est écrit', () => {
     const { store } = mount({ state: { cash: 5e8 } });
     const watch = new MutationObserver(() => {});
-    watch.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    watch.observe(page(), { subtree: true, childList: true, attributes: true, characterData: true });
     for (let i = 1; i <= 20; i++) patch(store, { cash: 5e8 + i, playedSec: i / 10 });
     expect(watch.takeRecords()).toHaveLength(0);
   });

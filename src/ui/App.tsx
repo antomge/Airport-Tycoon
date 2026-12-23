@@ -1,18 +1,21 @@
 /** Toute l'interface du jeu, posée au-dessus de la carte. */
 import '@fontsource-variable/lexend';
 import './styles.css';
+import './goals.css';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Store } from '../app/types.ts';
-import { elementName, shortName, t, type Key } from '../content/i18n.ts';
+import { elementName, shortName, t, tn, type Key } from '../content/i18n.ts';
 import type { Insets } from '../scene/types.ts';
-import { airportOf, milestone } from '../sim/index.ts';
+import { airportOf, milestone, takeOffAdvised } from '../sim/index.ts';
 import type { ElementId } from '../sim/types.ts';
 import { Action } from './Action.tsx';
 import { EnvContext, useShown, type Env } from './env.ts';
-import { money, rate } from './format.ts';
+import { FlownScreen, FlyScreen } from './Flight.tsx';
+import { count, money, rate } from './format.ts';
 import { goalOf } from './goal.ts';
-import { GUIDE, GUIDE_END, guideStep } from './guide.ts';
+import { GoalsScreen } from './Goals.tsx';
+import { GUIDE, GUIDE_DONE, GUIDE_END, guideStep } from './guide.ts';
 import { Guide } from './Guide.tsx';
 import { Hud, incomeOf } from './Hud.tsx';
 import { measureInsets, pixelVars, sameInsets } from './layout.ts';
@@ -46,20 +49,25 @@ export function mountUI(root: HTMLElement, store: Store, o: UIOptions): Remote {
 }
 
 const ANNOUNCE_MS = 10_000;
-/** `goal` est ouvert par le joueur ; `finale` s'ouvre toute seule quand l'objectif final est atteint */
-type Screen = 'settings' | 'goal' | 'finale' | 'moved';
+/** `goal` est ouvert par le joueur ; `finale` s'ouvre toute seule quand l'objectif final est atteint ; `goals` : missions, succès et Boutique ; `fly` demande de confirmer l'Envol */
+type Screen = 'settings' | 'goal' | 'finale' | 'moved' | 'goals' | 'fly' | 'flown';
 
 function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: Store; remote: Remote }) {
   // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
   const view = useShown(store, (v) => ({
     airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v), savedStep: v.state.tutorialStep,
+    advised: takeOffAdvised(v.state),
   }))!;
-  const { airport, step } = view, { lang } = view.settings;
+  const { airport, step, advised } = view, { lang } = view.settings;
   const calm = view.settings.reducedMotion; // au premier lancement, ce réglage suit celui de l'appareil
   const [tab, setTab] = useState<TabId>('services');
   const [pick, setPick] = useState<Picked | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [warned, setWarned] = useState(false);
+  /** Ailes du dernier Envol, pour l'arrivée */
+  const [gained, setGained] = useState(0);
+  /** le conseil de s'envoler a été vu dans l'onglet : son repère se tait jusqu'au prochain */
+  const [seen, setSeen] = useState(false);
   const [dpr, setDpr] = useState(window.devicePixelRatio || 1);
   const root = useRef<HTMLDivElement>(null), list = useRef<HTMLUListElement>(null);
   const news = useRef<HTMLDivElement>(null), purse = useRef<HTMLSpanElement>(null);
@@ -68,6 +76,7 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
     store, lang, airport,
     say: (text) => { if (news.current) news.current.textContent = text; },
     tr: (key: Key, vars) => t(lang, key, vars),
+    trn: (key, n, vars) => tn(lang, key, n, { n: count(Math.floor(n), lang), ...vars }),
     nameOf: (id) => elementName(lang, airport, id),
     shortOf: (id) => shortName(lang, airport, id),
     icon: (name) => `${base}art/icons/${name}.png`,
@@ -147,6 +156,14 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
   // La prise en main avance dès que l'action est faite, même dans un autre ordre.
   useEffect(() => { if (step !== view.savedStep) store.setTutorialStep(step); }, [step, view.savedStep]);
 
+  useEffect(() => {
+    if (!advised) setSeen(false);
+    else if (tab === 'flight') {
+      setSeen(true);
+      if (step === GUIDE.flight) store.setTutorialStep(GUIDE_DONE);
+    }
+  }, [advised, tab, step]);
+
   const bought = (id: ElementId, from: number, to: number, was: Was) => {
     const name = env.nameOf(id), boost = 2 ** (milestone(to) - milestone(from));
     if (from === 0) env.say(env.tr('buy.opened', { name }));
@@ -165,8 +182,11 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
     : screen === 'settings' ? <SettingsScreen key="settings" onClose={close} onReset={() => { close(); openTab('services'); }} />
     : screen === 'goal' || screen === 'finale' ? (
       <GoalScreen key="goal" sudden={screen === 'finale'} onClose={close}
-        onMoved={() => { openTab('services'); setScreen('moved'); }} />
+        onMoved={() => { openTab('services'); setScreen('moved'); }} onFlight={() => { close(); openTab('flight'); }} />
     )
+    : screen === 'goals' ? <GoalsScreen key="goals" onClose={close} />
+    : screen === 'fly' ? <FlyScreen key="fly" onClose={close} onFlown={(gain) => { setGained(gain); openTab('services'); setScreen('flown'); }} />
+    : screen === 'flown' ? <FlownScreen key="flown" gain={gained} onClose={close} />
     : screen === 'moved' ? <MovedScreen key="moved" onClose={close} />
     : null;
 
@@ -177,7 +197,9 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
     if (busy) return;
     const el = origin.current;
     origin.current = null;
-    if (el instanceof HTMLElement && el.isConnected) el.focus({ preventScroll: true });
+    // après un Envol, le bouton d'origine n'existe plus : l'onglet ouvert prend sa place
+    const back = el?.isConnected ? el : el && document.getElementById(`tab-${tab}`);
+    if (back instanceof HTMLElement) back.focus({ preventScroll: true });
   }, [busy]);
 
   return (
@@ -185,20 +207,24 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
       <div class="ui" ref={root} style={pixelVars(dpr)} data-calm={calm || undefined}>
         <div class="stage" inert={busy}>
           <Hud purse={purse} onSettings={() => setScreen('settings')} onWings={() => openTab('flight')}
+            onMiles={() => {
+              setScreen('goals');
+              if (step === GUIDE.goals) store.setTutorialStep(GUIDE.goals + 1);
+            }}
             onGoal={() => {
               setScreen('goal');
               if (step === GUIDE.goal) store.setTutorialStep(GUIDE.goal + 1);
             }} />
           <Action remote={remote} busy={busy} />
-          <Sheet tab={tab} pick={pick} list={list} onBought={bought}
+          <Sheet tab={tab} pick={pick} list={list} onBought={bought} onFly={() => setScreen('fly')}
             onPick={(id) => {
               if (pick?.id === id) return setPick(null);
               show(id, false);
               onFocus(id);
             }}
             onShow={(id) => { show(id, true); onFocus(id); }} />
-          <Nav tab={tab} onTab={openTab} />
-          {!busy && step < GUIDE_END && (
+          <Nav tab={tab} seen={seen} onTab={openTab} />
+          {!busy && step < GUIDE_DONE && (
             <Guide tab={tab} step={step} calm={calm} onSkip={() => store.setTutorialStep(GUIDE_END)} onOk={() => store.setTutorialStep(step + 1)} />
           )}
         </div>

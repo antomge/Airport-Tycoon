@@ -126,7 +126,7 @@ test("'max' sur un service s'arrête quand une autre étape limite le circuit", 
 test("'max' : le plus petit nombre de niveaux qui donne tout le gain possible, équipe comprise", () => {
   let seed = 7;
   const pick = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
-  for (const airport of ['regional', 'national'] as const) for (let i = 0; i < 60; i++) {
+  for (const airport of ['regional', 'national', 'international'] as const) for (let i = 0; i < 60; i++) {
     const { elements } = AIRPORTS[airport], about = 1 + pick(120);
     const s = state({}, elements[0]!.baseCost * 10 ** (1 + pick(9)), {
       airport, team: { services: pick(9), shops: pick(9), runway: pick(9) },
@@ -214,7 +214,7 @@ test('le conseil dit toujours vrai : améliorer tout ce qu’il nomme rapporte, 
     })),
   }));
   for (let i = 0; i < 6000; i++) {
-    const { air, services } = airs[i % 3]!, team = { services: dice(4), shops: 0, runway: dice(4) };
+    const { air, services } = airs[i % airs.length]!, team = { services: dice(4), shops: 0, runway: dice(4) };
     // tous autour d'un même débit, pour tomber souvent sur des égalités
     const goal = services[dice(services.length)]!.at[dice(120)]!;
     const levels: GameState['levels'] = Object.fromEntries(air.elements.map((e) => [e.id, e.family === 'plane' ? 1 + dice(120) : 0]));

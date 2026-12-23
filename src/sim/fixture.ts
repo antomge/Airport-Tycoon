@@ -2,9 +2,11 @@
 import { afterEach, beforeEach } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
 import { EVENTS } from '../content/events.ts';
+import { AWARDS } from '../content/goals.ts';
+import { DECORS } from '../content/market.ts';
 import { TEAM } from '../content/team.ts';
-import { computeFlow, createState, isTeam, playBot } from './index.ts';
-import type { AirportDef, AirportId, BotOptions, BuyId, GameState } from './index.ts';
+import { buyDecor, claimDaily, claimMission, claimStar, computeFlow, createState, isTeam, owns, playBot, refill, useBoost } from './index.ts';
+import type { AirportDef, AirportId, AwardId, BotOptions, BuyId, DecorId, GameState } from './index.ts';
 
 /** Au départ : 6 passagers par minute au départ, 8 à l'arrivée, 106 $ par minute. */
 const TEST_AIRPORT: AirportDef = {
@@ -20,12 +22,12 @@ const TEST_AIRPORT: AirportDef = {
   ],
 };
 
-/** Remplace l'aérodrome et le régional (le même, avec une équipe), les responsables et les petites actions, le temps de chaque test. */
+/** Remplace l'aérodrome et le régional (le même, avec une équipe et l'Envol), les responsables et les petites actions, le temps de chaque test. */
 export function useRoundNumbers(): void {
   const real = [{ ...AIRPORTS }, { ...TEAM }, { ...EVENTS }] as const;
   beforeEach(() => {
     AIRPORTS.aerodrome = TEST_AIRPORT;
-    AIRPORTS.regional = { ...TEST_AIRPORT, id: 'regional', next: 'national', team: true };
+    AIRPORTS.regional = { ...TEST_AIRPORT, id: 'regional', next: 'national', team: true, takeOff: true };
     for (const id of ['services', 'shops', 'runway'] as const) TEAM[id] = { ...TEAM[id], baseCost: 100, growth: 2, perLevel: 0.5 };
     Object.assign(EVENTS, {
       vip: { kind: 'vip', weight: 1, stays: 20, worth: 120, rush: 0 },
@@ -44,20 +46,44 @@ export const testState = (levels: GameState['levels'] = {}, cash = 100, patch: P
 
 export interface Step { /** minutes de calendrier depuis le début du jeu */ at: number; /** minutes de jeu */ played: number; id: BuyId | null; count: number; state: GameState; income: number }
 
-/** Une partie de robot, avec tous ses achats et déménagements. */
+/** Une partie de robot, avec tous ses achats, déménagements et Envols. `lap` : nombre d'Envols déjà faits. */
 export function record(o: BotOptions) {
   const steps: Step[] = [];
   const result = playBot({
     ...o, onStep: (state, id, count) => steps.push({ at: state.lastSeen / 60_000, played: state.playedSec / 60, id, count, state, income: computeFlow(state).income }),
   });
+  const during = (airport: AirportId, lap: number) => (s: Step) => s.state.airport === airport && s.state.stats.takeoffs === lap;
   /** Les achats faits dans un aéroport, sans le déménagement qui y mène. */
-  const inside = (airport: AirportId) => steps.filter((s) => s.id && s.state.airport === airport);
+  const inside = (airport: AirportId, lap = 0) => steps.filter((s) => s.id && during(airport, lap)(s));
   /** minute d'arrivée ; Infinity si le robot n'y va jamais */
-  const arrival = (airport: AirportId) => (airport === 'aerodrome' ? 0 : steps.find((s) => !s.id && s.state.airport === airport)?.at ?? Infinity);
-  return { result, steps, inside, arrival };
+  const arrival = (airport: AirportId, lap = 0) => (airport === 'aerodrome' && !lap ? 0 : steps.find((s) => !s.id && during(airport, lap)(s))?.at ?? Infinity);
+  /** minute de départ, par un déménagement ou par l'Envol */
+  const leaving = (airport: AirportId, lap = 0) => { const next = AIRPORTS[airport].next; return next ? arrival(next, lap) : arrival('aerodrome', lap + 1); };
+  return { result, steps, inside, arrival, leaving };
 }
 /** Boutiques et avions ouverts par ces achats, dans l'ordre. */
 export const openings = (steps: Step[]): Step[] => steps.filter(({ id, state, count }) => id && !isTeam(id) && state.levels[id] === count);
+
+export interface Gain { /** heures de calendrier */ at: number; miles: number; from: 'mission' | 'star' | 'daily'; award?: AwardId; star?: number }
+/** Un joueur régulier, pour `habits` : il prend chaque récompense et dépense ses Miles en décorations, la moins chère d'abord, ou en boosts. */
+export function regular(spend: 'decor' | 'double' | 'warp') {
+  const gains: Gain[] = [], bought: { at: number; id: DecorId }[] = [], awards = Object.keys(AWARDS) as AwardId[];
+  const wishes = Object.values(DECORS).sort((a, b) => a.miles - b.miles).map((d) => d.id);
+  const habits = (s: GameState): GameState => {
+    const at = s.lastSeen / 3_600_000, take = (done: { state: GameState; miles: number } | null, gain: Omit<Gain, 'at' | 'miles'>) => {
+      if (done) { gains.push({ at, miles: done.miles, ...gain }); s = done.state; }
+    };
+    s = refill(s);
+    for (const i of s.missions.keys()) take(claimMission(s, i), { from: 'mission' });
+    for (const award of awards) take(claimStar(s, award), { from: 'star', award, star: s.stars[award] + 1 });
+    take(claimDaily(s, Math.floor(at / 24) + 1), { from: 'daily' });
+    if (spend !== 'decor') return (s.boost > 0 ? null : useBoost(s, spend)?.state) ?? s;
+    const id = wishes.find((d) => !owns(s, d)), dressed = id && buyDecor(s, id);
+    if (dressed) bought.push({ at, id });
+    return dressed || s;
+  };
+  return { habits, gains, bought };
+}
 
 /** Joueur occupé : il ouvre le jeu 5 fois par jour, 8 minutes à chaque fois. La nuit dépasse le plafond de 8 h. */
 export const VISITS = { hours: [8, 11.5, 15, 18.5, 22], lastSec: 480 };

@@ -3,7 +3,7 @@ import { AIRPORTS } from '../content/airports.ts';
 import { EVENTS } from '../content/events.ts';
 import { computeFlow, createState } from '../sim/index.ts';
 import type { AirportId, ElementId, ServiceId } from '../sim/types.ts';
-import { flight, Life, MAX_PEOPLE, PARKED, type Sink } from './actors.ts';
+import { flight, Life, MAX_PEOPLE, parked, type Sink } from './actors.ts';
 import { PLANS } from './routes.ts';
 import type { SceneInput } from './types.ts';
 
@@ -65,7 +65,7 @@ describe('les avions', () => {
       if (p && before) expect(Math.hypot(p.x - before.x, p.y - before.y), `à ${t.toFixed(2)} s`).toBeLessThan(6);
       before = p;
     }
-    expect(flight(PARKED + 1, s, PLANS[id].runway)).toMatchObject({ x: s.x, y: s.y, z: 0 });
+    expect(flight(parked(s) + 1, s, PLANS[id].runway)).toMatchObject({ x: s.x, y: s.y, z: 0 });
   });
 
   it('n’affiche pas un avion pas encore acheté', () => {
@@ -118,7 +118,7 @@ describe('la piste et la rue', () => {
     for (let t = 0; t < 200; t += .05) {
       const left = 25 - t % 40;
       life.update(.05, { ...i, event: left > 0 ? { kind: 'vip', left } : null });
-      const busy = drawn(life).all.filter((s) => /^(tourism|turboprop|jet|vip)\./.test(s.name) && Math.abs(s.y - y) < 4 && s.z < 2);
+      const busy = drawn(life).all.filter((s) => /^(tourism|turboprop|jet|widebody|vip)\./.test(s.name) && Math.abs(s.y - y) < 4 && s.z < 2);
       expect(busy.length, busy.map((s) => `${s.name} ${s.x.toFixed(0)}`).join(', ')).toBeLessThan(2);
     }
   });

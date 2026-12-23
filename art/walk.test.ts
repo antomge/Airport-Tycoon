@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIRPORTS } from '../src/content/airports.ts';
-import { flight, Life } from '../src/scene/actors.ts';
+import { flight, Life, parked } from '../src/scene/actors.ts';
 import { PLANS } from '../src/scene/routes.ts';
 import type { SceneInput } from '../src/scene/types.ts';
 import { computeFlow, createState } from '../src/sim/index.ts';
@@ -16,6 +16,8 @@ function inside(p: Solid, x: number, y: number, z: number): boolean {
   if (p.k === 0) return x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1 && z > p.z0 && z < p.z1;
   if (p.k === 1) { const [a, b, c] = p.a === 0 ? [x, y, z] : p.a === 1 ? [y, x, z] : [z, x, y]; return a > p.h0 && a < p.h1 && (b - p.b) ** 2 + (c - p.c) ** 2 < p.r ** 2; }
   if (p.k === 2) return ((x - p.cx) / p.rx) ** 2 + ((y - p.cy) / p.ry) ** 2 + ((z - p.cz) / p.rz) ** 2 < 1;
+  if (p.k === 4) return Math.abs(Math.hypot((x - p.cx) / p.rx, (y - p.cy) / p.ry, (z - p.cz) / p.rz) - 1) < .02 && p.keep(x, y, z);
+  if (p.k === 5) { const [a, b, c] = p.a === 0 ? [x, y, z] : p.a === 1 ? [y, x, z] : [z, x, y]; return a > p.h0 && a < p.h1 && Math.abs(Math.hypot(b - p.b, c - p.c) - p.r) < 1 && p.keep(x, y, z); }
   for (let i = 0; i < p.pl.length; i += 4) if (p.pl[i]! * x + p.pl[i + 1]! * y + p.pl[i + 2]! * z > p.pl[i + 3]!) return false;
   return true;
 }
@@ -42,7 +44,7 @@ describe.each(cases)('%s, stade %i', (id, stage) => {
     });
     const life = new Life(id, random(7)), i = input(id, stage), bad = new Map<string, string>();
     const check = (who: string, x: number, y: number, wide = 1) => { for (const [a, b] of [[-wide, 0], [wide, 0], [0, -wide], [0, wide]] as const) { const k = plan[at(x + a, y + b)]!; if (k >= 0 && !bad.has(`${who} ${k}`)) bad.set(`${who} ${k}`, `${who} en ${x.toFixed(1)}, ${y.toFixed(1)} dans ${m.p[k]!.bb.map((v) => v.toFixed(1)).join(' ')}`); } };
-    for (const [s, slots] of Object.entries(PLANS[id].queues)) for (const p of slots) check(`file ${s}`, ...p);
+    for (const [s, slots] of [...Object.entries(PLANS[id].queues), ...Object.entries(PLANS[id].back ?? {}).map(([s, q]) => [s, q.line] as const)]) for (const p of slots) check(`file ${s}`, ...p);
     for (let t = 0; t < 240; t += .06) {
       // un car de touristes : la file attend, puis entre
       const event = t > 60 && t < 76 ? { kind: 'rush' as const, left: 80 - t } : null;
@@ -60,15 +62,18 @@ describe.each(cases)('%s, stade %i', (id, stage) => {
     const bad = new Set<string>();
     for (const s of PLANS[id].stands) {
       const parts = plane(PLANES[s.plane], 0).p.filter((p) => p.bb[5] > 2), { L, span } = PLANES[s.plane];
-      const near = m.p.filter((p) => !p.m.ns && p.bb[5] > 1.8 && p.bb[2] < 20 && p.bb[3] > s.x - span / 2 && p.bb[0] < s.x + span / 2 && p.bb[4] > PLANS[id].runway + 18 && p.bb[1] < s.y + L / 2 && p.bb[4] < 3);
+      // ce qui est posé près de la place et de la voie ; un avion garé nez au mur a sa passerelle au-dessus de l'aile
+      const yaw = s.yaw ?? Math.PI / 2, [c, n] = [Math.cos(yaw), Math.sin(yaw)], reach = Math.max(L, span) / 2;
+      const start = flight(6.8, s, PLANS[id].runway)!.x; // l'autre bout de la voie
+      const near = m.p.filter((p) => !p.m.ns && p.bb[5] > 1.8 && p.bb[2] < 20 && p.bb[3] > Math.min(start, s.x) - reach && p.bb[0] < s.x + reach && p.bb[4] > PLANS[id].runway + 18 && p.bb[1] < s.y + reach && (s.yaw ? p.bb[3] - p.bb[0] < 200 : p.bb[4] < 3));
       const points: [number, number, number, number][] = near.flatMap((p, k) => [.05, .35, .65, .95].flatMap((a) => [.05, .35, .65, .95].flatMap((b) => [.05, .5, .95].flatMap((c): [number, number, number, number][] => {
         const q: [number, number, number] = [p.bb[0] + (p.bb[3] - p.bb[0]) * a, p.bb[1] + (p.bb[4] - p.bb[1]) * b, p.bb[2] + (p.bb[5] - p.bb[2]) * c];
         return inside(p, ...q) ? [[...q, k]] : [];
       }))));
-      // nez vers +y : l'avance de l'avion suit y, son aile suit −x
-      for (let t = 6.8; t < 9.1; t += .1) {
+      // dans le repère de l'avion : son avance suit la direction du nez, son aile est à gauche
+      for (let t = 6.8; t < parked(s) + .1; t += .1) {
         const pose = flight(t, s, PLANS[id].runway)!;
-        for (const [x, y, z, k] of points) if (parts.some((p) => inside(p, y - pose.y, s.x - x, z))) bad.add(`${s.plane} : ${near[k]!.bb.map((v) => v.toFixed(1)).join(' ')}`);
+        for (const [x, y, z, k] of points) if (parts.some((p) => inside(p, (x - pose.x) * c + (y - pose.y) * n, (y - pose.y) * c - (x - pose.x) * n, z))) bad.add(`${s.plane} : ${near[k]!.bb.map((v) => v.toFixed(1)).join(' ')}`);
       }
     }
     expect([...bad]).toEqual([]);

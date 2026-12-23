@@ -98,10 +98,11 @@ function Bubble({ cue, step, calm, onSkip, onOk }: GuideProps & { cue: Cue }) {
           <Icon name="team" size={48} />
           <p aria-live="polite">{tr(cue.text)}</p>
           <div class="bubble-foot">
-            <span class="steps"><span class="sr">{tr('tuto.step', { n: step + 1 })}</span>
-              {Array.from({ length: GUIDE_END }, (_, n) => <i key={n} data-on={n <= step || undefined} aria-hidden="true" />)}
+            <span class="steps">
+              {step < GUIDE_END && <><span class="sr">{tr('tuto.step', { n: step + 1 })}</span>
+                {Array.from({ length: GUIDE_END }, (_, n) => <i key={n} data-on={n <= step || undefined} aria-hidden="true" />)}</>}
             </span>
-            <button type="button" class="link" onClick={onSkip}>{tr('tuto.skip')}</button>
+            {step < GUIDE_END && <button type="button" class="link" onClick={onSkip}>{tr('tuto.skip')}</button>}
             {cue.ok && <button type="button" class="btn px sun" onClick={onOk}>{tr('tuto.ok')}</button>}
           </div>
         </div>

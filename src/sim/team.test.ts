@@ -37,7 +37,7 @@ test('recruter : le prix double à chaque fois, et seul ce responsable progresse
     s = hire(s, 'shops')!;
     expect(s.cash).toBe(cash);
   }
-  expect(s).toEqual({ ...copy, cash: 0, team: { services: 0, shops: 3, runway: 0 } });
+  expect(s).toEqual({ ...copy, cash: 0, team: { services: 0, shops: 3, runway: 0 }, stats: { ...copy.stats, bought: 3, team: 3 } });
 });
 
 test('recruter est refusé à l’aérodrome, sans argent, et avec une caisse illisible', () => {

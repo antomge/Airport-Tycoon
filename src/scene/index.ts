@@ -74,7 +74,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
   let input: SceneInput | null = null, airport: AirportId | null = null, wanted: AirportId | null = null, map: MapArt | null = null, retry = 0;
   let renderer: Renderer | null = null, life: Life | null = null, camera: Camera | null = null;
-  let composed: SceneInput['levels'] | null = null, look = '', gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false;
+  let composed: SceneInput['levels'] | null = null, look = '', worn = '', decor: Manifest['decor'] | null = null, gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false;
   let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }, pendingFocus: ElementId | null = null;
 
   const stages = (): Partial<Record<ElementId, number>> => Object.fromEntries(Object.entries(input!.levels).map(([k, v]) => [k, visualStage(v)]));
@@ -111,9 +111,10 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
       renderer = null;
       airport = id;
       map = manifest.maps[id];
+      decor = manifest.decor;
       renderer = new Renderer(gl!, manifest, map, ready);
       composed = null;
-      look = '';
+      look = worn = '';
       if (first) {
         life = new Life(id, Math.random, options.money);
         life.settle(input);
@@ -184,6 +185,8 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
       if (key !== look) { renderer.compose(next); look = key; }
       composed = input.levels;
     }
+    const { livery, style } = input, wear = `${livery} ${style}`;
+    if (decor && wear !== worn) { renderer.dress([...decor.livery[livery], ...decor.style[style]]); worn = wear; }
     const view = camera.visible();
     life.view = { ...view, h: Math.max(0, view.h - BUTTON * dpr / camera.scale) };
     renderer.frame({ x: camera.x, y: camera.y, scale: camera.scale, ambience: ambienceAt(clock) }, (out) => life!.draw(out));
@@ -255,7 +258,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
   return {
     update(next) {
-      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.alert !== input.alert || next.event?.kind !== input.event?.kind;
+      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.alert !== input.alert || next.livery !== input.livery || next.style !== input.style || next.event?.kind !== input.event?.kind;
       input = next;
       if (next.airport !== wanted) void enter(next.airport);
     },

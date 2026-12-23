@@ -5,7 +5,11 @@ import type { GameState, PerkKind } from './types.ts';
 /** Revenus multipliés par ceci, pour toujours. */
 export const bonusOf = (wings: number): number => 1 + WING_BONUS * wings;
 /** Ailes méritées pour tout l'argent gagné depuis le début : deux petits Envols valent un grand. */
-export const wingsFor = (earned: number): number => Math.floor(Math.sqrt(earned / WING_UNIT));
+export const wingsFor = (earned: number): number => {
+  const wings = Math.sqrt(earned / WING_UNIT);
+  // aux arrondis près : 100 fois l'unité donne bien 10 Ailes ; une somme illisible n'en donne aucune
+  return wings < Infinity ? Math.floor(wings * (1 + 1e-12)) : 0;
+};
 /** Ailes que donnerait un Envol maintenant. */
 export const wingsAhead = (s: GameState): number => Math.max(0, wingsFor(s.earnedTotal) - s.wings);
 export const takeOffOpen = (s: GameState): boolean => airportOf(s).takeOff;

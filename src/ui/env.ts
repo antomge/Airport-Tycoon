@@ -10,6 +10,8 @@ export interface Env {
   lang: Lang;
   airport: AirportId;
   tr(key: Key, vars?: Record<string, string | number>): string;
+  /** accordé avec un nombre, écrit à la place de {n} */
+  trn(key: Key, n: number, vars?: Record<string, string | number>): string;
   nameOf(id: ElementId): string;
   /** le même en un mot */
   shortOf(id: ElementId): string;

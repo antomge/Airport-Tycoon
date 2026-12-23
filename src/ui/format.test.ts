@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { count, counter, duration, money, percent, price, rate } from './format.ts';
+import { count, countdown, counter, duration, money, percent, price, rate, tally } from './format.ts';
 
 /** espace fine insécable */
 const F = '\u202f', H = '\u00a0';
@@ -85,4 +85,22 @@ test('count, percent et duration', () => {
   expect(duration(11_520, 'fr')).toBe(`3${H}h${H}12${H}min`);
   expect(duration(28_800, 'en')).toBe(`8${H}h`);
   expect(duration(187_200, 'fr')).toBe(`2${H}j${H}4${H}h`);
+});
+
+test('compte à rebours : heures, minutes ou secondes, jamais zéro tant qu’il reste du temps', () => {
+  expect(countdown(0.1)).toBe(`1${H}s`);
+  expect(countdown(24)).toBe(`24${H}s`);
+  expect(countdown(60)).toBe(`60${H}s`);
+  expect(countdown(60.5)).toBe(`2${H}min`);
+  expect(countdown(2700)).toBe(`45${H}min`);
+  expect(countdown(3600)).toBe(`1${H}h`);
+  expect(countdown(3601)).toBe(`1${H}h${H}01`);
+  expect(countdown(7140)).toBe(`1${H}h${H}59`);
+});
+
+test('Ailes et Miles : exacts jusqu’à cinq chiffres, puis en court', () => {
+  expect(tally(0, 'fr')).toBe('0');
+  expect(tally(99_999, 'fr')).toBe(`99${F}999`);
+  expect(tally(123_456, 'en')).toBe(`123${F}K`);
+  expect(tally(1.5e9, 'fr')).toBe(`1,5${F}Md`);
 });

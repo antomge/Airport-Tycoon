@@ -8,14 +8,10 @@ import { Art, Dialog } from './Dialog.tsx';
 import { useEnv, useShown } from './env.ts';
 import { count, duration, money } from './format.ts';
 import { goalOf } from './goal.ts';
-import { Button, Icon, Switch } from './parts.tsx';
+import { Button, Icon, Prize, Switch } from './parts.tsx';
 
 /** le plus bel avion de chaque aéroport, pour le décor des fenêtres */
 const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody' };
-
-function Prize({ label, cash }: { label: string; cash: string }) {
-  return <p class="prize px"><Icon name="coin" /><span><small>{label}</small><b>{cash}</b></span></p>;
-}
 
 export function OfflineScreen({ report }: { report: OfflineReport }) {
   const { store, airport, lang, tr } = useEnv();
@@ -24,7 +20,7 @@ export function OfflineScreen({ report }: { report: OfflineReport }) {
     <Dialog title={tr('offline.title')} onClose={close} art={<Art sky="night" icon={PLANE_OF[airport]} />}
       actions={<Button onClick={close}>{tr('offline.go')}</Button>}>
       <p>{report.capped ? tr('offline.capped', { away: duration(report.awaySec, lang), time }) : tr('offline.text', { time })}</p>
-      <Prize label={tr('offline.cash')} cash={`+${money(report.cash, lang)}`} />
+      <Prize label={tr('offline.cash')} value={`+${money(report.cash, lang)}`} />
       <ul class="facts">
         <li><Icon name="pax" /><span><b>{count(Math.floor(report.pax), lang)}</b>{tr('offline.pax')}</span></li>
         <li><Icon name="planes" /><span><b>{count(Math.floor(report.flights), lang)}</b>{tr('offline.flights')}</span></li>
@@ -33,8 +29,8 @@ export function OfflineScreen({ report }: { report: OfflineReport }) {
   );
 }
 
-/** L'objectif de l'aéroport : en cours, prêt à déménager, ou fin de l'étape. */
-export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onClose(): void; onMoved(): void }) {
+/** L'objectif de l'aéroport : en cours, prêt à déménager, ou fin du contenu, dont la suite est l'Envol. */
+export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boolean; onClose(): void; onMoved(): void; onFlight(): void }) {
   const { store, airport, lang, tr } = useEnv();
   const goal = useShown(store, ({ state }) => {
     if (state.airport !== airport) return null;
@@ -56,11 +52,15 @@ export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onCl
 
   if (!goal.next) {
     return (
-      <Dialog title={tr(goal.ready ? 'end.title' : 'end.titleSoon')} onClose={onClose} sudden={sudden}
+      <Dialog title={tr(goal.ready ? 'end.title' : 'end.titleSoon')} onClose={onClose} shield={sudden ? 350 : 0}
         art={<Art sky="dusk" icon={PLANE_OF[airport]} party={goal.ready} />}
-        actions={<Button onClick={onClose}>{tr(goal.ready ? 'end.go' : 'ok')}</Button>}>
+        actions={goal.ready ? (
+          <><Button tone="plain" onClick={onClose}>{tr('end.go')}</Button><Button onClick={onFlight}>{tr('end.fly')}</Button></>
+        ) : (
+          <><Button tone="plain" onClick={onFlight}>{tr('end.fly')}</Button><Button onClick={onClose}>{tr('ok')}</Button></>
+        )}>
         <p>{tr(goal.ready ? 'end.text' : 'end.textSoon')}</p>
-        {goal.ready ? <Prize label={tr('end.earned')} cash={goal.total} /> : goals}
+        {goal.ready ? <Prize label={tr('end.earned')} value={goal.total} /> : goals}
       </Dialog>
     );
   }
@@ -73,6 +73,7 @@ export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onCl
       <ul>
         {fresh.map((e) => <li key={e.id}><span class="tile px"><Icon name={e.id} size={48} /></span>{tr(`name.${e.id}`)}</li>)}
         {there.team && !here.team && <li><span class="tile px"><Icon name="team" size={48} /></span>{tr('team.title')}</li>}
+        {there.takeOff && !here.takeOff && <li><span class="tile px"><Icon name="wing" size={48} /></span>{tr('flight.title')}</li>}
       </ul>
     </div>
   );
@@ -93,7 +94,7 @@ export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onCl
         <Button onClick={() => { if (store.move()) onMoved(); }}>{tr('move.go')}</Button>
       </>}>
       {goal.next !== 'aerodrome' && <p>{tr(`move.${goal.next}`)}{goal.team && ` ${tr('move.team')}`}</p>}
-      <Prize label={tr('move.budget')} cash={goal.budget} />
+      <Prize label={tr('move.budget')} value={goal.budget} />
       {news}
     </Dialog>
   );
@@ -117,7 +118,7 @@ export function MovedScreen({ onClose }: { onClose(): void }) {
     <Dialog title={tr('moved.title')} onClose={onClose} art={<Art sky="day" icon={PLANE_OF[airport]} party />}
       actions={<Button onClick={onClose}>{tr('moved.go')}</Button>}>
       {airport !== 'aerodrome' && <p>{tr(`moved.${airport}`)}</p>}
-      <Prize label={tr('moved.budget')} cash={cash} />
+      <Prize label={tr('moved.budget')} value={cash} />
     </Dialog>
   );
 }

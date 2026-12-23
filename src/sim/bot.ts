@@ -1,14 +1,15 @@
 import { TEAM } from '../content/team.ts';
-import { airportOf, buy, computeFlow, costOf, countFor, gainOf, nextMilestone } from './economy.ts';
+import { airportOf, buy, computeFlow, costOf, countFor, nextMilestone } from './economy.ts';
+import { takeOffAdvised } from './envol.ts';
 import { collect, play } from './events.ts';
-import { createState, move, offline } from './progress.ts';
+import { createState, move, offline, takeOff } from './progress.ts';
 import { hire, teamCost, teamGain, teamOpen } from './team.ts';
 import type { AirportId, ElementId, GameState, TeamId } from './types.ts';
 
 export type BuyId = ElementId | TeamId;
 export interface BotOptions {
-  /** aéroport à atteindre ; `international` n'existe pas encore : l'objectif du national est rempli */
-  until: 'regional' | 'national' | 'international';
+  /** objectif à remplir pour atteindre cet aéroport (`hub` n'existe pas encore), ou nombre de jours à jouer quoi qu'il arrive */
+  until: 'regional' | 'national' | 'international' | 'hub' | number;
   /** secondes entre deux décisions : le robot n'agit jamais plus vite */
   decisionSec: number;
   /** partie à reprendre ; sinon, une nouvelle */
@@ -23,7 +24,11 @@ export interface BotOptions {
   events?: boolean;
   /** joueur par visites : ouvre le jeu à ces heures de chaque jour, pendant `lastSec`. Sans cela, il ne le quitte jamais. */
   visits?: { hours: number[]; lastSec: number };
-  /** appelé après chaque achat ou déménagement (id nul), pour observer la partie */
+  /** s'envole dès que c'est conseillé */
+  envol?: boolean;
+  /** ce que le joueur fait d'autre avant chaque décision : missions, Miles */
+  habits?: (s: GameState) => GameState;
+  /** appelé après chaque achat, déménagement ou Envol (id nul), pour observer la partie */
   onStep?: (after: GameState, id: BuyId | null, count: number) => void;
 }
 export interface BotResult {
@@ -43,7 +48,7 @@ const GIVE_UP_SEC = 10 * 86_400;
 const PLAN_STEPS = 12;
 /** Avec `bulk`, un geste vaut au moins cette part de la caisse. */
 const RICH = 0.02;
-const LAST: Record<BotOptions['until'], AirportId> = { regional: 'aerodrome', national: 'regional', international: 'national' };
+const LAST: Record<string, AirportId> = { regional: 'aerodrome', national: 'regional', international: 'national', hub: 'international' };
 
 export const isTeam = (id: BuyId): id is TeamId => Object.hasOwn(TEAM, id);
 const priceOf = (s: GameState, { id, count }: Target) => (isTeam(id) ? teamCost(s, id) : costOf(s, id, count));
@@ -79,23 +84,24 @@ function bestTarget(s: GameState, income: number, decisionSec: number, bulk: boo
   for (const target of all) {
     const { id } = target;
     if (isTeam(id)) { consider(target, teamCost(s, id), teamGain(s, id)); continue; }
-    const level = levelOf(s, id);
-    if (level > 0) for (const count of [1, bulk ? 10 : 1, nextMilestone(level) - level]) consider({ id, count }, costOf(s, id, count), gainOf(s, id, count));
+    const level = levelOf(s, id), gain = (count: number) => computeFlow(withLevels(s, id, count)).income - income;
+    if (level > 0) for (const count of new Set([1, bulk ? 10 : 1, nextMilestone(level) - level])) consider({ id, count }, costOf(s, id, count), gain(count));
     // une nouveauté s'achète pour ce qu'elle va devenir, pas pour son premier niveau
-    else for (const [count, clicks] of [[1, 1], [10, 2]] as const) consider(target, costOf(s, id, count), gainOf(s, id, count), clicks);
+    else for (const [count, clicks] of [[1, 1], [10, 2]] as const) consider(target, costOf(s, id, count), gain(count), clicks);
   }
   // Achat groupé : améliorer le goulot, puis celui qui le remplace, et ainsi de suite.
   for (const step of bulk ? [1, 10] : [1]) {
     const levels = new Map<ElementId, number>();
-    let plan = s, cost = 0;
+    let plan = s, flow = computeFlow(s), cost = 0;
     for (let i = 0; i < PLAN_STEPS; i++) {
-      const id = computeFlow(plan).bottleneck;
+      const id = flow.bottleneck;
       if (!id) break;
       cost += costOf(plan, id, step);
       plan = withLevels(plan, id, step);
+      flow = computeFlow(plan);
       levels.set(id, (levels.get(id) ?? 0) + step);
       const [first] = levels;
-      consider({ id: first![0], count: first![1] }, cost, computeFlow(plan).income - income, levels.size);
+      consider({ id: first![0], count: first![1] }, cost, flow.income - income, levels.size);
     }
   }
   return best;
@@ -129,11 +135,16 @@ export function playBot(o: BotOptions): BotResult {
   };
   const noteWait = () => { longestWaitSec = Math.max(longestWaitSec, s.playedSec - lastBuySec); lastBuySec = s.playedSec; };
 
-  while (now() < GIVE_UP_SEC) {
-    if (goalReached(s)) {
+  const endSec = typeof o.until === 'number' ? o.until * 86_400 : GIVE_UP_SEC;
+  while (now() < endSec) {
+    s = o.habits?.(s) ?? s;
+    if (s.airport === LAST[o.until] && goalReached(s)) {
       noteWait();
-      const next = s.airport === LAST[o.until] ? null : move(s);
-      if (!next) return { firstBuySec, reachedSec: now(), purchases, longestWaitSec };
+      return { firstBuySec, reachedSec: now(), purchases, longestWaitSec };
+    }
+    const next = o.envol && takeOffAdvised(s) ? takeOff(s) : move(s);
+    if (next) {
+      noteWait();
       s = next;
       o.onStep?.(s, null, 0);
     }
