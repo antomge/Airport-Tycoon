@@ -14,6 +14,6 @@ export interface Platform {
   onPause(fn: () => void): () => void;
   onResume(fn: () => void): () => void;
   every(ms: number, fn: () => void): () => void;
-  /** un seul onglet joue */
+  /** un seul onglet joue ; `owned` : la partie est à nous, reprise à un autre onglet si besoin */
   claim(onLost: () => void): Promise<{ owned: boolean; take(): Promise<void>; release(): void }>;
 }

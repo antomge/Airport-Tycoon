@@ -120,6 +120,20 @@ describe('un seul onglet', () => {
     await back;
     expect(log).toEqual(['a perdu', 'b joue', 'b perdu', 'a joue']);
   });
+  it('ouvert sous les yeux du joueur, le jeu reprend la partie tout seul ; ouvert en arrière-plan, non', async () => {
+    vi.stubGlobal('navigator', { locks: fakeLocks() });
+    vi.stubGlobal('BroadcastChannel', fakeChannels());
+    const lost = vi.fn();
+    await webPlatform().claim(lost);
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    expect((await webPlatform().claim(() => {})).owned).toBe(false);
+    expect(lost).not.toHaveBeenCalled();
+    vi.stubGlobal('document', { visibilityState: 'visible' });
+    const claiming = webPlatform().claim(() => {});
+    await vi.advanceTimersByTimeAsync(200);
+    expect((await claiming).owned).toBe(true);
+    expect(lost).toHaveBeenCalledOnce();
+  });
   it('premier onglet gelé : le verrou est volé après une seconde, et il l’apprend', async () => {
     const locks = fakeLocks();
     vi.stubGlobal('navigator', { locks });

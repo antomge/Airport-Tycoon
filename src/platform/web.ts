@@ -55,13 +55,16 @@ async function claim(onLost: () => void): ReturnType<Platform['claim']> {
     channel.postMessage('take');
   });
 
+  async function take(): Promise<boolean> {
+    if (free || await hold({ ifAvailable: true })) return true;
+    if (await ask() && await hold({ ifAvailable: true })) return true;
+    return hold({ steal: true });
+  }
+
   return {
-    owned: await hold({ ifAvailable: true }),
-    async take() {
-      if (free || await hold({ ifAvailable: true })) return;
-      if (await ask() && await hold({ ifAvailable: true })) return;
-      await hold({ steal: true });
-    },
+    // L'endroit où le joueur vient d'ouvrir le jeu gagne. Un onglet rouvert en arrière-plan, lui, ne prend rien.
+    owned: await hold({ ifAvailable: true }) || (globalThis.document?.visibilityState === 'visible' && await take()),
+    async take() { await take(); },
     release() {
       free?.();
     },

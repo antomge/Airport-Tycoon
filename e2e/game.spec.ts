@@ -70,16 +70,20 @@ test('affiche le bilan après une absence', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('2 h');
 });
 
-test('un seul onglet joue, et l’autre peut reprendre la main', async ({ page, context }) => {
+test('un seul onglet joue : le dernier ouvert, et l’autre peut reprendre la main', async ({ page, context }) => {
   await open(page);
   await buyButton(page, 'checkin').click();
   const second = await context.newPage();
   watch(second);
   await second.goto('/');
-  await second.getByRole('dialog').getByRole('button').first().click();
-  await expect(second.getByRole('dialog')).toHaveCount(0);
   await expect(row(second, 'checkin')).toContainText(/Niv\.\s2/);
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(second.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toContainText('ouvert ailleurs');
+  await buyButton(second, 'gate').click();
+  await page.getByRole('dialog').getByRole('button').first().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row(page, 'gate')).toContainText(/Niv\.\s2/);
+  await expect(second.getByRole('dialog')).toContainText('ouvert ailleurs');
   expect(problems.get(second)).toEqual([]);
 });
 
