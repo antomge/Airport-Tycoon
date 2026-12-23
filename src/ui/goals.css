@@ -109,8 +109,9 @@
 }
 /* téléphone couché : deux colonnes, pour que tout ce qu'il faut savoir avant de partir se lise sans défiler */
 @container ui (max-height: 520px) and (min-width: 640px) {
-  .card:has(.fate, .gifts) { max-width: 40rem; }
-  .card:has(.fate) > .art { display: none; }
-  .card-body:has(> .fate), .card-body:has(> .perks) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; column-gap: 1.5rem; }
-  .card-body > .fate, .card-body > .perks { grid-area: 1 / 2 / span 4 / 3; align-content: start; }
+  .card:has(.fate, .gifts, .news, .facts) { max-width: 40rem; }
+  .card:has(.fate, .news) > .art { display: none; }
+  .card:not(:has(.fate, .news)) > .art { height: 4.5rem; }
+  .card-body:has(> .fate, > .perks, > .news, > .facts) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; column-gap: 1.5rem; }
+  .card-body > :is(.fate, .perks, .news, .facts) { grid-area: 1 / 2 / span 4 / 3; align-content: start; }
 }

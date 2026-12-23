@@ -169,11 +169,11 @@ describe('les premiers dollars après un Envol, quand 1e24 $ ont déjà été ga
   });
 });
 
-test('les missions d’avant l’Envol : finies, elles sont payées ; sans fin, elles s’en vont ; les autres continuent', () => {
+test('les missions d’avant l’Envol : celles qui seraient sans fin s’en vont, payées ; les autres continuent', () => {
   const run = { earnedRun: 1e20, pax: 1e9, flights: 500 };
   const old = (earn: number, pax: number) => takeOff(ready(4, { miles: 10, ...run, missions: [mission('earn', 1e19, earn), mission('pax', 1e8, pax), mission('flights', 480, 60)] }))!;
   // rien de fini : l'argent et les passagers, comptés à l'échelle de l'international, laissent la place
-  expect(old(1e21, 1e10)).toMatchObject({ miles: 10, missions: [mission('flights', 480, 60)] });
+  expect(old(1e21, 1e10)).toMatchObject({ miles: 16, missions: [mission('flights', 480, 60)] });
   // l'argent repart de zéro : la mission finie est payée tout de suite ; les passagers, eux, se comptent toujours
   const done = old(9e19, 9e8);
   expect(done).toMatchObject({ miles: 13, missions: [mission('pax', 1e8, 9e8), mission('flights', 480, 60)] });

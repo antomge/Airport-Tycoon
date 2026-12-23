@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
 import { TEXTS } from '../content/i18n.ts';
-import { move } from '../sim/index.ts';
+import { move, perk } from '../sim/index.ts';
 import type { AirportId, OfflineReport, PlaneId } from '../sim/types.ts';
 import { Art, Dialog } from './Dialog.tsx';
 import { useEnv, useShown } from './env.ts';
@@ -39,7 +39,7 @@ export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boo
       next: g.next, ready: g.ready, level: g.level, servicesReady: g.servicesReady, services: g.services,
       earned: money(g.earned, lang), target: money(g.target, lang), part: Math.floor(g.progress * 100) / 100,
       budget: money(g.ready ? move(state)?.cash ?? 0 : 0, lang), total: money(state.earnedTotal, lang),
-      team: Object.values(state.team).some((level) => level > 0),
+      team: Object.values(state.team).some((level) => level > 0), start: Math.max(1, perk(state, 'levels')),
     };
   });
   if (!goal) return null;
@@ -93,7 +93,7 @@ export function GoalScreen({ sudden, onClose, onMoved, onFlight }: { sudden: boo
         <Button tone="plain" onClick={onClose}>{tr('later')}</Button>
         <Button onClick={() => { if (store.move()) onMoved(); }}>{tr('move.go')}</Button>
       </>}>
-      {goal.next !== 'aerodrome' && <p>{tr(`move.${goal.next}`)}{goal.team && ` ${tr('move.team')}`}</p>}
+      {goal.next !== 'aerodrome' && <p>{tr(`move.${goal.next}`, { level: goal.start })}{goal.team && ` ${tr('move.team')}`}</p>}
       <Prize label={tr('move.budget')} value={goal.budget} />
       {news}
     </Dialog>

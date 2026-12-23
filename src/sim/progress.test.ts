@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { canMove, computeFlow, createState, goalProgress, move, offline, offlineCap, tick } from './index.ts';
+import { buy, canMove, computeFlow, createState, goalProgress, move, offline, offlineCap, tick } from './index.ts';
 import type { GameState } from './index.ts';
 
 const NOW = 1_800_000_000_000;
@@ -86,6 +86,12 @@ test('déménager : niveaux du nouvel aéroport, argent de vente, total conserv�
   expect(after.earnedHere).toBe(0);
   for (const k of ['earnedTotal', 'pax', 'flights', 'playedSec', 'lastSeen', 'tutorialStep'] as const) expect(after[k]).toBe(before[k]);
   expect(before).toEqual(copy);
+});
+
+test('déménager garde le boost payé en Miles, et les records ne redescendent jamais', () => {
+  const s = { ...ready(), boost: 5000, miles: 7 }, after = move({ ...s, stats: { ...s.stats, airports: 4, shops: 5 } })!;
+  expect(after).toMatchObject({ boost: 5000, miles: 7, stats: { airports: 4, shops: 5 } });
+  expect(buy({ ...after, cash: 1e12 }, 'vending', 1)!.stats).toMatchObject({ airports: 4, shops: 5 });
 });
 
 test('d’un aéroport au suivant jusqu’à l’international, et pas plus loin pour l’instant', () => {

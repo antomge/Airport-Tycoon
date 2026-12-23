@@ -44,12 +44,14 @@ function upgrade(f: Record<string, unknown>): Record<string, unknown> {
   // v3 : Envol, missions, succès, Miles. Les records déjà atteints comptent.
   const { wings, miles, boost, missions, stars, daily, decor, stats } = fresh, levels = isObject(state.levels) ? state.levels : {};
   const { elements = [] } = AIRPORTS[state.airport as AirportId] ?? {}, amounts = (o: unknown) => (isObject(o) ? Object.values(o).filter(isAmount) as number[] : []);
+  // on ne quitte un aéroport qu'avec tous ses services au niveau demandé
+  const left = Object.values(AIRPORTS).slice(0, Math.max(0, rankOf(state.airport as AirportId) - 1)).map((a) => a.goalServiceLevel);
   const of = (family: string) => amounts(Object.fromEntries(elements.filter((e) => e.family === family).map((e) => [e.id, levels[e.id]])));
   return {
     ...f, v: VERSION, state: {
       ...state, wings, miles, boost, missions, stars, daily, decor, earnedRun: state.earnedTotal,
       stats: {
-        ...stats, airports: Math.max(1, rankOf(state.airport as AirportId)), service: Math.max(0, ...of('service')),
+        ...stats, airports: Math.max(1, rankOf(state.airport as AirportId)), service: Math.max(0, ...left, ...of('service')),
         shops: of('shop').filter((level) => level > 0).length, team: amounts(state.team).reduce((a, b) => a + b, 0),
       },
     },

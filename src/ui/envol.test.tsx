@@ -5,7 +5,7 @@ import { t } from '../content/i18n.ts';
 import { bonusOf, perk, takeOffAdvised } from '../sim/index.ts';
 import type { GameState } from '../sim/types.ts';
 import { wingsWanted } from './Flight.tsx';
-import { count, money } from './format.ts';
+import { count, money, price } from './format.ts';
 import { GUIDE, GUIDE_DONE } from './guide.ts';
 import { levels, setup } from './harness.ts';
 
@@ -43,6 +43,16 @@ describe('onglet Envol', () => {
     expect($('.sheet .hint').textContent).toContain('C’est le bon moment');
   });
 
+  test('déménager avec des Ailes : la fenêtre annonce le niveau où l’on arrive vraiment', () => {
+    const wings = PERKS.find((p) => p.kind === 'levels')!.wings, { store } = mount({ state: { airport: 'aerodrome', levels: levels('aerodrome', 60), earnedHere: 1e9, earnedTotal: 1e9, wings, tutorialStep: GUIDE_DONE } });
+    const start = perk(store.get().state, 'levels');
+    expect(start).toBeGreaterThan(1);
+    click($('[data-guide="goal"]'));
+    expect(dialog()!.textContent).toMatch(new RegExp(`niveaux reviennent à ${start}\\D`));
+    expect(store.move()).toBe(true);
+    expect(store.get().state.levels.checkin).toBe(start);
+  });
+
   test('trop tôt : dit combien d’Ailes attendre, et ce nombre est le bon', () => {
     for (const wings of [0, 1, 7, 12, 99]) {
       const wanted = wingsWanted(wings);
@@ -58,7 +68,8 @@ describe('onglet Envol', () => {
   test('aucune Aile à gagner : le bouton ne fait rien, et dit pourquoi', () => {
     const { store } = open(at(5, 5));
     expect(fly()!.getAttribute('aria-disabled')).toBe('true');
-    expect($('.sheet .hint').textContent).toMatch(/gagne .*\$ de plus pour ta prochaine Aile/);
+    // l'argent qui sépare 5 Ailes de 6
+    expect($('.sheet .hint').textContent).toContain(`gagne ${price(WING_UNIT * 36 - store.get().state.earnedTotal, 'fr')} de plus pour ta prochaine Aile`);
     click(fly()!);
     expect(dialog()).toBeNull();
     expect(news()).toMatch(/prochaine Aile/);
@@ -134,7 +145,9 @@ describe('s’envoler', () => {
   });
 
   test('confirmer : l’aérodrome, une fête avec le nouveau bonus et de quoi repartir, qu’un double toucher ne ferme pas', () => {
+    // sans mission en cours : celles que l'Envol retire sont payées en Miles
     const { store } = open(at(12, 34));
+    patch(store, { missions: [] });
     fly()!.focus();
     click(fly()!);
     wait(1000);

@@ -34,6 +34,21 @@ const target = () => new EventTarget() as EventTarget & { visibilityState: strin
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+describe('le jour du joueur', () => {
+  it('change à minuit chez lui, pas à minuit en temps universel', () => {
+    const { platform } = { platform: webPlatform() }, day = (d: number) => Date.UTC(2026, 5, d) / 86_400_000, offset = vi.spyOn(Date.prototype, 'getTimezoneOffset');
+    for (const [name, minutes, utc, local] of [
+      ['Paris, 23 h 30', -120, Date.UTC(2026, 5, 10, 21, 30), 10], ['Paris, 0 h 30', -120, Date.UTC(2026, 5, 10, 22, 30), 11],
+      ['Los Angeles, 23 h 30', 420, Date.UTC(2026, 5, 11, 6, 30), 10], ['Los Angeles, 0 h 30', 420, Date.UTC(2026, 5, 11, 7, 30), 11],
+    ] as const) {
+      offset.mockReturnValue(minutes);
+      vi.setSystemTime(utc);
+      expect(platform.today(), name).toBe(day(local));
+    }
+    offset.mockRestore();
+  });
+});
+
 describe('stockage et préférences', () => {
   it('écrit dans localStorage de façon synchrone', () => {
     const data = new Map<string, string>();

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { countFor, createState } from '../sim/index.ts';
+import { AIRPORTS } from '../content/airports.ts';
+import { WING_UNIT } from '../content/envol.ts';
+import { alertOf, computeFlow, countFor, createState, takeOff } from '../sim/index.ts';
 import type { GameState } from '../sim/types.ts';
 import { fakePlatform, flush, lockRoom, memory } from './fake.ts';
 import { BACKUP_KEY, MAIN_KEY, VERSION, decode, encode } from './save.ts';
@@ -128,6 +130,23 @@ describe('boucle et actions', () => {
     await again.store.reset();
     expect(again.store.get().flow.bottleneck).toBe('checkin');
     expect(again.store.get().alert).toBeNull();
+  });
+  it('l’alerte de l’ancien aéroport ne suit pas le joueur dans son Envol', async () => {
+    const { goal, goalServiceLevel, elements } = AIRPORTS.international;
+    const from: GameState = { ...createState(T0), airport: 'international', earnedHere: goal, earnedTotal: 9 * WING_UNIT, levels: Object.fromEntries(elements.map((e) => [e.id, 40 * goalServiceLevel])) };
+    // à l'aérodrome, ce service sera un peu le plus lent : pas de quoi allumer une alerte, mais assez pour en garder une
+    const there = takeOff(from)!, flow = computeFlow(there), id = flow.bottleneck!;
+    expect([alertOf(there, flow, null), alertOf(there, flow, id)]).toEqual([null, id]);
+    const { store } = await started({ ...from, levels: { ...from.levels, [id]: goalServiceLevel } });
+    expect(store.get().alert).toBe(id);
+    expect(store.takeOff()).toBeGreaterThan(0);
+    expect(store.get().alert).toBeNull();
+  });
+  it('le jour avance avec l’horloge, pour la récompense du jour', async () => {
+    const { store, clock } = await started({}), { today } = store.get();
+    clock.t += 48 * HOUR;
+    store.buy('checkin');
+    expect(store.get().today).toBe(today + 2);
   });
   it('recrute un responsable et fait la petite action en cours', async () => {
     const { store } = await started({ airport: 'regional', cash: 1e12, levels: { checkin: 9, baggage: 9, security: 9, gate: 9, carousel: 9, tourism: 9 }, event: { kind: 'vip', left: 5 } });

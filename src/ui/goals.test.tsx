@@ -4,7 +4,7 @@ import { AIRPORTS } from '../content/airports.ts';
 import { AWARDS, GOALS_FROM, MISSIONS } from '../content/goals.ts';
 import { TEXTS, t } from '../content/i18n.ts';
 import { BOOST_FACTOR, BOOST_MAX_SEC, BOOSTS, DECORS } from '../content/market.ts';
-import { awardOf, createState, dailyMiles } from '../sim/index.ts';
+import { eventCash, awardOf, createState, dailyMiles } from '../sim/index.ts';
 import type { AwardId, BoostId, DecorId, GameState, Mission, MissionKind } from '../sim/types.ts';
 import type { DemoOptions } from './demoStore.ts';
 import { money } from './format.ts';
@@ -284,6 +284,14 @@ describe('boutique', () => {
     expect(money(store.get().state.cash, 'fr')).toBe(promised);
     expect(card('boost-warp').querySelector('.cheer')!.textContent).toContain(promised);
     expect(news()).toContain(promised);
+  });
+
+  test('pendant un boost : les montants annoncés restent ceux qu’on reçoit, et l’avance de revenus le précise', () => {
+    const { store } = open({ ...SHOP, cash: 0, boost: 3600 }, 'market'), promised = money(store.get().flow.income * BOOSTS.warp.sec, 'fr');
+    expect(card('boost-warp').textContent).toContain(`${promised}, sans le boost en cours`);
+    expect(card('boost-vip').textContent).toContain(money(eventCash(store.get().state, 'vip'), 'fr'));
+    click(buy('warp')!);
+    expect(money(store.get().state.cash, 'fr')).toBe(promised);
   });
 
   test('appeler un VIP : la fenêtre se ferme pour qu’on puisse l’accueillir', () => {

@@ -45,7 +45,7 @@ export function tick(s: GameState, dtSec: number): GameState {
   };
 }
 
-/** Crédite l'absence, jusqu'au plafond. Les petites actions n'existent que jeu ouvert : celle en cours ne survit qu'à une courte pause. Une horloge reculée ne rapporte ni ne retire rien. */
+/** Crédite l'absence, jusqu'au plafond. Les petites actions n'existent que jeu ouvert : celle en cours ne survit qu'à une courte pause, sauf le VIP, qui s'achète en Miles et attend donc le joueur. Une horloge reculée ne rapporte ni ne retire rien. */
 export function offline(s: GameState, now: number, capSec = offlineCap(s)): { state: GameState; report: OfflineReport } {
   if (!Number.isFinite(now)) now = s.lastSeen;
   const awaySec = Math.max(0, (now - s.lastSeen) / 1000) || 0, countedSec = Math.min(awaySec, capSec);
@@ -53,7 +53,7 @@ export function offline(s: GameState, now: number, capSec = offlineCap(s)): { st
   return {
     state: {
       ...after, playedSec: s.playedSec, lastSeen: now,
-      event: s.event && awaySec < s.event.left ? { ...s.event, left: s.event.left - awaySec } : null,
+      event: s.event?.kind === 'vip' ? s.event : s.event && awaySec < s.event.left ? { ...s.event, left: s.event.left - awaySec } : null,
     },
     report: { awaySec, countedSec, cash: after.cash - s.cash, pax: after.pax - s.pax, flights: after.flights - s.flights, capped: awaySec > capSec },
   };
@@ -84,9 +84,9 @@ export function takeOff(s: GameState): GameState | null {
   if (!takeOffOpen(s) || gain < 1) return null;
   const { cash, airport, earnedHere, event, nextEvent, rush, earnedRun } = createState(s.lastSeen), up = { ...s, wings: s.wings + gain }, helper = perk(up, 'team');
   // Argent et passagers se comptaient à l'échelle de l'international : ces missions seraient sans fin ici.
-  // D'autres les remplacent, et celles qui étaient finies sont payées.
+  // D'autres les remplacent, et elles sont payées, finies ou non : le joueur n'y est pour rien.
   const stuck = s.missions.filter((m) => m.kind === 'earn' || (m.kind === 'pax' && !missionOf(s, m).ready));
-  const owed = stuck.reduce((sum, m) => sum + (missionOf(s, m).ready ? m.miles : 0), 0);
+  const owed = stuck.reduce((sum, m) => sum + m.miles, 0);
   return {
     ...up, airport, earnedHere, event, nextEvent, rush, earnedRun, cash: cash * perk(up, 'cash'),
     levels: startLevels(airport, perk(up, 'levels')), team: { services: helper, shops: helper, runway: helper },

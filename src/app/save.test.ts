@@ -26,8 +26,8 @@ describe('sauvegardes des anciennes versions', () => {
     const f = decode(V2)!, old = JSON.parse(V2).data.state;
     expect(f.v).toBe(VERSION);
     expect(f.state).toMatchObject(old);
-    // au national (troisième aéroport), meilleur service au niveau 17, un distributeur, équipe 8 + 7 + 7
-    expect(f.state.stats).toMatchObject({ airports: 3, service: 17, shops: 1, team: 22, vip: 0, takeoffs: 0 });
+    // au national (troisième aéroport), donc passé par le régional, qui demande 50 ; un distributeur, équipe 8 + 7 + 7
+    expect(f.state.stats).toMatchObject({ airports: 3, service: 50, shops: 1, team: 22, vip: 0, takeoffs: 0 });
     expect(f.state).toMatchObject({ wings: 0, miles: 0, boost: 0, earnedRun: old.earnedTotal, missions: [], daily: { day: 0, count: 0 } });
     expect(isNewer(V2)).toBe(false);
     expect(decode(encode(f))).toEqual(f);

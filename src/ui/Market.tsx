@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { View } from '../app/types.ts';
 import type { Lang } from '../content/i18n.ts';
 import { BOOST_FACTOR, BOOST_MAX_SEC, BOOSTS, DECORS } from '../content/market.ts';
-import { canBoost, eventCash, owns } from '../sim/index.ts';
+import { canBoost, eventCash, owns, timedBoost } from '../sim/index.ts';
 import type { BoostId, DecorDef, DecorId } from '../sim/types.ts';
 import type { Env } from './env.ts';
 import { useEnv, useShown } from './env.ts';
@@ -57,6 +57,7 @@ function PriceButton({ id, miles, can, missing, label, buy, why }: PriceProps) {
   });
   return (
     <button type="button" class="btn px miles pay" data-buy={id} aria-disabled={!can} ref={button} onClick={press}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); /* touche tenue : un achat en Miles, pas dix */ }}
       style={{ '--part': `${missing ? Math.floor((1 - missing / miles) * 20) * 5 : 0}%` }}>
       <span class="sr">{tr('market.buyLabel', { name: label })}, {trn('miles.n', miles)}</span>
       <span class="pay-in" aria-hidden="true"><Icon name="miles" /><b class="price">{count(miles, lang)}</b></span>
@@ -67,7 +68,7 @@ function PriceButton({ id, miles, can, missing, label, buy, why }: PriceProps) {
 /** L'effet exact de chaque boost, maintenant. `full` : l'acheter ne servirait à rien. */
 function offerOf({ state, flow }: View, id: BoostId, lang: Lang, tr: Env['tr']) {
   const { sec } = BOOSTS[id], max = duration(BOOST_MAX_SEC, lang);
-  if (id === 'warp') return { full: false, note: tr('boost.warp.gift', { cash: money(flow.income * sec, lang) }) };
+  if (id === 'warp') return { full: false, note: tr(timedBoost(state) > 1 ? 'boost.warp.plain' : 'boost.warp.gift', { cash: money(flow.income * sec, lang) }) };
   if (id === 'vip') return state.event ? { full: true, note: tr('boost.vip.busy') } : { full: false, note: tr('boost.vip.gift', { cash: `+${money(eventCash(state, 'vip'), lang)}` }) };
   const full = state.boost + sec > BOOST_MAX_SEC;
   return { full, note: state.boost > 0 ? tr(full ? 'boost.double.full' : 'boost.double.left', { time: duration(state.boost, lang), max }) : tr('boost.double.none', { max }) };

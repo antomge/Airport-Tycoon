@@ -110,8 +110,8 @@ describe('absences', () => {
   });
 
   test('courte pause : l’action attend encore ; plus longue : elle s’en va sans rien coûter', () => {
-    const s = during('vip', 15, { airport: 'regional', team: everyone });
-    expect(offline(s, s.lastSeen + 10_000).state.event).toEqual({ kind: 'vip', left: 5 });
+    const s = during('bag', 15, { airport: 'regional', team: everyone });
+    expect(offline(s, s.lastSeen + 10_000).state.event).toEqual({ kind: 'bag', left: 5 });
     for (const sec of [15, 16, 90_000]) {
       const { state: after, report } = offline(s, s.lastSeen + sec * 1000);
       expect(after.event).toBeNull();
@@ -120,6 +120,15 @@ describe('absences', () => {
     }
     // horloge reculée : l'action ne bouge pas
     expect(offline(s, s.lastSeen - 5000).state.event).toEqual(s.event);
+  });
+
+  test('le VIP s’achète en Miles : il attend le retour du joueur, sans rien rapporter de plus', () => {
+    const s = during('vip', 15, { airport: 'regional', team: everyone });
+    for (const sec of [10, 30, 90_000]) {
+      const { state: after, report } = offline(s, s.lastSeen + sec * 1000);
+      expect(after.event).toEqual({ kind: 'vip', left: 15 });
+      expect(report.cash).toBeCloseTo(computeFlow(s).income * Math.min(sec, 28_800), 6);
+    }
   });
 
   test('déménager pendant une action et un rush : l’action s’en va, le rush reste acquis', () => {
