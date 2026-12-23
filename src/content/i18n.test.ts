@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { AIRPORTS } from './airports.ts';
-import { TEXTS, elementName, t, type Key, type Lang } from './i18n.ts';
+import { TEXTS, elementName, shortName, t, type Key, type Lang } from './i18n.ts';
 
 const keys = Object.keys(TEXTS.fr) as Key[];
 const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -35,6 +35,12 @@ test('certains services changent de nom avec l’aéroport', () => {
   expect(elementName('fr', 'regional', 'checkin')).toBe('Enregistrement');
   expect(elementName('fr', 'regional', 'gate')).toBe('Portes d’embarquement');
   expect(elementName('en', 'aerodrome', 'vending')).toBe('Vending machine');
+});
+
+test('le nom court ne vaut que là où le nom entier est long', () => {
+  expect(shortName('fr', 'regional', 'gate')).toBe('Embarquement');
+  expect(shortName('fr', 'aerodrome', 'gate')).toBe('Porte');
+  expect(shortName('fr', 'regional', 'checkin')).toBe('Enregistrement');
 });
 
 test('chaque élément de chaque aéroport a un nom et une description', () => {

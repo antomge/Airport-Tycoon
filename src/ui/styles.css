@@ -54,7 +54,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
     100% calc(100% - 2*var(--p)), calc(100% - var(--p)) calc(100% - 2*var(--p)), calc(100% - var(--p)) calc(100% - var(--p)), calc(100% - 2*var(--p)) calc(100% - var(--p)), calc(100% - 2*var(--p)) 100%,
     calc(2*var(--p)) 100%, calc(2*var(--p)) calc(100% - var(--p)), var(--p) calc(100% - var(--p)), var(--p) calc(100% - 2*var(--p)), 0 calc(100% - 2*var(--p)));
 }
-.goal-bar, .dot, .slow, .qty, .qty span, .track, .track i, .tag, .check, .hint > i, .tile, .cross i, .cheer {
+.goal-bar, .dot, .slow, .qty, .qty span, .track, .track i, .tag, .check, .hint > i, .tile, .cross i, .cheer, .rush, .wait, .act .ico {
   clip-path: polygon(0 var(--q), var(--q) var(--q), var(--q) 0, calc(100% - var(--q)) 0, calc(100% - var(--q)) var(--q), 100% var(--q),
     100% calc(100% - var(--q)), calc(100% - var(--q)) calc(100% - var(--q)), calc(100% - var(--q)) 100%, var(--q) 100%, var(--q) calc(100% - var(--q)), 0 calc(100% - var(--q)));
 }
@@ -112,6 +112,25 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .goal.go { display: flex; align-items: center; justify-content: center; gap: .625rem; font-size: 1.0625rem; animation: nudge 2.4s infinite; }
 .goal.go small { font-size: .8125rem; font-weight: 600; }
 
+/* pendant un rush, à la place de la pièce */
+.rush { flex: none; display: grid; align-content: center; justify-items: center; min-width: 2.375rem; height: 2.375rem; padding: 0 .25rem; background: var(--sun); color: var(--on-sun); animation: pop .22s ease-out; }
+.pill .rush b { font-size: 1.0625rem; line-height: 1.05; }
+.pill .rush small { font-size: .75rem; line-height: 1.1; font-weight: 700; color: inherit; }
+
+/* ---- petite action : un cadeau posé en bas de la carte, hors du chemin de la bulle d'aide ---- */
+.act { grid-row: 2; align-self: end; position: relative; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 .625rem; width: max-content; min-width: 12rem; max-width: calc(100% - 1.25rem - var(--sal) - var(--sar)); min-height: 3.5rem; margin: .75rem 0; padding: .375rem .75rem .625rem; text-align: left; pointer-events: auto; animation: gift .28s cubic-bezier(.2, 1.3, .5, 1); }
+.stage[data-low] > .act { align-self: start; }
+.stage[data-full] > .act { display: none; }
+/* un fond clair : l'avion doré se perdrait sur le bouton doré */
+.act .ico { width: calc(var(--i32) + 6px); height: calc(var(--i32) + 6px); background: #fff4d2; }
+.act-text > span { display: block; font-size: .8125rem; line-height: 1.25; font-weight: 600; }
+.act-text > b { display: block; font-size: 1.0625rem; line-height: 1.2; font-weight: 800; white-space: nowrap; }
+.act .time { grid-column: 1 / -1; height: .375rem; margin-top: .25rem; background: var(--sun-d); }
+.act .time i { display: block; height: 100%; background: #fff; transform-origin: 0 0; transition: transform 1s linear; }
+.act.won { padding-bottom: .5rem; background: var(--navy); color: #fff; pointer-events: none; }
+.act.won b { color: #ffe08a; }
+.act.gone { animation: leave .25s ease-in both; }
+
 /* ---- onglets ---- */
 .nav button { position: relative; display: grid; justify-items: center; align-content: center; gap: .0625rem; height: 3.875rem; padding: .25rem 0 .3125rem; color: #dfe6f7; font-size: .75rem; font-weight: 600; line-height: 1.2; }
 .nav button[aria-selected=true] { background: var(--teal-d); color: #fff; box-shadow: inset 0 var(--p) 0 #7fe0d4; }
@@ -128,8 +147,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .sheet-head h2 { display: none; }
 .hint { flex: 1; display: flex; align-items: center; gap: .5rem; min-height: var(--tap); text-align: left; font-size: .8125rem; line-height: 1.25; font-weight: 600; color: var(--muted); text-wrap: balance; }
 .hint > i { flex: none; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; background: var(--coral); color: var(--on-coral); font-weight: 800; font-size: .875rem; line-height: 1; }
-.hint > .ok { background: var(--teal-d); }
-.hint > .ok::after { content: ''; width: .375rem; height: .6875rem; margin-top: -.1875rem; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+/* une flèche calme : par ici, sans urgence. Le nom à améliorer garde sa ligne */
+.hint.next { text-wrap: wrap; }
+.hint > .go { background: var(--teal-d); }
+.hint > .go::after { content: ''; width: .5rem; height: .5rem; margin-left: -.25rem; border: solid #fff; border-width: 3px 3px 0 0; transform: rotate(45deg); }
 .qty { flex: none; display: flex; background: #e3e8f0; height: var(--tap); }
 .qty button { height: 100%; min-width: var(--tap); padding: .25rem .125rem; font-size: .8125rem; font-weight: 700; color: var(--muted); }
 .qty button:first-child { padding-left: .25rem; } .qty button:last-child { padding-right: .25rem; }
@@ -146,9 +167,12 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .info { display: grid; gap: .125rem; }
 .name { font-size: .9375rem; line-height: 1.15; font-weight: 700; }
 .meta { display: flex; align-items: center; gap: .25rem; font-size: .8125rem; line-height: 1.25; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.effect { font-size: .75rem; }
 .who { font-style: normal; }
 .about { text-wrap: balance; font-size: .75rem; line-height: 1.25; font-weight: 500; color: var(--muted); }
 .gain { color: #14706a; }
+/* de la couleur du bouton pâle qu'elle explique */
+.wait { justify-self: start; padding: .0625rem .375rem; margin-left: -.0625rem; background: #ffefc2; color: var(--on-sun); font-size: .75rem; line-height: 1.25; font-weight: 600; text-wrap: balance; }
 /* un ruban posé sur le bouton à toucher : il ne change ni la hauteur ni la largeur de la fiche */
 .slow { position: absolute; z-index: 1; top: -.5625rem; left: 50%; display: inline-flex; align-items: center; gap: .25rem; padding: .125rem .375rem .125rem .1875rem; background: var(--coral); color: var(--on-coral); font-size: .75rem; line-height: 1.1; font-weight: 800; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
 .slow i { display: grid; place-items: center; width: .875rem; height: .875rem; background: var(--on-coral); color: #fff; font-size: .6875rem; line-height: 1; }
@@ -156,7 +180,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .bar { flex: 1; display: block; height: .5rem; background: var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--teal); box-shadow: inset 0 -2px 0 #178f86; transform-origin: 0 0; transition: transform .2s ease-out; }
 .to { flex: none; min-width: 2.5em; text-align: right; font-size: .75rem; line-height: 1.2; font-weight: 700; color: var(--muted); }
-.more { display: none; grid-column: 1 / -1; padding: 0 0 .25rem calc(var(--i48) + 4px + .625rem); font-size: .8125rem; line-height: 1.35; color: var(--muted); }
+.more { display: none; grid-column: 1 / -1; padding: .1875rem 0 .25rem calc(var(--i48) + 4px + .625rem); font-size: .8125rem; line-height: 1.35; color: var(--muted); }
 .row[data-open] .more { display: block; }
 .row[data-slow]::before { content: ''; position: absolute; inset: 0 -.625rem; background: #fff0ea; box-shadow: inset var(--p) 0 0 var(--coral); z-index: 0; }
 .row > * { position: relative; }
@@ -215,6 +239,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 [data-done] > .check { background: var(--teal-d); }
 .news h3 { font-size: .875rem; font-weight: 700; margin-bottom: .5rem; }
 .news ul { max-width: 20rem; margin: 0 auto; display: flex; flex-wrap: wrap; gap: .5rem .375rem; justify-content: center; }
+/* quatre nouveautés : deux et deux, plutôt que trois et une */
+.news ul:has(> :nth-child(4):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; max-width: 13.5rem; }
 .news li { min-width: 5.25rem; max-width: 6.5rem; display: grid; justify-items: center; align-content: start; gap: .25rem; font-size: .75rem; line-height: 1.2; font-weight: 600; text-align: center; text-wrap: balance; }
 
 .field { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
@@ -266,6 +292,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .bubble[data-side=left] .tail { right: calc(100% - 7px); top: calc(var(--tail) - 6px); rotate: 90deg; background: var(--navy); }
 
 /* ---- petit téléphone ---- */
+@container (max-width: 379px) { .meta { letter-spacing: -.01em; } }
 @container (max-width: 359px) {
   .buy { width: 6.375rem; }
   .who { display: none; }
@@ -273,7 +300,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
   .pill b { font-size: 1.0625rem; }
   .pill { gap: .375rem; padding-right: .5rem; }
   .name { font-size: .875rem; }
-  .meta.tight, .buy .tight { font-size: .6875rem; letter-spacing: -.03em; }
+  .meta.tight, .effect, .buy .tight, .wait { font-size: .6875rem; letter-spacing: -.03em; }
+  .wait { padding: .125rem .25rem; }
 }
 
 /* petite hauteur : le décor se tasse, le contenu défile et les boutons restent visibles */
@@ -288,6 +316,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 @container (min-width: 900px) or ((min-width: 640px) and (max-height: 520px)) {
   .stage { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) 376px; }
   .hud { grid-area: 1 / 2; max-width: 32rem; padding: 1rem 1rem 0; }
+  .act { grid-area: 2 / 2; }
+  /* sans carte, son message occupe le bas : le bouton passe en haut, sauf si la bulle d'aide y est */
+  .no-scene:not([hidden]) ~ #ui .stage:not(:has(> .bubble:not([hidden]))) > .act { align-self: start; }
   .nav { grid-area: 1 / 1 / -1 / 2; width: calc(6rem + var(--sal)); height: 100%; grid-template-columns: minmax(0, 1fr); align-content: start; padding: var(--sat) 0 var(--sab) var(--sal); }
   .nav button { height: min(5rem, 19cqh); font-size: .8125rem; gap: .1875rem; }
   .nav button[aria-selected=true] { box-shadow: inset calc(-1*var(--p)) 0 0 #7fe0d4; }
@@ -314,6 +345,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: scale(.92) translateY(8px); } }
+@keyframes gift { from { opacity: 0; transform: translateY(16px) scale(.94); } }
+@keyframes leave { to { opacity: 0; transform: translateY(6px); } }
 @keyframes bump { 40% { transform: translateY(-5px) scale(1.12); } }
 @keyframes lit { 0%, 40% { opacity: .55; } to { opacity: 0; } }
 @keyframes cheer { 0% { opacity: 0; transform: translateY(60%) scale(.6); } 14% { opacity: 1; transform: translateY(-20%) scale(1.15); } 24%, 80% { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-60%); } }

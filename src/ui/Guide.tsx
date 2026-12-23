@@ -9,6 +9,8 @@ import type { TabId } from './tabs.ts';
 const GAP = 12;
 /** la bulle suit son bouton : la liste défile, un repère change de fiche, un panneau finit de glisser */
 const FOLLOW_MS = 200;
+/** place qu'il faut au bouton de la petite action, marges comprises */
+const ACTION_ROOM = 74;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 interface GuideProps { tab: TabId; step: number; calm: boolean; onSkip(): void; onOk(): void }
@@ -57,6 +59,10 @@ function Bubble({ cue, step, calm, onSkip, onOk }: GuideProps & { cue: Cue }) {
     const under = !!hud && bx + w > hud.left - all.left && bx < hud.right - all.left;
     const by = side === 'bottom' ? bottom - h : side === 'top' ? top : clamp(y - h / 2, under ? top : GAP, all.height - GAP - h);
     box.dataset.side = side;
+    // Le bouton de la petite action se pose à l'autre bout de la zone libre. Sans la place, il attend la fin de la bulle.
+    const above = by - free.top, below = all.height - free.bottom - by - h, stage = box.parentElement;
+    stage?.toggleAttribute('data-low', above > below);
+    stage?.toggleAttribute('data-full', Math.max(above, below) < ACTION_ROOM);
     // Une flèche prend le relais quand la bulle est loin du bouton.
     halo.dataset.far = String(side === 'bottom' && r.top - all.top - bottom > 96);
     box.style.transform = `translate(${Math.round(bx)}px, ${Math.round(by)}px)`;
@@ -67,13 +73,15 @@ function Bubble({ cue, step, calm, onSkip, onOk }: GuideProps & { cue: Cue }) {
   latest.current = place;
   useLayoutEffect(place);
   useEffect(() => {
-    const again = () => latest.current(), timer = setInterval(again, FOLLOW_MS);
+    const again = () => latest.current(), timer = setInterval(again, FOLLOW_MS), stage = bubble.current?.parentElement;
     window.addEventListener('scroll', again, true);
     window.addEventListener('resize', again);
     return () => {
       clearInterval(timer);
       window.removeEventListener('scroll', again, true);
       window.removeEventListener('resize', again);
+      stage?.removeAttribute('data-low');
+      stage?.removeAttribute('data-full');
     };
   }, []);
   // Amène une seule fois le bouton à l'écran, puis laisse le joueur défiler.

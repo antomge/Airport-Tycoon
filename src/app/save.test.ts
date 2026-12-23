@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createState } from '../sim/index.ts';
-import { memory } from './fake.ts';
+import { V1, memory } from './fake.ts';
 import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, type SaveFile, write } from './save.ts';
 
 const file = (earned = 0, savedAt = 1000): SaveFile => ({
@@ -8,9 +8,6 @@ const file = (earned = 0, savedAt = 1000): SaveFile => ({
   state: { ...createState(savedAt), earnedTotal: earned, cash: 50 },
   settings: { lang: 'fr', reducedMotion: false, eco: false },
 });
-
-/** Écrite par la version 1 du jeu. Ne jamais la modifier : elle représente les parties déjà en cours. */
-const V1 = '{"sum":298032676,"data":{"v":1,"savedAt":1797999000000,"state":{"airport":"aerodrome","cash":6616.25,"levels":{"checkin":32,"baggage":27,"gate":51,"vending":2,"tourism":40},"earnedHere":47500,"earnedTotal":47500,"pax":21000,"flights":900,"playedSec":3100,"lastSeen":1797999000000,"tutorialStep":5},"settings":{"lang":"fr","reducedMotion":false,"eco":false}}}';
 
 describe('sauvegardes des anciennes versions', () => {
   it('la version 1 s’ouvre sans rien perdre, et reçoit l’équipe et les petites actions', async () => {

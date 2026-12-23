@@ -1,6 +1,9 @@
 /** Fausse plateforme pour les tests : mémoire, horloge et minuteries à la main, verrou partagé. */
 import type { KeyValue, Platform } from '../platform/types.ts';
 
+/** Écrite par la version 1 du jeu. Ne jamais la modifier : elle représente les parties déjà en cours. */
+export const V1 = '{"sum":298032676,"data":{"v":1,"savedAt":1797999000000,"state":{"airport":"aerodrome","cash":6616.25,"levels":{"checkin":32,"baggage":27,"gate":51,"vending":2,"tourism":40},"earnedHere":47500,"earnedTotal":47500,"pax":21000,"flights":900,"playedSec":3100,"lastSeen":1797999000000,"tutorialStep":5},"settings":{"lang":"fr","reducedMotion":false,"eco":false}}}';
+
 export function memory() {
   const data = new Map<string, string>();
   const fail = { get: false, set: false };

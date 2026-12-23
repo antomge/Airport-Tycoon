@@ -1,21 +1,23 @@
 /** Les cinq onglets : en bas sur téléphone, à gauche sur grand écran. */
 import type { View } from '../app/types.ts';
-import { airportOf, costOf, elementOf } from '../sim/index.ts';
+import { TEAM } from '../content/team.ts';
+import { airportOf, costOf, elementOf, teamCost, teamOpen } from '../sim/index.ts';
 import { useEnv, useShown } from './env.ts';
 import { Icon } from './parts.tsx';
-import { TABS, TAB_OF, isListTab, type TabId } from './tabs.ts';
+import { TABS, TAB_OF, isLocked, type TabId } from './tabs.ts';
 
 /** Ce que les onglets signalent : une nouveauté à portée de bourse, et l'endroit du goulot. */
 function signs({ state, alert }: View) {
   const opens = (id: TabId) => airportOf(state).elements.some((e) =>
     TAB_OF[e.family] === id && !state.levels[e.id] && costOf(state, e.id, 1) <= state.cash);
-  return { shops: opens('shops'), planes: opens('planes'), slow: alert && TAB_OF[elementOf(state, alert).family] };
+  const team = teamOpen(state) && Object.values(TEAM).some(({ id }) => !state.team[id] && teamCost(state, id) <= state.cash);
+  return { shops: opens('shops'), planes: opens('planes'), team, slow: alert && TAB_OF[elementOf(state, alert).family] };
 }
 
 export function Nav({ tab, onTab }: { tab: TabId; onTab(tab: TabId): void }) {
-  const { store, tr } = useEnv();
-  const { shops, planes, slow } = useShown(store, signs)!;
-  const opens = (id: TabId) => (id === 'shops' && shops) || (id === 'planes' && planes);
+  const { store, airport, tr } = useEnv();
+  const { slow, ...news } = useShown(store, signs)!;
+  const opens = (id: TabId) => id in news && news[id as keyof typeof news];
 
   const onKeyDown = (e: KeyboardEvent) => {
     const at = TABS.indexOf(tab), last = TABS.length - 1;
@@ -32,14 +34,15 @@ export function Nav({ tab, onTab }: { tab: TabId; onTab(tab: TabId): void }) {
   return (
     <div class="nav" data-part="nav" role="tablist" aria-label={tr('tab.label')} onKeyDown={onKeyDown}>
       {TABS.map((id) => {
-        const locked = !isListTab(id), note = locked ? 'tab.locked' : id === tab ? null : opens(id) ? 'tab.new' : id === slow ? 'tab.slow' : null;
+        const locked = isLocked(id, airport), fresh = !locked && id !== tab && opens(id);
+        const note = locked ? 'tab.locked' : fresh ? (id === 'team' ? 'tab.hire' : 'tab.new') : id === slow && id !== tab ? 'tab.slow' : null;
         return (
           <button key={id} id={`tab-${id}`} type="button" role="tab" aria-selected={id === tab} aria-controls="panel"
             tabIndex={id === tab ? 0 : -1} data-guide={`tab-${id}`} data-locked={locked || undefined} onClick={() => onTab(id)}>
             <Icon name={id} />
             <span class="tab-name">{tr(`tab.${id}`)}</span>
             {note && <span class="sr">, {tr(note)}</span>}
-            {note === 'tab.new' && <span class="dot px new" aria-hidden="true">+</span>}
+            {fresh && <span class="dot px new" aria-hidden="true">+</span>}
             {note === 'tab.slow' && <span class="dot px" aria-hidden="true">!</span>}
             {locked && <span class="padlock" aria-hidden="true" />}
           </button>

@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { V1 } from '../src/app/fake.ts';
 import { encode, MAIN_KEY, VERSION } from '../src/app/save.ts';
 import { AIRPORTS } from '../src/content/airports.ts';
 import { createState } from '../src/sim/index.ts';
-import type { AirportId } from '../src/sim/types.ts';
+import type { AirportId, GameState } from '../src/sim/types.ts';
 
 /** ouvre le jeu et vérifie qu'aucune erreur n'apparaît pendant tout le test */
 const problems = new WeakMap<Page, string[]>();
@@ -96,11 +97,13 @@ const free = (page: Page) => page.evaluate(() => {
 });
 
 /** place une sauvegarde avant l'ouverture */
-async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number): Promise<void> {
+async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number, more: Partial<GameState> = {}): Promise<void> {
   const now = Date.now(), levels = Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level]));
-  const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99 } });
-  await page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
+  const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99, ...more } });
+  await stored(page, raw);
 }
+const stored = (page: Page, raw: string) =>
+  page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
 
 test('déménage vers l’aéroport régional et le garde après rechargement', async ({ page }) => {
   await saved(page, 'aerodrome', 26, 400_000, 260_000);
@@ -115,8 +118,60 @@ test('déménage vers l’aéroport régional et le garde après rechargement', 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('déménage du régional au national, avec son équipe', async ({ page }) => {
+  await saved(page, 'regional', 60, 1e10, 9e14, { team: { services: 3, shops: 1, runway: 2 } });
+  await open(page);
+  await page.locator('[data-guide="goal"]').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Déménager' }).click();
+  await page.getByRole('button', { name: 'Au travail !' }).click();
+  await expect(row(page, 'parking')).toBeVisible();
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.locator('#tab-team').click();
+  await expect(page.locator('.list')).toContainText(/Niv\.\s3/);
+});
+
+test('recrute un responsable', async ({ page }) => {
+  await saved(page, 'regional', 20, 1e15, 1000);
+  await open(page);
+  await page.locator('#tab-team').click();
+  await buyButton(page, 'services').click();
+  await expect(page.locator('.list')).toContainText(/Niv\.\s1/);
+});
+
+test('petite action : le bouton donne sa récompense une seule fois', async ({ page }) => {
+  await saved(page, 'regional', 20, 0, 1000, { event: { kind: 'vip', left: 20 } });
+  await open(page);
+  await page.locator('.act[data-action="vip"]').click();
+  await expect(page.locator('.act.won')).toBeVisible();
+  await expect(page.locator('.act')).toHaveCount(0, { timeout: 4000 });
+});
+
+test('petite action : se touche aussi sur la carte', async ({ page }) => {
+  await saved(page, 'aerodrome', 26, 500, 1000, { event: { kind: 'rush', left: 20 } });
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  // le car s'arrête devant l'entrée : on cherche du doigt, sans toucher au bouton des menus
+  await page.addStyleTag({ content: 'button.act { visibility: hidden; }' });
+  const box = await free(page), won = page.locator('.act.won');
+  await page.waitForTimeout(3000);
+  for (let y = box.y1 - 24; y > box.y0; y -= 40) for (let x = box.x0 + 24; x < box.x1; x += 40) {
+    await page.mouse.click(x, y);
+    if (await won.count()) return;
+  }
+  await expect(won).toBeVisible();
+});
+
+test('une partie de la première version s’ouvre sans rien perdre', async ({ page }) => {
+  await stored(page, V1);
+  await open(page);
+  await expect(page.getByRole('dialog')).toContainText('Te revoilà');
+  await page.getByRole('dialog').getByRole('button').first().click();
+  await expect(row(page, 'checkin')).toContainText(/Niv\.\s32/);
+  await expect(row(page, 'gate')).toContainText(/Niv\.\s51/);
+});
+
 test('tient à l’écran avec les plus grands nombres du jeu', async ({ page }) => {
-  await saved(page, 'regional', 200, 987_654_321_000_000, 4e10);
+  await saved(page, 'national', 200, 9.87e26, 4e10, { team: { services: 40, shops: 40, runway: 40 } });
   await open(page);
   const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.hud *, .nav *, .row *')].filter((e) => !e.closest('.sr') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.className));
   expect(cut).toEqual([]);

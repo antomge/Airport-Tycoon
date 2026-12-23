@@ -1,8 +1,9 @@
 /** Prise en main : quelle étape afficher, et quel bouton montrer. Rien ici ne touche à l'écran. */
 import type { View } from '../app/types.ts';
 import type { Key } from '../content/i18n.ts';
-import { costOf, elementOf } from '../sim/index.ts';
+import { airportOf, costOf, elementOf } from '../sim/index.ts';
 import type { ElementId } from '../sim/types.ts';
+import { pays } from './gain.ts';
 import { TAB_OF, type TabId } from './tabs.ts';
 
 /** Les cinq étapes, dans l'ordre où le joueur en a besoin. `end` : la prise en main est finie. */
@@ -13,7 +14,7 @@ export const GUIDE_END = GUIDE.end;
 export function guideStep({ state: s, alert }: Pick<View, 'state' | 'alert'>): number {
   if (s.airport !== 'aerodrome') return GUIDE_END;
   const improved = (id: ElementId) => (s.levels[id] ?? 0) > elementOf(s, id).startLevel;
-  // Le goulot s'explique quand il y en a un. S'il n'est pas venu à temps, on ne retient pas la boutique pour lui.
+  // La règle du plus lent s'explique au premier goulot ou au premier « +0 $/s ». S'ils ne sont pas venus à temps, on ne retient pas la boutique pour lui.
   const smooth = !alert && s.cash >= costOf(s, 'vending', 1);
   const done = [improved('checkin'), improved('tourism'), false, smooth || improved('vending'), improved('vending')];
   let step = Math.max(0, s.tutorialStep);
@@ -30,7 +31,7 @@ export interface Cue {
 }
 
 /** La bulle à afficher selon l'étape et l'onglet ouvert. Rien tant que le joueur ne peut pas agir. */
-export function guideCue({ state, alert }: Pick<View, 'state' | 'alert'>, step: number, tab: TabId): Cue | null {
+export function guideCue({ state, flow, alert }: Pick<View, 'state' | 'flow' | 'alert'>, step: number, tab: TabId): Cue | null {
   const affords = (id: ElementId) => state.cash >= costOf(state, id, 1);
   if (step === GUIDE.checkin) {
     return tab === 'services'
@@ -44,6 +45,9 @@ export function guideCue({ state, alert }: Pick<View, 'state' | 'alert'>, step: 
       ? { text: 'tuto.slow', target: 'slow', ok: true }
       : { text: 'tuto.slowTab', target: 'tab-services', ok: false };
   }
+  // Pas de goulot, mais un bouton n'annonce aucun gain : c'est le moment de dire pourquoi, sans changer d'onglet.
+  if (step === GUIDE.slow && tab === 'services' && flow.bottleneck && elementOf(state, flow.bottleneck).family === 'service'
+    && airportOf(state).elements.some((e) => e.family === 'service' && !pays(state, e.id))) return { text: 'tuto.rule', target: 'next', ok: true };
   if (step === GUIDE.plane && affords('tourism')) {
     return tab === 'planes'
       ? { text: 'tuto.plane', target: 'buy-tourism', ok: false }

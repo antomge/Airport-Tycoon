@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from './airports.ts';
+import { EVENT_GAP, EVENTS, HELP_SHARE } from './events.ts';
+import { TEAM } from './team.ts';
 
 const all = Object.entries(AIRPORTS);
 
@@ -51,8 +53,35 @@ test('on démarre avec tous les services et au moins un avion, et de quoi faire 
   }
 });
 
-test('le régional propose tout ce que proposait l’aérodrome, et davantage', () => {
-  const ids = AIRPORTS.regional.elements.map((e) => e.id);
-  for (const e of AIRPORTS.aerodrome.elements) expect(ids).toContain(e.id);
-  expect(ids.length).toBeGreaterThan(AIRPORTS.aerodrome.elements.length);
+test('chaque aéroport propose tout ce que proposait le précédent, et davantage', () => {
+  for (const [, air] of all) if (air.next) {
+    const before = air.elements.map((e) => e.id), after = AIRPORTS[air.next].elements.map((e) => e.id);
+    expect(after).toEqual(expect.arrayContaining(before));
+    expect(after.length).toBeGreaterThan(before.length);
+    expect(AIRPORTS[air.next].goal).toBeGreaterThan(air.goal);
+  }
+});
+
+test('l’équipe : un responsable par famille, une petite action chacun, des prix qui montent', () => {
+  const team = Object.entries(TEAM);
+  expect(team.map(([, t]) => t.family).sort()).toEqual(['plane', 'service', 'shop']);
+  expect(team.map(([, t]) => t.helps).sort()).toEqual(Object.keys(EVENTS).sort());
+  for (const [id, t] of team) {
+    expect(t.id).toBe(id);
+    expect(t.baseCost).toBeGreaterThan(0);
+    expect(t.growth).toBeGreaterThan(1);
+    expect(t.perLevel).toBeGreaterThan(0);
+  }
+});
+
+test('les petites actions : chacune donne quelque chose, et finit avant la suivante', () => {
+  for (const [kind, e] of Object.entries(EVENTS)) {
+    expect(e.kind).toBe(kind);
+    expect(e.weight).toBeGreaterThan(0);
+    expect(e.worth + e.rush).toBeGreaterThan(0);
+    // assez de temps pour réagir
+    expect(e.stays).toBeGreaterThanOrEqual(15);
+    expect(e.stays).toBeLessThan(EVENT_GAP[0]);
+  }
+  expect(HELP_SHARE > 0 && HELP_SHARE < 1).toBe(true);
 });

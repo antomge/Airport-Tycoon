@@ -1,4 +1,6 @@
 import { createStore } from './app/store.ts';
+import { prepare } from './app/trial.ts';
+import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
 import { webPlatform } from './platform/web.ts';
 import { createScene } from './scene/index.ts';
@@ -9,7 +11,12 @@ import { brief } from './ui/format.ts';
 const base = new URL('./', document.baseURI).href;
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = document.querySelector<HTMLElement>('#ui')!;
 
-const store = createStore(webPlatform());
+// Une version d'essai commence plus loin, dans une partie à part : la vraie sauvegarde n'est ni lue ni touchée.
+const start = Object.values(AIRPORTS).find((a) => a.id === import.meta.env.VITE_START)?.id;
+const platform = webPlatform(start && `essai-${start}`);
+// sans stockage, l'essai commence simplement au début
+if (start) await prepare(platform, start).catch(() => {});
+const store = createStore(platform);
 await store.start();
 
 let scene: SceneHandle | null = null;

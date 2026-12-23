@@ -4,19 +4,21 @@ import './styles.css';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Store } from '../app/types.ts';
-import { elementName, t, type Key } from '../content/i18n.ts';
+import { elementName, shortName, t, type Key } from '../content/i18n.ts';
 import type { Insets } from '../scene/types.ts';
 import { airportOf, milestone } from '../sim/index.ts';
 import type { ElementId } from '../sim/types.ts';
+import { Action } from './Action.tsx';
 import { EnvContext, useShown, type Env } from './env.ts';
 import { money, rate } from './format.ts';
 import { goalOf } from './goal.ts';
 import { GUIDE, GUIDE_END, guideStep } from './guide.ts';
 import { Guide } from './Guide.tsx';
-import { Hud } from './Hud.tsx';
+import { Hud, incomeOf } from './Hud.tsx';
 import { measureInsets, pixelVars, sameInsets } from './layout.ts';
 import { Nav } from './Nav.tsx';
 import { GoalScreen, MovedScreen, NewerScreen, NoSaveScreen, OfflineScreen, OtherTabScreen, SettingsScreen } from './screens.tsx';
+import type { Was } from './Row.tsx';
 import { Sheet, type Picked } from './Sheet.tsx';
 import { TAB_OF, type TabId } from './tabs.ts';
 
@@ -67,6 +69,7 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
     say: (text) => { if (news.current) news.current.textContent = text; },
     tr: (key: Key, vars) => t(lang, key, vars),
     nameOf: (id) => elementName(lang, airport, id),
+    shortOf: (id) => shortName(lang, airport, id),
     icon: (name) => `${base}art/icons/${name}.png`,
   }), [store, lang, airport, base]);
 
@@ -81,7 +84,6 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
     setPick(null);
   };
   remote.select = (id) => { if (!screen) show(id, true); };
-  remote.collect = () => { if (!screen) store.collect(); };
 
   // Une fiche désignée par la carte ou par « le goulot » vient à l'écran.
   useEffect(() => {
@@ -123,7 +125,7 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
     const announce = () => {
       const now = performance.now();
       if (now - at < ANNOUNCE_MS) return;
-      const { state, flow } = store.get(), text = t(lang, 'hud.cash', { cash: money(state.cash, lang), rate: rate(flow.income, lang) });
+      const seen = store.get(), text = t(lang, 'hud.cash', { cash: money(seen.state.cash, lang), rate: rate(incomeOf(seen), lang) });
       at = now;
       if (text !== said && purse.current) purse.current.textContent = said = text;
     };
@@ -145,14 +147,14 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
   // La prise en main avance dès que l'action est faite, même dans un autre ordre.
   useEffect(() => { if (step !== view.savedStep) store.setTutorialStep(step); }, [step, view.savedStep]);
 
-  const bought = (id: ElementId, from: number, to: number, wasSlow: boolean) => {
+  const bought = (id: ElementId, from: number, to: number, was: Was) => {
     const name = env.nameOf(id), boost = 2 ** (milestone(to) - milestone(from));
     if (from === 0) env.say(env.tr('buy.opened', { name }));
-    else if (wasSlow && store.get().alert !== id) env.say(env.tr('buy.freed', { name, level: to }));
+    else if (was === 'slow' && store.get().alert !== id) env.say(env.tr('buy.freed', { name, level: to }));
     else env.say(boost > 1 ? env.tr('buy.boost', { name, level: to, n: boost }) : env.tr('buy.done', { name, level: to }));
     // Le décor vient de changer : on le montre.
     if (from === 0 || boost > 1) onFocus(id);
-    if (step === GUIDE.slow && wasSlow) store.setTutorialStep(GUIDE.slow + 1);
+    if (step === GUIDE.slow && was) store.setTutorialStep(GUIDE.slow + 1);
   };
 
   const close = () => setScreen(null);
@@ -187,6 +189,7 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
               setScreen('goal');
               if (step === GUIDE.goal) store.setTutorialStep(GUIDE.goal + 1);
             }} />
+          <Action remote={remote} busy={busy} />
           <Sheet tab={tab} pick={pick} list={list} onBought={bought}
             onPick={(id) => {
               if (pick?.id === id) return setPick(null);

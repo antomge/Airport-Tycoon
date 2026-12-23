@@ -88,10 +88,15 @@ test('déménager : niveaux du nouvel aéroport, argent de vente, total conserv�
   expect(before).toEqual(copy);
 });
 
-test('régional : l’objectif avance mais il n’y a pas encore d’aéroport suivant', () => {
-  const r: GameState = { ...move(ready())!, earnedHere: AIRPORTS.regional.goal };
-  for (const e of AIRPORTS.regional.elements) r.levels[e.id] = 100;
-  expect(goalProgress(r)).toBe(1);
-  expect(canMove(r)).toBe(false);
-  expect(move(r)).toBeNull();
+test('du régional au national, et pas plus loin pour l’instant', () => {
+  const full = (r: GameState, airport: 'regional' | 'national'): GameState =>
+    ({ ...r, earnedHere: AIRPORTS[airport].goal, levels: Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, 100])) });
+  const national = move(full(move(ready())!, 'regional'))!;
+  expect(national.airport).toBe('national');
+  expect(national.levels).toEqual(Object.fromEntries(AIRPORTS.national.elements.map((e) => [e.id, e.startLevel])));
+  // dernier aéroport : l'objectif se remplit, sans suite
+  const end = full(national, 'national');
+  expect(goalProgress(end)).toBe(1);
+  expect(canMove(end)).toBe(false);
+  expect(move(end)).toBeNull();
 });

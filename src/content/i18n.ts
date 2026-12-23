@@ -3,12 +3,15 @@
  * On écrit avec des espaces et des apostrophes ordinaires : `typeset` pose les espaces insécables
  * et les apostrophes courbes. Une clé absente de l'une des deux langues est une erreur de compilation.
  */
-import type { AirportId, ElementId } from '../sim/types.ts';
+import type { AirportId, ElementId, EventKind, TeamId } from '../sim/types.ts';
 
 export type Lang = 'fr' | 'en';
 
 /** Textes que les règles du jeu rendent obligatoires : un nouvel élément sans nom ne compile pas. */
-type Needed = `name.${ElementId}` | `about.${ElementId}` | `airport.${AirportId}` | `the.${AirportId}`;
+type Needed = `name.${ElementId}` | `about.${ElementId}` | `airport.${AirportId}` | `the.${AirportId}` | `${'move' | 'moved'}.${Arrival}`
+  | `${'team' | 'team.help'}.${TeamId}` | `${'event' | 'event.done'}.${EventKind}`;
+/** On arrive partout en déménageant, sauf à l'aérodrome. */
+type Arrival = Exclude<AirportId, 'aerodrome'>;
 
 const fr = {
   'airport.aerodrome': 'Aérodrome',
@@ -37,6 +40,10 @@ const fr = {
   'name.turboprop': 'Turbopropulseur',
   'name.jet': 'Jet moyen-courrier',
 
+  'short.parking': 'Parking',
+  'short.baggage': 'Bagages',
+  'short.gate': 'Embarquement',
+
   'about.parking': 'On se gare, une navette arrive, et le voyage commence.',
   'about.checkin': 'Le premier sourire de ton aéroport.',
   'about.baggage': 'Chaque valise trouve son avion.',
@@ -56,6 +63,7 @@ const fr = {
   'hud.cash': 'Argent : {cash}, {rate}',
   'hud.wings': 'Ailes',
   'hud.wingsLabel': "Ailes : 0. Découvrir l'Envol",
+  'hud.rush': '{time} s',
   'hud.settings': 'Réglages',
   'hud.settingsAlert': 'Réglages, attention : sauvegarde impossible',
   'hud.goalLabel': 'Prochain aéroport : {name}, {percent}',
@@ -71,13 +79,16 @@ const fr = {
   'tab.flight': 'Envol',
   'tab.slow': 'le goulot est ici',
   'tab.new': 'à ouvrir',
+  'tab.hire': 'à recruter',
   'tab.locked': 'verrouillé',
 
   'hint.slowService': 'Le goulot ralentit tout le circuit.',
   'hint.slowPlane': 'Tes avions sont pleins : ils limitent tout le circuit.',
   'hint.shops': 'Plus tu as de passagers, plus tu vends.',
   'hint.planes': 'Chaque vol rapporte une taxe.',
-  'hint.flowing': 'Tout roule, aucun goulot.',
+  'hint.team': 'Chaque responsable fait mieux tourner son secteur et te suit partout.',
+  'hint.next': 'Pour gagner plus : {name}.',
+  'hint.both': 'Pour gagner plus : {name} et {other}.',
   'hint.planesNext': "Tes services ont de l'avance : améliore tes avions.",
   'hint.show': 'Montrer le goulot',
 
@@ -89,10 +100,17 @@ const fr = {
   'row.slow': 'Goulot',
   'row.who': 'pass.',
   'row.first': "L'améliorer ne rapporte rien pour l'instant : commence par « {name} ».",
+  'row.tie': 'À égalité avec « {name} » : améliore les deux pour gagner plus.',
+  'row.waits': 'Attend : {name}',
+  'row.waitsPlanes': 'Attend tes avions',
+  'row.waitsShop': 'Attend une boutique',
+  'row.tied': 'À égalité avec {name}',
+  'row.tiedPlanes': 'À égalité avec tes avions',
   'row.next': 'Au niveau {level}, son rendement double.',
   'row.new': 'Ouvert !',
   'row.boost': '×{n} !',
   'row.freed': 'Débloqué !',
+  'row.hired': 'Bienvenue !',
 
   'buy.open': 'Ouvrir',
   'buy.openLabel': 'Ouvrir {name}',
@@ -102,6 +120,9 @@ const fr = {
   'buy.freed': '{name}, niveau {level}. Goulot réglé !',
   'buy.boost': '{name}, niveau {level} : rendement multiplié par {n} !',
   'buy.opened': '{name} : ouvert !',
+  'buy.hire': 'Recruter',
+  'buy.hireLabel': 'Recruter {name}',
+  'buy.hired': '{name} : bienvenue dans ton équipe !',
 
   'stats.title': 'Ton aéroport',
   'stats.departures': 'Départs',
@@ -110,10 +131,31 @@ const fr = {
   'stats.flights': 'Vols traités',
 
   'locked.tag': 'Verrouillé',
+  'locked.from': 'Dès {name}',
   'team.title': 'Ton équipe',
-  'team.text': "Ici, tu recruteras des responsables pour tes services, tes boutiques et ta piste. Ils feront mieux tourner leur secteur et te suivront d'un aéroport à l'autre.",
+  'team.text': "Dans un plus grand aéroport, tu recruteras des responsables pour tes services, tes boutiques et ta piste. Ils feront mieux tourner leur secteur, et te suivront ensuite partout.",
+  'team.services': 'Cheffe des services',
+  'team.shops': 'Chef des boutiques',
+  'team.runway': 'Cheffe de piste',
+  'team.effect': '{what} +{n} %',
+  'team.help.services': 'Décoince les valises à ta place.',
+  'team.help.shops': 'Guide les touristes à ta place.',
+  'team.help.runway': 'Accueille les VIP à ta place.',
+  'team.share': "Si tu laisses passer cette petite action, une partie de la récompense te revient quand même.",
+  'team.next': 'Au niveau {level} : {effect}.',
+  'team.fullPlanes': "Ça ne rapporte rien pour l'instant : tes avions sont pleins, commence par eux.",
+  'team.noShop': "Ça ne rapporte rien pour l'instant : ouvre d'abord une boutique.",
   'flight.title': "L'Envol",
   'flight.text': "Un jour, tu pourras tout revendre et repartir de l'aérodrome avec des Ailes. Chaque Aile augmente tes revenus, pour toujours.",
+
+  'event.vip': 'Accueille le VIP',
+  'event.rush': 'Guide les touristes',
+  'event.bag': 'Décoince la valise',
+  'event.double': 'Revenus ×{n} · {time} s',
+  'event.say': 'Bonus : {name}, {gift}.',
+  'event.done.vip': 'Un VIP conquis !',
+  'event.done.rush': 'Les touristes sont là !',
+  'event.done.bag': 'Valise décoincée !',
 
   'scene.none': "La carte ne peut pas s'afficher sur cet appareil. Le jeu continue avec les menus.",
 
@@ -131,7 +173,9 @@ const fr = {
 
   'move.title': 'En route pour {name} !',
   'move.titleSoon': 'Prochaine étape : {name}',
-  'move.text': "Tu revends tout et tu repars plus grand. Les niveaux reviennent à 1, mais chaque passager rapporte bien plus.",
+  'move.regional': "Tu revends tout et tu repars plus grand. Les niveaux reviennent à 1, mais chaque passager rapporte bien plus.",
+  'move.national': 'Des jets, des foules, et des revenus à la hauteur ! Tu revends tout et les niveaux reviennent à 1.',
+  'move.team': 'Ton équipe te suit !',
   'move.textSoon': 'Remplis ces deux objectifs pour déménager.',
   'move.budget': 'Ton budget de départ',
   'move.new': 'Ce qui t\'attend là-bas',
@@ -141,14 +185,15 @@ const fr = {
   'move.go': 'Déménager',
 
   'moved.title': 'Bienvenue !',
-  'moved.text': "Voici ton aéroport régional : plus de passagers, plus d'avions, et de nouvelles boutiques à ouvrir.",
+  'moved.regional': "Voici ton aéroport régional : plus de passagers, de nouvelles boutiques à ouvrir, et une équipe à recruter.",
+  'moved.national': "Voici ton aéroport national : un grand parking, de nouvelles boutiques, et de la place pour tes premiers jets.",
   'moved.budget': 'En caisse',
   'moved.go': 'Au travail !',
 
   'end.title': 'Bravo, objectif atteint !',
-  'end.titleSoon': "Cap sur l'aéroport national",
-  'end.text': "L'aéroport national arrive bientôt. En attendant, tu peux faire grandir le tien autant que tu veux : le jeu continue !",
-  'end.textSoon': "Remplis ces deux objectifs pour boucler l'aéroport régional. L'aéroport national arrive bientôt.",
+  'end.titleSoon': "Cap sur l'aéroport international",
+  'end.text': "L'aéroport international arrive bientôt. En attendant, tu peux faire grandir le tien autant que tu veux : le jeu continue !",
+  'end.textSoon': "Remplis ces deux objectifs pour boucler l'aéroport national. L'aéroport international arrive bientôt.",
   'end.earned': 'Gagné depuis le début',
   'end.go': 'Continuer à jouer',
 
@@ -164,7 +209,7 @@ const fr = {
   'settings.reset': 'Recommencer à zéro',
 
   'reset.title': 'Recommencer à zéro ?',
-  'reset.text': 'Ton aéroport, ton argent et tous tes niveaux seront effacés.',
+  'reset.text': 'Ton aéroport, ton argent, ton équipe et tous tes niveaux seront effacés.',
   'reset.next': 'Continuer',
   'reset.cancel': 'Annuler',
   'reset.title2': 'Tout effacer, vraiment ?',
@@ -196,6 +241,7 @@ const fr = {
   'tuto.slowTab': 'Un service freine tout le monde. Va voir lequel !',
   'tuto.slow': "Un goulot ! Ce service va deux fois moins vite que les autres et freine tout le monde. Améliore-le pour débloquer le circuit.",
   'tuto.slowPlane': "Un goulot ! Tes avions sont pleins et freinent tout le monde. Améliore-les pour débloquer le circuit.",
+  'tuto.rule': 'Tes passagers passent partout : le service le plus lent fixe tes revenus. Le voici !',
   'tuto.planeTab': 'Et tes avions ? Va leur jeter un œil.',
   'tuto.plane': 'Améliore ton avion : plus de places et une plus belle taxe à chaque vol.',
   'tuto.goal': 'Remplis cette barre pour déménager dans un aéroport plus grand. À toi de jouer !',
@@ -230,6 +276,10 @@ const en: Record<Key, string> = {
   'name.turboprop': 'Turboprop',
   'name.jet': 'Mid-range jet',
 
+  'short.parking': 'Parking',
+  'short.baggage': 'Baggage',
+  'short.gate': 'Boarding',
+
   'about.parking': 'Park the car, hop on the shuttle, and off you go.',
   'about.checkin': 'The first smile your passengers see.',
   'about.baggage': 'Gets every suitcase onto its plane.',
@@ -249,6 +299,7 @@ const en: Record<Key, string> = {
   'hud.cash': 'Cash: {cash}, {rate}',
   'hud.wings': 'Wings',
   'hud.wingsLabel': 'Wings: 0. See what Take-off is',
+  'hud.rush': '{time} s',
   'hud.settings': 'Settings',
   'hud.settingsAlert': "Settings, warning: your game can't be saved",
   'hud.goalLabel': 'Next airport: {name}, {percent}',
@@ -264,13 +315,16 @@ const en: Record<Key, string> = {
   'tab.flight': 'Take-off',
   'tab.slow': 'the bottleneck is here',
   'tab.new': 'ready to open',
+  'tab.hire': 'ready to hire',
   'tab.locked': 'locked',
 
   'hint.slowService': 'The bottleneck slows everyone down.',
   'hint.slowPlane': "Your planes are full, and that's holding everyone up.",
   'hint.shops': 'More passengers means more sales.',
   'hint.planes': 'Every flight pays a landing fee.',
-  'hint.flowing': 'Smooth sailing, no bottleneck.',
+  'hint.team': 'Each manager boosts their area and follows you everywhere.',
+  'hint.next': 'To earn more: {name}.',
+  'hint.both': 'To earn more: {name} and {other}.',
   'hint.planesNext': 'Your services are ahead: upgrade your planes.',
   'hint.show': 'Show the bottleneck',
 
@@ -282,10 +336,17 @@ const en: Record<Key, string> = {
   'row.slow': 'Bottleneck',
   'row.who': 'pass.',
   'row.first': "Upgrading this won't earn more for now: start with {name}.",
+  'row.tie': 'Tied with {name}: upgrade both to earn more.',
+  'row.waits': 'Waiting on {name}',
+  'row.waitsPlanes': 'Waiting on your planes',
+  'row.waitsShop': 'Waiting on a shop',
+  'row.tied': 'Tied with {name}',
+  'row.tiedPlanes': 'Tied with your planes',
   'row.next': 'Its output doubles at level {level}.',
   'row.new': 'Now open!',
   'row.boost': '×{n}!',
   'row.freed': 'Unblocked!',
+  'row.hired': 'Welcome!',
 
   'buy.open': 'Open',
   'buy.openLabel': 'Open {name}',
@@ -295,6 +356,9 @@ const en: Record<Key, string> = {
   'buy.freed': '{name}, level {level}. Bottleneck cleared!',
   'buy.boost': '{name}, level {level}: output multiplied by {n}!',
   'buy.opened': '{name} is now open!',
+  'buy.hire': 'Hire',
+  'buy.hireLabel': 'Hire {name}',
+  'buy.hired': '{name}: welcome to the team!',
 
   'stats.title': 'Your airport',
   'stats.departures': 'Departures',
@@ -303,10 +367,31 @@ const en: Record<Key, string> = {
   'stats.flights': 'Flights handled',
 
   'locked.tag': 'Locked',
+  'locked.from': 'Opens at {name}',
   'team.title': 'Your team',
-  'team.text': "This is where you'll hire managers for your services, shops and runway. They'll get more out of their area and follow you from one airport to the next.",
+  'team.text': "In a bigger airport, you'll hire managers for your services, shops and runway. They'll get more out of their area, then follow you everywhere.",
+  'team.services': 'Service manager',
+  'team.shops': 'Shop manager',
+  'team.runway': 'Runway manager',
+  'team.effect': '{what} +{n}%',
+  'team.help.services': 'Frees stuck suitcases for you.',
+  'team.help.shops': 'Guides the tourists for you.',
+  'team.help.runway': 'Greets the VIPs for you.',
+  'team.share': 'If you let this bonus go by, you still get part of the reward.',
+  'team.next': 'At level {level}: {effect}.',
+  'team.fullPlanes': "This won't earn more for now: your planes are full, so start with them.",
+  'team.noShop': "This won't earn more for now: open a shop first.",
   'flight.title': 'Take-off',
   'flight.text': "One day you'll be able to sell everything and start again from the airfield with Wings. Each Wing boosts your income, forever.",
+
+  'event.vip': 'Greet the VIP',
+  'event.rush': 'Guide the tourists',
+  'event.bag': 'Free the suitcase',
+  'event.double': 'Income ×{n} · {time} s',
+  'event.say': 'Bonus: {name}, {gift}.',
+  'event.done.vip': 'One happy VIP!',
+  'event.done.rush': 'The tourists are here!',
+  'event.done.bag': 'Suitcase freed!',
 
   'scene.none': "The map can't be shown on this device. You can keep playing with the menus.",
 
@@ -324,7 +409,9 @@ const en: Record<Key, string> = {
 
   'move.title': 'Next stop: {name}!',
   'move.titleSoon': 'Next stop: {name}',
-  'move.text': 'Sell up and start again somewhere bigger. Levels go back to 1, but every passenger is worth a lot more.',
+  'move.regional': 'Sell up and start again somewhere bigger. Levels go back to 1, but every passenger is worth a lot more.',
+  'move.national': 'Jets, crowds and the income to match! You sell up, and levels go back to 1.',
+  'move.team': 'Your team comes with you!',
   'move.textSoon': 'Reach both goals and you can move.',
   'move.budget': 'Your starting budget',
   'move.new': "What's waiting for you",
@@ -334,14 +421,15 @@ const en: Record<Key, string> = {
   'move.go': 'Move',
 
   'moved.title': 'Welcome!',
-  'moved.text': 'This is your regional airport: more passengers, more planes and new shops to open.',
+  'moved.regional': 'This is your regional airport: more passengers, new shops to open and a team to hire.',
+  'moved.national': 'This is your national airport: a big car park, new shops and room for your first jets.',
   'moved.budget': 'In the bank',
   'moved.go': "Let's go!",
 
   'end.title': 'Goal reached, well done!',
-  'end.titleSoon': 'Next stop: the national airport',
-  'end.text': 'The national airport is coming soon. Until then yours keeps running, so grow it as big as you like!',
-  'end.textSoon': 'Reach both goals to complete the regional airport. The national airport is coming soon.',
+  'end.titleSoon': 'Next stop: the international airport',
+  'end.text': 'The international airport is coming soon. Until then yours keeps running, so grow it as big as you like!',
+  'end.textSoon': 'Reach both goals to complete the national airport. The international airport is coming soon.',
   'end.earned': 'Earned since day one',
   'end.go': 'Keep playing',
 
@@ -357,7 +445,7 @@ const en: Record<Key, string> = {
   'settings.reset': 'Start over',
 
   'reset.title': 'Start over?',
-  'reset.text': 'Your airport, your cash and all your levels will be erased.',
+  'reset.text': 'Your airport, your cash, your team and all your levels will be erased.',
   'reset.next': 'Continue',
   'reset.cancel': 'Cancel',
   'reset.title2': 'Erase everything?',
@@ -389,6 +477,7 @@ const en: Record<Key, string> = {
   'tuto.slowTab': 'One service is holding everyone up. Go and find it!',
   'tuto.slow': "A bottleneck! This service runs at half the speed of the others and holds everyone up. Upgrade it to clear the line.",
   'tuto.slowPlane': "A bottleneck! Your planes are full and hold everyone up. Upgrade them to clear the line.",
+  'tuto.rule': 'Passengers go through every service, so the slowest one sets your income. Here it is!',
   'tuto.planeTab': 'What about your planes? Go and take a look.',
   'tuto.plane': 'Upgrade your plane: more seats and a bigger fee on every flight.',
   'tuto.goal': "Fill this bar to move to a bigger airport. It's all yours!",
@@ -417,4 +506,9 @@ export function t(lang: Lang, key: Key, vars?: Record<string, string | number>):
 export function elementName(lang: Lang, airport: AirportId, id: ElementId): string {
   const own = `name.${id}.${airport}`;
   return t(lang, own in fr ? (own as Key) : `name.${id}`);
+}
+/** Le même en un mot, pour les petites places à côté du nom entier. */
+export function shortName(lang: Lang, airport: AirportId, id: ElementId): string {
+  const short = `short.${id}`;
+  return short in fr && !(`name.${id}.${airport}` in fr) ? t(lang, short as Key) : elementName(lang, airport, id);
 }

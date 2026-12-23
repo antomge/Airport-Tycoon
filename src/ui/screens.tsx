@@ -3,14 +3,15 @@ import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
 import { TEXTS } from '../content/i18n.ts';
 import { move } from '../sim/index.ts';
-import type { OfflineReport } from '../sim/types.ts';
+import type { AirportId, OfflineReport, PlaneId } from '../sim/types.ts';
 import { Art, Dialog } from './Dialog.tsx';
 import { useEnv, useShown } from './env.ts';
 import { count, duration, money } from './format.ts';
 import { goalOf } from './goal.ts';
 import { Button, Icon, Switch } from './parts.tsx';
 
-const planeOf = (airport: string) => (airport === 'aerodrome' ? 'tourism' : 'turboprop');
+/** le plus bel avion de chaque aéroport, pour le décor des fenêtres */
+const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet' };
 
 function Prize({ label, cash }: { label: string; cash: string }) {
   return <p class="prize px"><Icon name="coin" /><span><small>{label}</small><b>{cash}</b></span></p>;
@@ -20,7 +21,7 @@ export function OfflineScreen({ report }: { report: OfflineReport }) {
   const { store, airport, lang, tr } = useEnv();
   const time = duration(report.countedSec, lang), close = () => store.closeOffline();
   return (
-    <Dialog title={tr('offline.title')} onClose={close} art={<Art sky="night" icon={planeOf(airport)} />}
+    <Dialog title={tr('offline.title')} onClose={close} art={<Art sky="night" icon={PLANE_OF[airport]} />}
       actions={<Button onClick={close}>{tr('offline.go')}</Button>}>
       <p>{report.capped ? tr('offline.capped', { away: duration(report.awaySec, lang), time }) : tr('offline.text', { time })}</p>
       <Prize label={tr('offline.cash')} cash={`+${money(report.cash, lang)}`} />
@@ -42,6 +43,7 @@ export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onCl
       next: g.next, ready: g.ready, level: g.level, servicesReady: g.servicesReady, services: g.services,
       earned: money(g.earned, lang), target: money(g.target, lang), part: Math.floor(g.progress * 100) / 100,
       budget: money(g.ready ? move(state)?.cash ?? 0 : 0, lang), total: money(state.earnedTotal, lang),
+      team: Object.values(state.team).some((level) => level > 0),
     };
   });
   if (!goal) return null;
@@ -55,7 +57,7 @@ export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onCl
   if (!goal.next) {
     return (
       <Dialog title={tr(goal.ready ? 'end.title' : 'end.titleSoon')} onClose={onClose} sudden={sudden}
-        art={<Art sky="dusk" icon="turboprop" party={goal.ready} />}
+        art={<Art sky="dusk" icon={PLANE_OF[airport]} party={goal.ready} />}
         actions={<Button onClick={onClose}>{tr(goal.ready ? 'end.go' : 'ok')}</Button>}>
         <p>{tr(goal.ready ? 'end.text' : 'end.textSoon')}</p>
         {goal.ready ? <Prize label={tr('end.earned')} cash={goal.total} /> : goals}
@@ -63,17 +65,20 @@ export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onCl
     );
   }
 
-  const name = tr(`the.${goal.next}`), here = AIRPORTS[airport].elements;
-  const fresh = AIRPORTS[goal.next].elements.filter((e) => !here.some((h) => h.id === e.id));
+  const name = tr(`the.${goal.next}`), here = AIRPORTS[airport], there = AIRPORTS[goal.next];
+  const fresh = there.elements.filter((e) => !here.elements.some((h) => h.id === e.id));
   const news = (
     <div class="news">
       <h3>{tr('move.new')}</h3>
-      <ul>{fresh.map((e) => <li key={e.id}><span class="tile px"><Icon name={e.id} size={48} /></span>{tr(`name.${e.id}`)}</li>)}</ul>
+      <ul>
+        {fresh.map((e) => <li key={e.id}><span class="tile px"><Icon name={e.id} size={48} /></span>{tr(`name.${e.id}`)}</li>)}
+        {there.team && !here.team && <li><span class="tile px"><Icon name="team" size={48} /></span>{tr('team.title')}</li>}
+      </ul>
     </div>
   );
   if (!goal.ready) {
     return (
-      <Dialog title={tr('move.titleSoon', { name })} onClose={onClose} art={<Art sky="day" icon={planeOf(goal.next)} />}
+      <Dialog title={tr('move.titleSoon', { name })} onClose={onClose} art={<Art sky="day" icon={PLANE_OF[goal.next]} />}
         actions={<Button onClick={onClose}>{tr('ok')}</Button>}>
         <p>{tr('move.textSoon')}</p>
         {goals}
@@ -82,12 +87,12 @@ export function GoalScreen({ sudden, onClose, onMoved }: { sudden: boolean; onCl
     );
   }
   return (
-    <Dialog title={tr('move.title', { name })} onClose={onClose} art={<Art sky="dusk" icon={planeOf(goal.next)} />}
+    <Dialog title={tr('move.title', { name })} onClose={onClose} art={<Art sky="dusk" icon={PLANE_OF[goal.next]} />}
       actions={<>
         <Button tone="plain" onClick={onClose}>{tr('later')}</Button>
         <Button onClick={() => { if (store.move()) onMoved(); }}>{tr('move.go')}</Button>
       </>}>
-      <p>{tr('move.text')}</p>
+      {goal.next !== 'aerodrome' && <p>{tr(`move.${goal.next}`)}{goal.team && ` ${tr('move.team')}`}</p>}
       <Prize label={tr('move.budget')} cash={goal.budget} />
       {news}
     </Dialog>
@@ -109,9 +114,9 @@ function GoalLine({ label, value, part }: { label: string; value: string; part: 
 export function MovedScreen({ onClose }: { onClose(): void }) {
   const { store, airport, lang, tr } = useEnv(), { cash } = useShown(store, (v) => ({ cash: money(v.state.cash, lang) }))!;
   return (
-    <Dialog title={tr('moved.title')} onClose={onClose} art={<Art sky="day" icon={planeOf(airport)} party />}
+    <Dialog title={tr('moved.title')} onClose={onClose} art={<Art sky="day" icon={PLANE_OF[airport]} party />}
       actions={<Button onClick={onClose}>{tr('moved.go')}</Button>}>
-      <p>{tr('moved.text')}</p>
+      {airport !== 'aerodrome' && <p>{tr(`moved.${airport}`)}</p>}
       <Prize label={tr('moved.budget')} cash={cash} />
     </Dialog>
   );
@@ -121,7 +126,7 @@ export function MovedScreen({ onClose }: { onClose(): void }) {
 export function OtherTabScreen() {
   const { store, airport, tr } = useEnv();
   return (
-    <Dialog title={tr('other.title')} art={<Art sky="night" icon={planeOf(airport)} />}
+    <Dialog title={tr('other.title')} art={<Art sky="night" icon={PLANE_OF[airport]} />}
       actions={<Button onClick={() => void store.takeOver()}>{tr('other.go')}</Button>}>
       <p>{tr('other.text')}</p>
     </Dialog>
@@ -132,7 +137,7 @@ export function OtherTabScreen() {
 export function NewerScreen() {
   const { airport, tr } = useEnv();
   return (
-    <Dialog title={tr('newer.title')} art={<Art sky="dusk" icon={planeOf(airport)} />}
+    <Dialog title={tr('newer.title')} art={<Art sky="dusk" icon={PLANE_OF[airport]} />}
       actions={<Button onClick={() => window.location.reload()}>{tr('newer.go')}</Button>}>
       <p>{tr('newer.text')}</p>
     </Dialog>

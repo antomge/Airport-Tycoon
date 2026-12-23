@@ -1,13 +1,17 @@
 /** Le panneau des fiches : phrase d'aide, quantité par achat, puis la liste. */
 import type { RefObject } from 'preact';
+import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
+import { TEAM } from '../content/team.ts';
 import { elementOf } from '../sim/index.ts';
-import type { ElementId, Qty } from '../sim/types.ts';
+import type { ElementId, Qty, TeamId } from '../sim/types.ts';
 import { count } from './format.ts';
 import { useEnv, useShown } from './env.ts';
 import { Icon } from './parts.tsx';
-import { Row } from './Row.tsx';
-import { TAB_OF, isListTab, type ListTab, type TabId } from './tabs.ts';
+import { nextUp } from './gain.ts';
+import { Row, type Was } from './Row.tsx';
+import { TAB_OF, isListTab, isLocked, type ListTab, type TabId } from './tabs.ts';
+import { TeamRow } from './TeamRow.tsx';
 
 export interface Picked { id: ElementId; n: number; fromMap: boolean }
 
@@ -17,7 +21,7 @@ interface SheetProps {
   list: RefObject<HTMLUListElement | null>;
   onPick(id: ElementId): void;
   onShow(id: ElementId): void;
-  onBought(id: ElementId, before: number, after: number, wasSlow: boolean): void;
+  onBought(id: ElementId, before: number, after: number, was: Was): void;
 }
 
 export function Sheet({ tab, pick, list, onPick, onShow, onBought }: SheetProps) {
@@ -35,24 +39,42 @@ export function Sheet({ tab, pick, list, onPick, onShow, onBought }: SheetProps)
             <ul class="list" ref={list}>
               {AIRPORTS[airport].elements.filter((e) => TAB_OF[e.family] === tab).map((e) => (
                 <Row key={e.id} def={e} open={pick?.id === e.id} lit={pick?.id === e.id && pick.fromMap ? pick.n : 0}
-                  onPick={() => onPick(e.id)} onBought={(before, after, wasSlow) => onBought(e.id, before, after, wasSlow)} />
+                  onPick={() => onPick(e.id)} onBought={(before, after, was) => onBought(e.id, before, after, was)} />
               ))}
             </ul>
             <Stats />
           </>
-        ) : <Locked tab={tab} />}
+        ) : isLocked(tab, airport) ? <Locked tab={tab} /> : <Team />}
       </div>
     </section>
   );
 }
 
-/** Une phrase courte. Un goulot : la toucher y conduit. Aucun : on le dit aussi, c'est une bonne nouvelle. */
+/** Un responsable se recrute un niveau à la fois : pas de quantité à choisir. */
+function Team() {
+  const { tr } = useEnv(), [open, setOpen] = useState<TeamId | null>(null);
+  return (
+    <>
+      <div class="sheet-head">
+        <h2>{tr('tab.team')}</h2>
+        <p class="hint">{tr('hint.team')}</p>
+      </div>
+      <ul class="list">
+        {Object.values(TEAM).map(({ id }) => <TeamRow key={id} id={id} open={open === id} onPick={() => setOpen(open === id ? null : id)} />)}
+      </ul>
+      <Stats />
+    </>
+  );
+}
+
+/** Une phrase courte. Dans les services, elle nomme toujours ce qui fera gagner plus, et la toucher y conduit. */
 function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
-  const { store, tr } = useEnv();
-  const { slow, home, plane } = useShown(store, ({ state, flow, alert }) => {
-    const slow = alert ?? flow.bottleneck, home = slow && TAB_OF[elementOf(state, slow).family];
-    return { slow: alert, home, plane: home === 'planes' ? slow : null };
-  })!;
+  const { store, airport, tr, shortOf } = useEnv();
+  const { slow, next, twin, home } = useShown(store, (v) => {
+    if (v.state.airport !== airport) return null;
+    const { next, twin } = nextUp(v);
+    return { slow: v.alert, next, twin, home: next && TAB_OF[elementOf(v.state, next).family] };
+  }) ?? {};
   if (slow && (tab === 'services' || tab === home)) {
     return (
       <button type="button" class="hint slow-hint" onClick={() => onShow(slow)}>
@@ -61,11 +83,14 @@ function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
       </button>
     );
   }
-  // Aucun service ne rapporte tant que les avions sont pleins : on indique où aller, sans alerte.
-  if (tab === 'services' && plane) {
-    return <button type="button" class="hint" onClick={() => onShow(plane)}><i class="px ok" aria-hidden="true" /><span>{tr('hint.planesNext')}</span></button>;
+  if (tab === 'services' && next) {
+    return (
+      <button type="button" class="hint next" data-guide="next" onClick={() => onShow(next)}>
+        <i class="px go" aria-hidden="true" />
+        <span>{home === 'planes' ? tr('hint.planesNext') : twin ? tr('hint.both', { name: shortOf(next), other: shortOf(twin) }) : tr('hint.next', { name: shortOf(next) })}</span>
+      </button>
+    );
   }
-  if (tab === 'services') return <p class="hint"><i class="px ok" aria-hidden="true" />{tr('hint.flowing')}</p>;
   return <p class="hint">{tr(tab === 'shops' ? 'hint.shops' : 'hint.planes')}</p>;
 }
 
@@ -102,14 +127,15 @@ function Stats() {
   );
 }
 
+/** Ce qu'on trouvera ici plus tard, et à partir d'où quand on le sait. */
 function Locked({ tab }: { tab: 'team' | 'flight' }) {
-  const { tr } = useEnv();
+  const { tr } = useEnv(), from = tab === 'team' && Object.values(AIRPORTS).find((a) => a.team);
   return (
     <div class="locked">
       <span class="tile px"><Icon name={tab} size={48} /></span>
       <div>
         <h2>{tr(`${tab}.title`)}</h2>
-        <span class="tag px"><i class="padlock" aria-hidden="true" />{tr('locked.tag')}</span>
+        <span class="tag px"><i class="padlock" aria-hidden="true" />{from ? tr('locked.from', { name: tr(`the.${from.id}`) }) : tr('locked.tag')}</span>
       </div>
       <p>{tr(`${tab}.text`)}</p>
     </div>

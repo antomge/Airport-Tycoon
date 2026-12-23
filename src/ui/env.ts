@@ -11,6 +11,8 @@ export interface Env {
   airport: AirportId;
   tr(key: Key, vars?: Record<string, string | number>): string;
   nameOf(id: ElementId): string;
+  /** le même en un mot */
+  shortOf(id: ElementId): string;
   icon(name: string): string;
   /** annonce au lecteur d'écran */
   say(text: string): void;

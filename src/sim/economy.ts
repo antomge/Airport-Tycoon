@@ -116,17 +116,32 @@ export function costOf(s: GameState, id: ElementId, count: number): number {
   return (nextCost(e, s.levels[id] ?? 0) * (e.growth ** count - 1)) / (e.growth - 1);
 }
 
+function payable(s: GameState, e: ElementDef, level: number): number {
+  let n = Math.max(1, Math.floor(Math.log((s.cash * (e.growth - 1)) / nextCost(e, level) + 1) / Math.log(e.growth)));
+  // le logarithme se trompe parfois d'un niveau dans un sens ou dans l'autre
+  while (n > 1 && costOf(s, e.id, n) > s.cash) n--;
+  while (costOf(s, e.id, n + 1) <= s.cash) n++;
+  return n;
+}
+
+/** Niveaux achetés d'un coup. « Max » s'arrête, pour un service, au niveau où une autre étape limite le circuit : au-delà, l'argent serait perdu. */
 export function countFor(s: GameState, id: ElementId, qty: Qty): number {
   const level = s.levels[id] ?? 0;
   if (level === 0) return 1;
   if (qty !== 'max') return qty;
   if (!(s.cash > 0 && s.cash < Infinity)) return 1;
-  const e = elementOf(s, id);
-  let n = Math.max(1, Math.floor(Math.log((s.cash * (e.growth - 1)) / nextCost(e, level) + 1) / Math.log(e.growth)));
-  // le logarithme se trompe parfois d'un niveau dans un sens ou dans l'autre
-  while (n > 1 && costOf(s, id, n) > s.cash) n--;
-  while (costOf(s, id, n + 1) <= s.cash) n++;
-  return n;
+  const e = elementOf(s, id), most = payable(s, e, level);
+  if (e.family !== 'service') return most;
+  const air = airportOf(s), best = computeFlow({ ...s, levels: { ...s.levels, [id]: level + most } });
+  const useful = Math.max(air.departures.includes(e.id) ? best.departures : 0, air.arrivals.includes(e.id) ? best.arrivals : 0);
+  // même calcul que computeFlow, pour tomber sur la même valeur au dernier chiffre près
+  const staff = boostOf(s, 'service'), enough = (n: number) => e.capacity * output(level + n) * staff >= useful;
+  let low = 1, high = most;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (enough(mid)) high = mid; else low = mid + 1;
+  }
+  return low;
 }
 
 /** Renvoie le nouvel état, ou null si l'argent manque ou si l'élément n'existe pas ici. */

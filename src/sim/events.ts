@@ -38,7 +38,8 @@ export function collect(s: GameState): { state: GameState; kind: EventKind; cash
 export function play(s: GameState, dtSec: number): GameState {
   if (!(dtSec > 0 && dtSec < Infinity)) return s;
   for (let rest = dtSec; ;) {
-    const left = s.event ? s.event.left : s.nextEvent;
+    // borné : un compteur illisible ferait tourner cette boucle sans fin, un compteur immense tuerait les actions
+    const left = Math.max(0, Math.min(s.event ? s.event.left : s.nextEvent, EVENT_GAP[1])) || 0;
     if (rest < left) {
       const after = tick(s, rest);
       return s.event ? { ...after, event: { ...s.event, left: left - rest } } : { ...after, nextEvent: left - rest };

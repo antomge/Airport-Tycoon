@@ -1,5 +1,7 @@
 /** Bandeau du haut : argent, Ailes, réglages et objectif. */
 import type { RefObject } from 'preact';
+import type { View } from '../app/types.ts';
+import { RUSH_BOOST } from '../content/events.ts';
 import { goalOf } from './goal.ts';
 import { percent, rate } from './format.ts';
 import { useEnv, useShown } from './env.ts';
@@ -13,13 +15,16 @@ interface HudProps {
   onWings(): void;
 }
 
+/** Ce qui rentre vraiment chaque seconde : le double pendant un rush. */
+export const incomeOf = ({ state, flow }: View): number => flow.income * (state.rush > 0 ? RUSH_BOOST : 1);
+
 export function Hud({ purse, onSettings, onGoal, onWings }: HudProps) {
   const { store, lang, tr } = useEnv();
-  const { income, unsaved } = useShown(store, (v) => ({ income: rate(v.flow.income, lang), unsaved: v.save === 'unavailable' }))!;
+  const { income, unsaved } = useShown(store, (v) => ({ income: rate(incomeOf(v), lang), unsaved: v.save === 'unavailable' }))!;
   return (
     <header class="hud" data-part="hud" aria-label={tr('hud.label')}>
       <div class="pill px cash">
-        <Icon name="coin" />
+        <Coin />
         <span class="purse" aria-hidden="true">
           <b><Counter /></b>
           <small>{income}</small>
@@ -39,6 +44,13 @@ export function Hud({ purse, onSettings, onGoal, onWings }: HudProps) {
   );
 }
 
+/** La pièce laisse sa place à « ×2 » et au temps qui reste : le rush se lit à côté du revenu, sans rien déplacer. */
+function Coin() {
+  const { store, tr } = useEnv(), { left } = useShown(store, (v) => ({ left: Math.ceil(v.state.rush) }))!;
+  if (!left) return <Icon name="coin" />;
+  return <span class="rush px" aria-hidden="true"><b>×{RUSH_BOOST}</b>{' '}<small>{tr('hud.rush', { time: left })}</small></span>;
+}
+
 function GoalBar({ onOpen }: { onOpen(): void }) {
   const { store, lang, tr } = useEnv();
   // La barre avance avec le pourcentage affiché : elle ne bouge que cent fois par aéroport.
@@ -49,7 +61,7 @@ function GoalBar({ onOpen }: { onOpen(): void }) {
       fill: levels ? g.servicesReady / g.services : Math.floor(g.progress * 100) / 100,
     };
   })!;
-  const name = tr(goal.next ? `airport.${goal.next}` : 'airport.national');
+  const name = tr(goal.next ? `airport.${goal.next}` : 'airport.international');
   if (goal.ready && goal.next) {
     return (
       <button type="button" class="goal go btn px sun" data-guide="goal" onClick={onOpen}>
