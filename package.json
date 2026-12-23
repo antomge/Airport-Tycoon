@@ -1,0 +1,26 @@
+{
+  "name": "airport-tycoon",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "art": "node art/bake.ts",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "npm run types && npm run art && vite build",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/lexend": "^5.3.1",
+    "preact": "^11.3.0"
+  }
+}

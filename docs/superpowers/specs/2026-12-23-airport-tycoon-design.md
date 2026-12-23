@@ -1,6 +1,6 @@
 # Conception du jeu (nom de projet : Airport-Tycoon)
 
-Date : 23 décembre 2026. Statut : **à valider**.
+Date : 23 décembre 2026. Statut : **validé par Antoine le 23 décembre 2026**.
 
 Dans ce document, **[Toi]** signale une décision que tu as prise et **[Moi]** un choix que je propose et que tu peux refuser. Sans mention, c'est la conséquence directe de l'un des deux.
 

@@ -1,0 +1,101 @@
+import { AIRPORTS } from '../content/airports.ts';
+import type { AirportDef, ElementDef, ElementId, Flow, GameState, PlaneDef, PlaneId, Qty, ServiceDef, ServiceId, ShopDef } from './types.ts';
+
+export const airportOf = (s: GameState): AirportDef => AIRPORTS[s.airport];
+
+export function elementOf(s: GameState, id: ElementId): ElementDef {
+  const def = airportOf(s).elements.find((e) => e.id === id);
+  if (!def) throw new Error(`${id} n'existe pas dans ${s.airport}`);
+  return def;
+}
+
+const FIXED = [10, 25, 50];
+/** paliers atteints : 10, 25, 50, 100, puis tous les 100 */
+export function milestone(level: number): number {
+  return level >= 100 ? 3 + Math.floor(level / 100) : FIXED.filter((m) => level >= m).length;
+}
+export function nextMilestone(level: number): number {
+  return FIXED.find((m) => level < m) ?? (Math.floor(level / 100) + 1) * 100;
+}
+/** apparence : 0 absent, puis 1 à 5 */
+export function visualStage(level: number): 0 | 1 | 2 | 3 | 4 | 5 {
+  return level <= 0 ? 0 : (Math.min(4, milestone(level)) + 1) as 1 | 2 | 3 | 4 | 5;
+}
+
+const output = (level: number) => level * 2 ** milestone(level);
+
+/** Débits et revenus pour un état donné. Le service le plus lent limite tout son circuit. */
+export function computeFlow(s: GameState): Flow {
+  const air = airportOf(s);
+  const level = (id: ElementId) => s.levels[id] ?? 0;
+  const services = air.elements.filter((e): e is ServiceDef => e.family === 'service');
+  const shops = air.elements.filter((e): e is ShopDef => e.family === 'shop');
+  const planes = air.elements.filter((e): e is PlaneDef => e.family === 'plane' && level(e.id) > 0);
+
+  const capacity: Flow['capacity'] = {};
+  for (const e of services) capacity[e.id] = e.capacity * output(level(e.id));
+  let seats = 0, flights = 0;
+  for (const p of planes) {
+    const perMin = (p.stands * 60) / p.turnaroundSec;
+    capacity[p.id] = perMin * p.seats * output(level(p.id));
+    seats += capacity[p.id]!;
+    flights += perMin;
+  }
+
+  const through = (chain: ServiceId[]) => Math.min(seats, ...chain.map((id) => capacity[id] ?? 0));
+  const departures = through(air.departures), arrivals = through(air.arrivals);
+
+  const load: Flow['load'] = {};
+  const ratio = (flow: number, cap: number) => (cap > 0 ? Math.min(1, flow / cap) : 1);
+  for (const id of air.departures) load[id] = ratio(departures, capacity[id] ?? 0);
+  for (const id of air.arrivals) load[id] = Math.max(load[id] ?? 0, ratio(arrivals, capacity[id] ?? 0));
+  for (const p of planes) load[p.id] = ratio(Math.max(departures, arrivals), seats);
+
+  let bottleneck: ServiceId | PlaneId | null = air.departures.find((id) => (capacity[id] ?? 0) <= departures) ?? null;
+  if (!bottleneck && planes.length) bottleneck = planes.reduce((a, b) => (nextCost(b, level(b.id)) < nextCost(a, level(a.id)) ? b : a)).id;
+
+  const byElement: Flow['byElement'] = {};
+  let perMin = departures * air.ticket + arrivals * air.arrivalTax;
+  for (const p of planes) {
+    const fee = ((p.stands * 60) / p.turnaroundSec) * p.landingFee * output(level(p.id));
+    byElement[p.id] = fee / 60;
+    perMin += fee;
+  }
+  for (const e of shops) {
+    const sales = (departures + arrivals) * e.buyRate * e.basket * output(level(e.id));
+    byElement[e.id] = sales / 60;
+    perMin += sales;
+  }
+  return { departures, arrivals, flights, capacity, load, bottleneck, income: perMin / 60, byElement };
+}
+
+const nextCost = (e: ElementDef, level: number) => e.baseCost * e.growth ** level;
+
+export function costOf(s: GameState, id: ElementId, count: number): number {
+  const e = elementOf(s, id);
+  return (nextCost(e, s.levels[id] ?? 0) * (e.growth ** count - 1)) / (e.growth - 1);
+}
+
+export function countFor(s: GameState, id: ElementId, qty: Qty): number {
+  const level = s.levels[id] ?? 0;
+  if (level === 0) return 1;
+  if (qty !== 'max') return qty;
+  const e = elementOf(s, id);
+  let n = Math.max(1, Math.floor(Math.log((s.cash * (e.growth - 1)) / nextCost(e, level) + 1) / Math.log(e.growth)));
+  while (n > 1 && costOf(s, id, n) > s.cash) n--;
+  return n;
+}
+
+/** Renvoie le nouvel état, ou null si l'argent manque. */
+export function buy(s: GameState, id: ElementId, count: number): GameState | null {
+  if (!Number.isInteger(count) || count < 1) return null;
+  const cost = costOf(s, id, count);
+  if (cost > s.cash) return null;
+  return { ...s, cash: s.cash - cost, levels: { ...s.levels, [id]: (s.levels[id] ?? 0) + count } };
+}
+
+/** Dollars par seconde gagnés en plus après l'achat. */
+export function gainOf(s: GameState, id: ElementId, count: number): number {
+  const after = { ...s, levels: { ...s.levels, [id]: (s.levels[id] ?? 0) + count } };
+  return computeFlow(after).income - computeFlow(s).income;
+}
