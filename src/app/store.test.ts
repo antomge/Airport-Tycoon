@@ -14,7 +14,7 @@ function seed(mem: ReturnType<typeof memory>, patch: Partial<GameState> = {}) {
   mem.data.set(MAIN_KEY, encode({
     v: VERSION, savedAt: T0,
     state: { ...createState(T0), ...patch },
-    settings: { lang: 'en', reducedMotion: false, eco: true },
+    settings: { lang: 'en', reducedMotion: false, eco: true, music: 0.5, sound: 0.7 },
   }));
 }
 const saved = (mem: ReturnType<typeof memory>, key = MAIN_KEY) => decode(mem.data.get(key) ?? null)!;
@@ -31,7 +31,7 @@ async function started(patch?: Partial<GameState>, mem = memory(), room = lockRo
 describe('démarrage', () => {
   it('première partie : langue et animations de la machine, pas d’économie', async () => {
     const { store, mem } = await started();
-    expect(store.get().settings).toEqual({ lang: 'fr', reducedMotion: true, eco: false });
+    expect(store.get().settings).toEqual({ lang: 'fr', reducedMotion: true, eco: false, music: 0.5, sound: 0.7 });
     expect(store.get().save).toBe('ok');
     expect(store.get().offline).toBeNull();
     expect(saved(mem)).not.toBeNull();
@@ -168,7 +168,7 @@ describe('boucle et actions', () => {
     store.setSettings({ lang: 'en' });
     store.setTutorialStep(3);
     await run(10_000);
-    expect(saved(mem).settings).toEqual({ lang: 'en', reducedMotion: true, eco: false });
+    expect(saved(mem).settings).toEqual({ lang: 'en', reducedMotion: true, eco: false, music: 0.5, sound: 0.7 });
     expect(saved(mem).state.tutorialStep).toBe(3);
   });
 });

@@ -1,4 +1,6 @@
+import { AIRPORTS } from '../content/airports.ts';
 import { AWARDS, DAILY, GOALS_FROM, MISSIONS, MISSIONS_AT_ONCE } from '../content/goals.ts';
+import { DECORS } from '../content/market.ts';
 import { computeFlow } from './economy.ts';
 import { roll } from './events.ts';
 import type { AwardId, CountId, GameState, Mission } from './types.ts';
@@ -78,6 +80,14 @@ export function claimDaily(s: GameState, today: number): { state: GameState; mil
   if (!dailyReady(s, today)) return null;
   const miles = dailyMiles(s);
   return { state: pay({ ...s, daily: { day: today, count: s.daily.count + 1 } }, miles), miles };
+}
+
+/** Le jeu terminé à combien ? Étoiles récupérées, décorations achetées et aéroports ouverts. */
+export function completion(s: GameState): { done: number; all: number; part: number } {
+  const airports = Object.keys(AIRPORTS).length, awards = Object.values(AWARDS), sold = Object.values(DECORS).filter((d) => d.miles > 0);
+  const all = awards.reduce((sum, a) => sum + a.steps.length, 0) + sold.length + airports - 1;
+  const done = awards.reduce((sum, a) => sum + s.stars[a.id], 0) + sold.filter((d) => s.decor.owned.includes(d.id)).length + Math.min(airports, s.stats.airports) - 1;
+  return { done, all, part: done / all };
 }
 
 /** Une récompense attend-elle d'être prise ? */

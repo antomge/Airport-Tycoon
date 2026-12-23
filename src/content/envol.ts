@@ -19,11 +19,17 @@ export const PERKS: readonly PerkDef[] = [
   { wings: 5, kind: 'cash', value: 100 },
   { wings: 10, kind: 'levels', value: 10 },
   { wings: 15, kind: 'team', value: 5 },
+  // PROVISOIRE : étages du pilote automatique
+  { wings: 20, kind: 'auto', value: 1 },
   { wings: 40, kind: 'offline', value: 12 },
+  { wings: 60, kind: 'auto', value: 2 },
   { wings: 100, kind: 'team', value: 10 },
   { wings: 150, kind: 'levels', value: 20 },
+  { wings: 200, kind: 'auto', value: 3 },
   { wings: 350, kind: 'offline', value: 16 },
+  { wings: 600, kind: 'auto', value: 4 },
   { wings: 900, kind: 'cash', value: 1_000 },
   { wings: 1_500, kind: 'team', value: 15 },
+  { wings: 2_000, kind: 'auto', value: 5 },
   { wings: 4_000, kind: 'offline', value: 24 },
 ];

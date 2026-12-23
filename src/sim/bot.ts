@@ -8,8 +8,8 @@ import type { AirportId, ElementId, GameState, TeamId } from './types.ts';
 
 export type BuyId = ElementId | TeamId;
 export interface BotOptions {
-  /** objectif à remplir pour atteindre cet aéroport (`hub` n'existe pas encore), ou nombre de jours à jouer quoi qu'il arrive */
-  until: 'regional' | 'national' | 'international' | 'hub' | number;
+  /** objectif à remplir pour atteindre cet aéroport, ou nombre de jours à jouer quoi qu'il arrive */
+  until: Exclude<AirportId, 'aerodrome'> | number;
   /** secondes entre deux décisions : le robot n'agit jamais plus vite */
   decisionSec: number;
   /** partie à reprendre ; sinon, une nouvelle */
@@ -48,7 +48,7 @@ const GIVE_UP_SEC = 10 * 86_400;
 const PLAN_STEPS = 12;
 /** Avec `bulk`, un geste vaut au moins cette part de la caisse. */
 const RICH = 0.02;
-const LAST: Record<string, AirportId> = { regional: 'aerodrome', national: 'regional', international: 'national', hub: 'international' };
+const LAST: Record<string, AirportId> = { regional: 'aerodrome', national: 'regional', international: 'national', hub: 'international', megahub: 'hub' };
 
 export const isTeam = (id: BuyId): id is TeamId => Object.hasOwn(TEAM, id);
 const priceOf = (s: GameState, { id, count }: Target) => (isTeam(id) ? teamCost(s, id) : costOf(s, id, count));

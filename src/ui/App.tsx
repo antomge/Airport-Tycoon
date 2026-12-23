@@ -5,6 +5,7 @@ import './goals.css';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Store } from '../app/types.ts';
+import type { SoundId } from '../audio/types.ts';
 import { elementName, shortName, t, tn, type Key } from '../content/i18n.ts';
 import type { Insets } from '../scene/types.ts';
 import { airportOf, milestone, takeOffAdvised } from '../sim/index.ts';
@@ -34,6 +35,7 @@ interface UIOptions {
   onFocus(id: ElementId): void;
   /** place couverte par les menus */
   onInsets(insets: Insets): void;
+  onSound?(id: SoundId): void;
 }
 interface Remote {
   select(id: ElementId): void;
@@ -52,7 +54,7 @@ const ANNOUNCE_MS = 10_000;
 /** `goal` est ouvert par le joueur ; `finale` s'ouvre toute seule quand l'objectif final est atteint ; `goals` : missions, succès et Boutique ; `fly` demande de confirmer l'Envol */
 type Screen = 'settings' | 'goal' | 'finale' | 'moved' | 'goals' | 'fly' | 'flown';
 
-function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: Store; remote: Remote }) {
+function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { store: Store; remote: Remote }) {
   // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
   const view = useShown(store, (v) => ({
     airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v), savedStep: v.state.tutorialStep,
@@ -73,6 +75,7 @@ function App({ store, remote, base, onFocus, onInsets }: UIOptions & { store: St
   const news = useRef<HTMLDivElement>(null), purse = useRef<HTMLSpanElement>(null);
 
   const env = useMemo<Env>(() => ({
+    sound: (id) => onSound?.(id),
     store, lang, airport,
     say: (text) => { if (news.current) news.current.textContent = text; },
     tr: (key: Key, vars) => t(lang, key, vars),

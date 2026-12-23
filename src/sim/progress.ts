@@ -24,6 +24,7 @@ export function createState(now: number): GameState {
     earnedHere: 0, earnedTotal: 0, pax: 0, flights: 0, playedSec: 0, lastSeen: now, tutorialStep: 0,
     team: { services: 0, shops: 0, runway: 0 }, event: null, nextEvent: FIRST_EVENT, rush: 0, seed: 1 + Math.abs(Math.floor(now)) % 2_147_483_646,
     wings: 0, miles: 0, boost: 0, earnedRun: 0, missions: [], daily: { day: 0, count: 0 }, decor: { owned: [], livery: 'house', style: 'original' },
+    auto: { build: false, grow: false, chores: false, move: false, fly: false },
     stats: { bought: 0, milestones: 0, vip: 0, rush: 0, bag: 0, takeoffs: 0, airports: 1, service: 0, shops: 0, team: 0 },
     stars: { pax: 0, flights: 0, earned: 0, airports: 0, vip: 0, bag: 0, rush: 0, service: 0, shops: 0, team: 0, takeoffs: 0 },
   };
@@ -55,7 +56,7 @@ export function offline(s: GameState, now: number, capSec = offlineCap(s)): { st
       ...after, playedSec: s.playedSec, lastSeen: now,
       event: s.event?.kind === 'vip' ? s.event : s.event && awaySec < s.event.left ? { ...s.event, left: s.event.left - awaySec } : null,
     },
-    report: { awaySec, countedSec, cash: after.cash - s.cash, pax: after.pax - s.pax, flights: after.flights - s.flights, capped: awaySec > capSec },
+    report: { awaySec, countedSec, cash: after.cash - s.cash, pax: after.pax - s.pax, flights: after.flights - s.flights, capped: awaySec > capSec, bought: 0, moves: 0, wings: 0 },
   };
 }
 

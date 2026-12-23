@@ -1,4 +1,5 @@
-import { HUB, PLANS } from '../src/scene/routes.ts';
+import { PLANS } from '../src/scene/routes.ts';
+import { VEE } from '../src/scene/plans/international.ts';
 import type { ElementId } from '../src/sim/types.ts';
 import { A, tone } from './decor.ts';
 import { hash, M, Model, ramp, S, type Mat, type Tex } from './engine.ts';
@@ -277,7 +278,7 @@ export const international: Partial<Record<ElementId, Stage>> = {
   }),
 
   // Au bout de la jetée, dans la rotonde de verre, face à la piste
-  restaurant: (m, st) => m.at(HUB.drum.x, HUB.drum.y, 1, (q) => {
+  restaurant: (m, st) => m.at(VEE.drum.x, VEE.drum.y, 1, (q) => {
     const linen = st >= 4 ? M('#fffaf0') : C.white, table = (x: number, y: number, k: number) => q.at(x, y, 0, (d) => {
       d.cyl('z', 0, 0, .9, 0, 5, C.dark); d.cyl('z', 0, 0, 4.2, st >= 4 ? 2.4 : 5, 6.2, linen); d.box(-1.8, -1, 6.2, -.4, .4, 7, C.white); d.box(.8, .4, 6.2, 2.2, 1.6, 7, C.white);
       if (st >= 3) { d.cyl('z', 0, 0, .5, 6.2, 9, C.white); d.ell(0, 0, 9.6, .9, .9, 1.2, C.lampOn); }

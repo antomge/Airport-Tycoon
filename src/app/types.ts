@@ -1,10 +1,13 @@
-import type { AwardId, BoostId, DecorId, ElementId, EventKind, Flow, GameState, OfflineReport, Qty, TeamId } from '../sim/types.ts';
+import type { AutoId, AwardId, BoostId, DecorId, ElementId, EventKind, Flow, GameState, OfflineReport, Qty, TeamId } from '../sim/types.ts';
 
 export interface Settings {
   lang: 'fr' | 'en';
   reducedMotion: boolean;
   /** mode économie : 30 images par seconde */
   eco: boolean;
+  /** volumes, de 0 (coupé) à 1 */
+  music: number;
+  sound: number;
 }
 /** 'newer' : la partie a été enregistrée par une version plus récente ; il faut recharger la page */
 export type SaveStatus = 'ok' | 'unavailable' | 'other-tab' | 'newer';
@@ -46,6 +49,8 @@ export interface Store {
   /** achète et porte */
   buyDecor(id: DecorId): boolean;
   wear(id: DecorId): boolean;
+  /** allume ou éteint un étage du pilote automatique ; faux s'il n'est pas débloqué */
+  setAuto(id: AutoId, on: boolean): boolean;
   setQty(q: Qty): void;
   closeOffline(): void;
   setSettings(p: Partial<Settings>): void;

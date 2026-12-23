@@ -1,41 +1,24 @@
-import { HULL, part } from './decor.ts';
-import { hash, M, Model, ramp, S, type Mat, type Tex } from './engine.ts';
+import { part } from './decor.ts';
+import { M, Model, ramp, S, type Mat, type Tex } from './engine.ts';
+import { LIVERY, skinAt, tailMat, wingMat, type PlaneSpec } from './hull.ts';
+import { SUPERSONIC, supersonic } from './plane-supersonic.ts';
 import { C, mod, r } from './props.ts';
 
-const { PI, sin, cos, abs, floor, max } = Math;
+const { PI, sin, cos, abs, max } = Math;
 
-/** Livrées des stades : couleur principale et bande. Une par stade, 5 par avion, dans l'ordre de PLANES.
- *  Elles occupent des rampes voisines : le jeu change de livrée en décalant la rampe, sans image en plus. */
-const STAGE_PAINT: [string, string][] = [
-  ['#1fb3a7', '#ffc93a'], ['#4b93e6', '#f8f6f1'], ['#ff8a4d', '#35435f'], ['#8c5bb5', '#ffc93a'], ['#e8b22f', '#35435f'],
-  ['#ff6d57', '#ffc93a'], ['#2f6fd0', '#7fd0f0'], ['#23a06b', '#f8f6f1'], ['#35435f', '#ff6d57'], ['#d6a021', '#f8f6f1'],
-  ['#3f8cf0', '#ffd257'], ['#ee5566', '#f8f6f1'], ['#12a594', '#ffd257'], ['#6a55d0', '#ff9fa8'], ['#22366b', '#ffc93a'],
-  ['#2ea3c7', '#f8f6f1'], ['#ff7a45', '#ffd257'], ['#18a06f', '#c9f0a0'], ['#d13d7c', '#ffd0dd'], ['#5b3fd6', '#ffc93a'],
-];
-const main = STAGE_PAINT.map(([c], i) => ramp(c, { slot: 'plane-main' + i })), band = STAGE_PAINT.map(([, c], i) => ramp(c, { slot: 'plane-band' + i }));
-export const LIVERY = { main: main[0]!, band: band[0]!, count: STAGE_PAINT.length };
-
-/** le haut de la carlingue, blanc sur les livrées des stades ; une décoration y peint un dégradé, des rayures ou des étoiles */
-const hull = Object.fromEntries(HULL.map((n) => [n, part(n, '#f8f6f1')])) as Record<(typeof HULL)[number], number>;
-const skinAt = (x: number, v: number, q: number): number => {
-  if (hash(floor(x / 1.6) + 40, floor(v / 1.6) * 7 + 3) < .075) return hull.speck;
-  const h = v > q * .58 ? 'top' : v > q * .12 ? 'mid' : 'low';
-  return hull[`${h}${mod(x + v * 1.1, 11) < 5.5 ? 0 : 1}`];
-};
-const wingMat = (h: string, half: number): Mat => { const tip = part('tip', h); return { ...M(h), r: part('wing', h), tex: (_x, y) => (abs(y) > half * .76 ? tip : undefined) }; };
-const tailMat = (h: string): Mat => ({ ...M(h), r: part('tail', h) });
-
-/** eng : écart des moteurs. low : ailes basses en flèche, réacteurs dessous. */
-export interface PlaneSpec { L: number; R: number; span: number; g: number; chord: number; eng?: number; nose?: boolean; low?: boolean; jumbo?: boolean }
 export const PLANES = {
   tourism: { L: 30, R: 3.3, span: 38, g: 2.6, chord: 7, nose: true },
   turboprop: { L: 54, R: 5, span: 56, g: 3, chord: 9, eng: 11 },
   jet: { L: 74, R: 6, span: 66, g: 4.6, chord: 17, eng: 13, low: true },
   widebody: { L: 112, R: 8.4, span: 106, g: 6.4, chord: 30, eng: 18, low: true, jumbo: true },
+  // PROVISOIRE
+  superjumbo: { L: 128, R: 10, span: 120, g: 7, chord: 34, eng: 20, low: true, jumbo: true },
+  supersonic: SUPERSONIC,
 } satisfies Record<string, PlaneSpec>;
 
 /** Avion au nez vers +x, roues à z = 0. `prop` : angle des hélices. */
 export function plane(spec: PlaneSpec, prop: number): Model {
+  if (spec.delta) return supersonic(spec);
   if (spec.jumbo) return jumbo(spec);
   if (spec.low) return jet(spec);
   const { L, R: q, span, g, chord, eng, nose } = spec, m = new Model(), cz = g + q, hx = L * .27, white = part('tip', '#f8f6f1');

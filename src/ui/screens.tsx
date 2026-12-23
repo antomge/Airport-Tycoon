@@ -11,7 +11,7 @@ import { goalOf } from './goal.ts';
 import { Button, Icon, Prize, Switch } from './parts.tsx';
 
 /** le plus bel avion de chaque aéroport, pour le décor des fenêtres */
-const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody' };
+const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody', hub: 'superjumbo', megahub: 'supersonic' };
 
 export function OfflineScreen({ report }: { report: OfflineReport }) {
   const { store, airport, lang, tr } = useEnv();

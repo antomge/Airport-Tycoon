@@ -59,7 +59,7 @@ test('au-delà de 8 h, le gain est plafonné', () => {
 test('horloge reculée : rien gagné, rien perdu', () => {
   const r = offline(s, s.lastSeen - 1e9);
   expect(r.state).toEqual({ ...s, lastSeen: s.lastSeen - 1e9 });
-  expect(r.report).toEqual({ awaySec: 0, countedSec: 0, cash: 0, pax: 0, flights: 0, capped: false });
+  expect(r.report).toEqual({ awaySec: 0, countedSec: 0, cash: 0, pax: 0, flights: 0, capped: false, bought: 0, moves: 0, wings: 0 });
 });
 
 test('horloge ou date illisible : la partie reste intacte', () => {
@@ -94,13 +94,13 @@ test('déménager garde le boost payé en Miles, et les records ne redescendent 
   expect(buy({ ...after, cash: 1e12 }, 'vending', 1)!.stats).toMatchObject({ airports: 4, shops: 5 });
 });
 
-test('d’un aéroport au suivant jusqu’à l’international, et pas plus loin pour l’instant', () => {
+test('d’un aéroport au suivant jusqu’au mégahub, le dernier', () => {
   const full = (r: GameState): GameState => {
     const { goal, goalServiceLevel, elements } = AIRPORTS[r.airport];
     return { ...r, earnedHere: goal, levels: Object.fromEntries(elements.map((e) => [e.id, goalServiceLevel])) };
   };
   let at = createState(NOW);
-  for (const [i, id] of (['regional', 'national', 'international'] as const).entries()) {
+  for (const [i, id] of (['regional', 'national', 'international', 'hub', 'megahub'] as const).entries()) {
     at = move(full(at))!;
     expect(at.airport).toBe(id);
     expect(at.levels).toEqual(Object.fromEntries(AIRPORTS[id].elements.map((e) => [e.id, e.startLevel])));

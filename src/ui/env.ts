@@ -1,6 +1,7 @@
 import { createContext } from 'preact';
 import { useContext, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import type { Store, View } from '../app/types.ts';
+import type { SoundId } from '../audio/types.ts';
 import type { Key, Lang } from '../content/i18n.ts';
 import type { AirportId, ElementId } from '../sim/types.ts';
 
@@ -16,6 +17,8 @@ export interface Env {
   /** le même en un mot */
   shortOf(id: ElementId): string;
   icon(name: string): string;
+  /** joue l'effet qui répond à un geste */
+  sound(id: SoundId): void;
   /** annonce au lecteur d'écran */
   say(text: string): void;
 }

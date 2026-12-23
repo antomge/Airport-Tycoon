@@ -4,7 +4,9 @@ import { A } from './decor.ts';
 import { M, ramp, S } from './engine.ts';
 import { belts, carpet, gateSign, lamp, mast, mat, paper, pile, planks, rope, steps, truck, vending, type Stage } from './kit.ts';
 import { C, mod, P, r, sign, stripes } from './props.ts';
+import { hub } from './stages-hub.ts';
 import { international } from './stages-international.ts';
+import { megahub } from './stages-megahub.ts';
 import { national } from './stages-national.ts';
 
 /** corail et turquoise du terminal : le style du joueur les remplace */
@@ -127,4 +129,4 @@ const regional: Partial<Record<ElementId, Stage>> = {
     if (st >= 5) m.at(x + 44, y, 0, (q) => { for (const a of [-11, 11]) for (const b of [-15, 15]) q.box(a - .8, b - .8, 0, a + .8, b + .8, 19, C.steel); q.ext('x', [[-19, 19], [19, 19], [19, 21], [0, 27], [-19, 21]], -14, 14, stripes('#ff6d57', '#f8f6f1', 4, 0, 'main')); });
   },
 };
-export const STAGES: Record<AirportId, Partial<Record<ElementId, Stage>>> = { aerodrome: aero, regional, national, international };
+export const STAGES: Record<AirportId, Partial<Record<ElementId, Stage>>> = { aerodrome: aero, regional, national, international, hub, megahub };

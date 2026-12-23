@@ -1,8 +1,8 @@
 /** Contrat entre les règles, la boucle, les menus et la scène. */
-export type AirportId = 'aerodrome' | 'regional' | 'national' | 'international';
-export type ServiceId = 'parking' | 'checkin' | 'security' | 'customs' | 'gate' | 'baggage' | 'carousel';
-export type ShopId = 'vending' | 'coffee' | 'press' | 'cafe' | 'souvenirs' | 'dutyfree' | 'restaurant';
-export type PlaneId = 'tourism' | 'turboprop' | 'jet' | 'widebody';
+export type AirportId = 'aerodrome' | 'regional' | 'national' | 'international' | 'hub' | 'megahub';
+export type ServiceId = 'parking' | 'checkin' | 'security' | 'customs' | 'gate' | 'baggage' | 'carousel' | 'train' | 'robots';
+export type ShopId = 'vending' | 'coffee' | 'press' | 'cafe' | 'souvenirs' | 'dutyfree' | 'restaurant' | 'gourmet' | 'hotel' | 'mall' | 'panorama';
+export type PlaneId = 'tourism' | 'turboprop' | 'jet' | 'widebody' | 'superjumbo' | 'supersonic';
 export type ElementId = ServiceId | ShopId | PlaneId;
 
 interface BaseDef<F extends string, I extends ElementId> {
@@ -83,13 +83,16 @@ export interface AirportDef {
 }
 
 /** Avantage permanent, débloqué par le nombre total d'Ailes. Pour un même genre, le plus grand compte. */
-export type PerkKind = 'cash' | 'offline' | 'levels' | 'team';
+export type PerkKind = 'cash' | 'offline' | 'levels' | 'team' | 'auto';
 export interface PerkDef {
   wings: number;
   kind: PerkKind;
-  /** cash : budget de départ multiplié ; offline : heures d'absence payées ; levels : niveau de départ des services et des avions déjà là ; team : niveau de départ de l'équipe */
+  /** cash : budget de départ multiplié ; offline : heures d'absence payées ; levels : niveau de départ des services et des avions déjà là ; team : niveau de départ de l'équipe ; auto : étages du pilote automatique */
   value: number;
 }
+
+/** Étages du pilote automatique : services et avions ; boutiques et équipe ; petites actions et missions ; déménager ; s'envoler. */
+export type AutoId = 'build' | 'grow' | 'chores' | 'move' | 'fly';
 
 /** Compteurs de toute la vie du joueur. Rien ne les remet à zéro. Les cinq derniers retiennent un record. */
 export type StatId = 'bought' | 'milestones' | 'vip' | 'rush' | 'bag' | 'takeoffs' | 'airports' | 'service' | 'shops' | 'team';
@@ -173,6 +176,8 @@ export interface GameState {
   /** récompense du jour : dernier jour pris, et combien en tout */
   daily: { day: number; count: number };
   decor: { owned: DecorId[]; livery: LiveryId; style: StyleId };
+  /** interrupteurs du pilote automatique : un étage n'agit que débloqué et allumé */
+  auto: Record<AutoId, boolean>;
 }
 
 export interface Flow {
@@ -196,10 +201,15 @@ export interface Flow {
 export interface OfflineReport {
   awaySec: number;
   countedSec: number;
+  /** tout l'argent gagné, même dépensé depuis par le pilote automatique */
   cash: number;
   pax: number;
   flights: number;
   capped: boolean;
+  /** ce que le pilote automatique a fait pendant ce temps */
+  bought: number;
+  moves: number;
+  wings: number;
 }
 
 export type Qty = 1 | 10 | 'max';

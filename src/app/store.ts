@@ -1,8 +1,8 @@
 /** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
-import { alertOf, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, move, offline, play, refill, takeOff, useBoost, wear } from '../sim/index.ts';
+import { alertOf, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, offline, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
-import { BACKUP_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
+import { BACKUP_KEY, MAIN_KEY, VERSION, VOLUMES, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
 import type { SaveStatus, Settings, Store, View } from './types.ts';
 
 const LOOP_MS = 100;
@@ -17,13 +17,14 @@ function merge(a: OfflineReport | null, b: OfflineReport): OfflineReport {
   return {
     awaySec: a.awaySec + b.awaySec, countedSec: a.countedSec + b.countedSec, cash: a.cash + b.cash,
     pax: a.pax + b.pax, flights: a.flights + b.flights, capped: a.capped || b.capped,
+    bought: a.bought + b.bought, moves: a.moves + b.moves, wings: a.wings + b.wings,
   };
 }
 
 /** `fresh` : la partie d'un nouveau joueur, et celle qu'on retrouve après avoir tout effacé. */
 export function createStore(p: Platform, fresh: (now: number) => GameState = createState): Store {
   let state: GameState = fresh(p.now());
-  let settings: Settings = { lang: p.language(), reducedMotion: p.prefersReducedMotion(), eco: false };
+  let settings: Settings = { lang: p.language(), reducedMotion: p.prefersReducedMotion(), eco: false, ...VOLUMES };
   let qty: Qty = 1;
   let report: OfflineReport | null = null;
   let collected = 0;
@@ -77,7 +78,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       state = r.state;
       if (r.report.awaySec >= AWAY_SEC) report = merge(report, r.report);
     } else {
-      state = dt > 0 ? { ...play(state, dt), lastSeen: now } : { ...state, lastSeen: now };
+      state = dt > 0 ? { ...live(state, dt), lastSeen: now } : { ...state, lastSeen: now };
     }
     state = refill(state);
   }
@@ -292,6 +293,11 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     },
     buyDecor: (id) => simple((s) => buyDecor(s, id)),
     wear: (id) => simple((s) => wear(s, id)),
+    setAuto(id, on) {
+      const done = simple((s) => setAuto(s, id, on));
+      if (done) void save();
+      return done;
+    },
     setQty(q) {
       qty = q;
       emit();

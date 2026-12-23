@@ -1,5 +1,6 @@
 import { createStore } from './app/store.ts';
 import { arrival } from './app/trial.ts';
+import { createAudio } from './audio/index.ts';
 import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
 import { webPlatform } from './platform/web.ts';
@@ -16,12 +17,19 @@ const start = Object.values(AIRPORTS).find((a) => a.id === import.meta.env.VITE_
 const store = createStore(webPlatform(start && `essai-${start}`), start && ((now) => arrival(start, now)));
 await store.start();
 
+const audio = createAudio();
+for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, () => audio.wake(), { capture: true, passive: true });
+const hush = () => audio.hush(document.hidden);
+document.addEventListener('visibilitychange', hush);
+hush();
+
 let scene: SceneHandle | null = null;
 let place: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const ui = mountUI(root, store, {
   base,
   onFocus: (id) => scene?.focus(id),
   onInsets: (insets) => { place = insets; scene?.setInsets(insets); },
+  onSound: (id) => audio.play(id),
 });
 
 /** message à la place de la carte ; le jeu reste jouable avec les menus */
@@ -34,6 +42,8 @@ const ready = (ok: boolean) => { note.hidden = ok; canvas.hidden = !ok; };
 function show(): void {
   const { state, flow, alert, collected, settings } = store.get();
   scene?.update({ airport: state.airport, levels: state.levels, flow, alert, event: state.event, collected, rush: state.rush > 0, livery: state.decor.livery, style: state.decor.style, reducedMotion: settings.reducedMotion, eco: settings.eco });
+  audio.volumes(settings.music, settings.sound);
+  audio.scene({ airport: state.airport, rush: state.rush > 0 });
   const text = t(settings.lang, 'scene.none');
   if (note.textContent !== text) note.textContent = text;
 }

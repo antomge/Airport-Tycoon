@@ -1,4 +1,4 @@
-import { HUB } from '../src/scene/routes.ts';
+import { VEE } from '../src/scene/plans/international.ts';
 import { tone } from './decor.ts';
 import { M, Model, ramp, S, type Mat, type Tex } from './engine.ts';
 import { C, mod, r } from './props.ts';
@@ -8,10 +8,10 @@ const { PI, abs, cos, sin, atan2, hypot, SQRT1_2 } = Math;
 const violet = tone('main', '#7a5cf0'), gilt = ramp('#f0c463'), pearl = ramp('#fcfbff'), bulb = ramp('#fff1c2', { glow: '#fff3c4' });
 
 /** hauteur du sommet de l'arche, et demi-largeur dans la direction x − y */
-export const ARCH = { top: 88, wide: HUB.c / 2 };
+export const ARCH = { top: 88, wide: VEE.c / 2 };
 /** Grande coque de verre à l'angle du terminal, ouverte de face : un soleil levant dans un cadre blanc. `dawn` : anneaux, du centre au bord. */
 export function shell(m: Model, dawn: number[], deep: number): void {
-  const { c } = HUB, { top, wide } = ARCH, high = top / SQRT1_2;
+  const { c } = VEE, { top, wide } = ARCH, high = top / SQRT1_2;
   const glass: Tex = (x, y, z) => {
     const u = (x - y) / 2 / wide, v = z / top, d = hypot(u, v), a = mod(atan2(v, u), PI);
     if (z < 3) return deep;

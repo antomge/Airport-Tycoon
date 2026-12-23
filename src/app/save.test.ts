@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createState } from '../sim/index.ts';
-import { V1, V2, memory } from './fake.ts';
+import { V1, V2, V3, memory } from './fake.ts';
 import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, type SaveFile, write } from './save.ts';
 
 const file = (earned = 0, savedAt = 1000): SaveFile => ({
   v: VERSION, savedAt,
   state: { ...createState(savedAt), earnedTotal: earned, cash: 50 },
-  settings: { lang: 'fr', reducedMotion: false, eco: false },
+  settings: { lang: 'fr', reducedMotion: false, eco: false, music: 0.5, sound: 0.7 },
 });
 
 describe('sauvegardes des anciennes versions', () => {
@@ -31,6 +31,24 @@ describe('sauvegardes des anciennes versions', () => {
     expect(f.state).toMatchObject({ wings: 0, miles: 0, boost: 0, earnedRun: old.earnedTotal, missions: [], daily: { day: 0, count: 0 } });
     expect(isNewer(V2)).toBe(false);
     expect(decode(encode(f))).toEqual(f);
+  });
+  it('la version 3 s’ouvre sans rien perdre : pilote éteint, son réglé, réglages gardés', () => {
+    const f = decode(V3)!, old = JSON.parse(V3).data;
+    expect(f.v).toBe(VERSION);
+    expect(f.state).toMatchObject(old.state);
+    expect(f.state).toMatchObject({ wings: 26, miles: 359, boost: 1830.5, decor: { livery: 'sunset', style: 'forest' }, auto: { build: false, grow: false, chores: false, move: false, fly: false } });
+    expect(f.settings).toEqual({ ...old.settings, music: 0.5, sound: 0.7 });
+    expect(isNewer(V3)).toBe(false);
+    expect(decode(encode(f))).toEqual(f);
+  });
+  it('refuse un pilote ou un volume invalide', () => {
+    const bad = (patch: object) => decode(encode({ ...file(), state: { ...file().state, ...patch } })), loud = (patch: object) => decode(encode({ ...file(), settings: { ...file().settings, ...patch } }));
+    expect(bad({ auto: { build: true } })).toBeNull();
+    expect(bad({ auto: { build: 1, grow: false, chores: false, move: false, fly: false } })).toBeNull();
+    expect(bad({ auto: { build: true, grow: false, chores: false, move: false, fly: false } })).not.toBeNull();
+    expect(loud({ music: 1.5 })).toBeNull();
+    expect(loud({ sound: undefined })).toBeNull();
+    expect(loud({ music: 0, sound: 1 })).not.toBeNull();
   });
   it('refuse des missions, des succès ou des décorations invalides', () => {
     const bad = (patch: object) => decode(encode({ ...file(), state: { ...file().state, ...patch } }));

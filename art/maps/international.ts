@@ -1,4 +1,5 @@
-import { HUB, PLANS } from '../../src/scene/routes.ts';
+import { PLANS } from '../../src/scene/routes.ts';
+import { VEE } from '../../src/scene/plans/international.ts';
 import { A, tone } from '../decor.ts';
 import { hash, M, Model, ramp, S, type Tex } from '../engine.ts';
 import { G, grass, runway, slab, tiles } from '../ground.ts';
@@ -20,8 +21,8 @@ const PARK = [168, 356] as const, sandy = ramp('#ecdcb8');
 
 /** Aéroport international : terminal en V vu de face, arche de verre à l'angle, grande tour derrière elle, six places, la mer au-delà de la piste. */
 export function international(): Model {
-  const m = new Model(), plan = PLANS.international, RY = plan.runway, { c, hall, cut, wing, east, south, drum } = HUB;
-  const half = { widebody: 55, jet: 34, turboprop: 29, tourism: 20 }, nose = { widebody: 56, jet: 36, turboprop: 28, tourism: 18 };
+  const m = new Model(), plan = PLANS.international, RY = plan.runway, { c, hall, cut, wing, east, south, drum } = VEE;
+  const half = { widebody: 55, jet: 34, turboprop: 29, tourism: 20, superjumbo: 0, supersonic: 0 }, nose = { widebody: 56, jet: 36, turboprop: 28, tourism: 18, superjumbo: 0, supersonic: 0 };
 
   m.box(-700, -700, -6, 700, 700, 0, M('#8fd273', { ns: 1, o: 0, hl: 0, tex: (x, y) => {
     const strip = runway(x, y - RY, 22);
@@ -177,7 +178,7 @@ export function international(): Model {
 
 /** Portail de face : deux pylônes et une poutre cintrée, dans le pan coupé du hall. */
 function portal(m: Model): void {
-  const { cut, hall } = HUB, mid = cut / 2, at = (u: number, w = 0): [number, number] => [mid + (u + w) * SQRT1_2, mid + (w - u) * SQRT1_2], W = (hall - mid) / SQRT1_2;
+  const { cut, hall } = VEE, mid = cut / 2, at = (u: number, w = 0): [number, number] => [mid + (u + w) * SQRT1_2, mid + (w - u) * SQRT1_2], W = (hall - mid) / SQRT1_2;
   const flat = (u0: number, u1: number, w0: number, w1: number): [number, number][] => [at(u0, w0), at(u1, w0), at(u1, w1), at(u0, w1)];
   m.at(0, 0, 0, () => {
     const low = M('#f8f6fd', { tex: (x, y, z) => z > 1.6 && z < 6 ? (mod((x - y) * SQRT1_2, 9) < 1 ? undefined : paleL) : z >= 6 ? violet : undefined });
@@ -214,7 +215,7 @@ function tower(m: Model, x: number, y: number): void {
 }
 
 function surroundings(m: Model): void {
-  const at = (x: number, y: number, f: (q: Model) => void) => m.at(x, y, 0, f), { hall } = HUB;
+  const at = (x: number, y: number, f: (q: Model) => void) => m.at(x, y, 0, f), { hall } = VEE;
   coast(m);
   // fontaine du monde, dans l'axe du portail
   at(184, 184, (q) => {

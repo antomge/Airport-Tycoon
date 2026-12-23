@@ -1,7 +1,9 @@
 import { A, swaps, tone } from './decor.ts';
 import { ISO, M, Model, ramp, render, S, table, type Cam } from './engine.ts';
 import { person, type Look } from './people.ts';
-import { LIVERY, plane, PLANES, vip } from './planes.ts';
+import { LIVERY } from './hull.ts';
+import { MEGA_ICONS } from './icons-megahub.ts';
+import { plane, PLANES, vip } from './planes.ts';
 import { png } from './png.ts';
 import { C, CAR, mod, P, r, sign, stripes } from './props.ts';
 
@@ -168,7 +170,7 @@ const portrait = (look: Look): Dot[] => {
 export function iconFiles(): Record<string, Buffer> {
   // tout dessiner d'abord : les couleurs se déclarent en dessinant, la palette se lit ensuite
   const drawn: Record<string, Dot[]> = { pax: portrait({}), team: portrait({ bag: false, vest: true, cap: '#ffc93a', top: '#ff8a4d' }) };
-  for (const [name, make] of Object.entries(MODELS)) drawn[name] = icon(make(), name === 'jet' ? 10 : name === 'widebody' ? 19 : 0);
+  for (const [name, make] of Object.entries({ ...MODELS, ...MEGA_ICONS })) drawn[name] = icon(make(), name === 'jet' ? 10 : name === 'widebody' ? 19 : 0);
   // les pastilles des décorations : un seul dessin par genre, puis le même échange de rampes que dans le jeu
   const little = icon(chubby()), hall = icon(corner()), worn = swaps();
   const dress = (dots: Dot[], list: number[]) => { const to = new Map<number, number>(); for (let i = 0; i < list.length; i += 2) to.set(list[i]!, list[i + 1]!); return dots.map(([x, y, c]): Dot => [x, y, (to.get(Math.floor(c / 5)) ?? Math.floor(c / 5)) * 5 + c % 5]); };

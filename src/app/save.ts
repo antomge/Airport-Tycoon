@@ -4,12 +4,14 @@ import { EVENTS } from '../content/events.ts';
 import { AWARDS, MISSIONS } from '../content/goals.ts';
 import { DECORS } from '../content/market.ts';
 import { TEAM } from '../content/team.ts';
-import { createState, rankOf } from '../sim/index.ts';
+import { AUTOS, createState, rankOf } from '../sim/index.ts';
 import type { AirportId, GameState } from '../sim/types.ts';
 import type { KeyValue } from '../platform/types.ts';
 import type { Settings } from './types.ts';
 
-export const VERSION = 3;
+export const VERSION = 4;
+/** volumes d'un nouveau joueur, et de ceux qui jouaient avant l'arrivée du son */
+export const VOLUMES = { music: 0.5, sound: 0.7 } as const;
 export interface SaveFile { v: typeof VERSION; savedAt: number; state: GameState; settings: Settings }
 
 export const MAIN_KEY = 'airport-tycoon:save';
@@ -33,6 +35,12 @@ const isAmount = (x: unknown): boolean => typeof x === 'number' && Number.isFini
 
 /** Une sauvegarde d'une ancienne version reçoit ce qui n'existait pas encore. Le reste est intact. */
 function upgrade(f: Record<string, unknown>): Record<string, unknown> {
+  const v3 = toThree(f);
+  if (v3.v !== 3 || !isObject(v3.state)) return v3;
+  // v4 : pilote automatique, éteint, et son
+  return { ...v3, v: VERSION, state: { ...v3.state, auto: createState(0).auto }, settings: isObject(v3.settings) ? { ...v3.settings, ...VOLUMES } : v3.settings };
+}
+function toThree(f: Record<string, unknown>): Record<string, unknown> {
   if ((f.v !== 1 && f.v !== 2) || !isObject(f.state)) return f;
   let { state } = f as { state: Record<string, unknown> };
   const fresh = createState(isAmount(f.savedAt) ? f.savedAt as number : 0);
@@ -48,7 +56,7 @@ function upgrade(f: Record<string, unknown>): Record<string, unknown> {
   const left = Object.values(AIRPORTS).slice(0, Math.max(0, rankOf(state.airport as AirportId) - 1)).map((a) => a.goalServiceLevel);
   const of = (family: string) => amounts(Object.fromEntries(elements.filter((e) => e.family === family).map((e) => [e.id, levels[e.id]])));
   return {
-    ...f, v: VERSION, state: {
+    ...f, v: 3, state: {
       ...state, wings, miles, boost, missions, stars, daily, decor, earnedRun: state.earnedTotal,
       stats: {
         ...stats, airports: Math.max(1, rankOf(state.airport as AirportId)), service: Math.max(0, ...left, ...of('service')),
@@ -73,13 +81,15 @@ function isState(s: unknown): boolean {
     && ['cash', 'earnedHere', 'earnedTotal', 'pax', 'flights', 'playedSec', 'tutorialStep', 'nextEvent', 'rush', 'seed', 'wings', 'miles', 'boost', 'earnedRun'].every((k) => isAmount(s[k]))
     && Number.isFinite(s.lastSeen) && isTeam(s.team) && isEvent(s.event)
     && isObject(s.levels) && Object.values(s.levels).every(isAmount)
+    && isObject(s.auto) && AUTOS.every((id) => typeof (s.auto as Record<string, unknown>)[id] === 'boolean')
     && all(s.stats, createState(0).stats) && all(s.stars, AWARDS) && Array.isArray(s.missions) && s.missions.every(isMission)
     && isObject(s.daily) && Number.isFinite(s.daily.day) && isAmount(s.daily.count)
     && isObject(s.decor) && isDecor(s.decor.livery, 'livery') && isDecor(s.decor.style, 'style') && Array.isArray(s.decor.owned) && s.decor.owned.every((id) => isDecor(id));
 }
 
+const isVolume = (x: unknown): boolean => isAmount(x) && (x as number) <= 1;
 function isSettings(s: unknown): boolean {
-  return isObject(s) && (s.lang === 'fr' || s.lang === 'en') && typeof s.reducedMotion === 'boolean' && typeof s.eco === 'boolean';
+  return isObject(s) && (s.lang === 'fr' || s.lang === 'en') && typeof s.reducedMotion === 'boolean' && typeof s.eco === 'boolean' && isVolume(s.music) && isVolume(s.sound);
 }
 
 /** null si la sauvegarde est absente, abîmée ou invalide. */

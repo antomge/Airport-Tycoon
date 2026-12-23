@@ -102,7 +102,7 @@ const free = (page: Page) => page.evaluate(() => {
 /** place une sauvegarde avant l'ouverture */
 async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number, more: Partial<GameState> = {}): Promise<void> {
   const now = Date.now(), levels = Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level]));
-  const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99, ...more } });
+  const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false, music: 0.5, sound: 0.7 }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99, ...more } });
   await stored(page, raw);
 }
 const stored = (page: Page, raw: string) =>

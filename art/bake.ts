@@ -6,24 +6,27 @@ import { PLANS, type AirportPlan, type StandPlan } from '../src/scene/routes.ts'
 import { EMPTY, LIGHT_MAX, LUT_WIDTH, OBJECT, SHADED, type Manifest, type MapArt, type PatchRect, type Rect, type SpriteRect } from '../src/scene/format.ts';
 import { ISO, M, Model, ORDER, ramp, rampCount, render, sprite, SUN, table, type Render, type Sprite } from './engine.ts';
 import { swaps } from './decor.ts';
+import { LIVERY, type PlaneSpec } from './hull.ts';
 import { iconFiles } from './icons.ts';
 import { aerodrome } from './maps/aerodrome.ts';
+import { hub } from './maps/hub.ts';
 import { international } from './maps/international.ts';
+import { megahub } from './maps/megahub.ts';
 import { national } from './maps/national.ts';
 import { regional } from './maps/regional.ts';
 import { GLYPH_NAMES, glyph, person, type Look, type PersonSprites } from './people.ts';
-import { LIVERY, plane, PLANES, vip, type PlaneSpec } from './planes.ts';
+import { plane, PLANES, vip } from './planes.ts';
 import { turned } from './kit.ts';
 import { png } from './png.ts';
 import { C, CAR, P, r } from './props.ts';
 import { STAGES } from './stages.ts';
 
 /** Fabrique public/art à partir des modèles. Ne refait rien si les sources n'ont pas changé. */
-const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/art');
-export const MODELS: Record<AirportId, () => Model> = { aerodrome, regional, national, international };
+const ROOT = path.resolve(import.meta.dirname, '..'), OUT = process.env.ART_OUT ?? path.join(ROOT, 'public/art');
+export const MODELS: Record<AirportId, () => Model> = { aerodrome, regional, national, international, hub, megahub };
 
 function sourcesHash(): string {
-  const files = [...fs.readdirSync(path.join(ROOT, 'art'), { recursive: true }).map((f) => path.join(ROOT, 'art', String(f))), path.join(ROOT, 'src/scene/routes.ts'), path.join(ROOT, 'src/scene/format.ts')]
+  const files = [...fs.readdirSync(path.join(ROOT, 'art'), { recursive: true }).map((f) => path.join(ROOT, 'art', String(f))), ...fs.readdirSync(path.join(ROOT, 'src/scene/plans')).map((f) => path.join(ROOT, 'src/scene/plans', f)), path.join(ROOT, 'src/scene/routes.ts'), path.join(ROOT, 'src/scene/format.ts')]
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).sort();
   const h = createHash('sha256');
   for (const f of files) h.update(fs.readFileSync(f, 'utf8').replace(/\r/g, ''));
@@ -288,7 +291,7 @@ export function bakeAll(): void {
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.rmSync(path.join(OUT, f));
   stamp = hash.slice(0, 8);
   for (const [name, data] of Object.entries(iconFiles())) fs.writeFileSync(path.join(OUT, 'icons', `${name}.png`), data);
-  const maps = { aerodrome: bakeMap('aerodrome'), regional: bakeMap('regional'), national: bakeMap('national'), international: bakeMap('international') }, { atlas, rects } = bakeSprites(), decor = swaps(), lut = bakeLut();
+  const maps = Object.fromEntries((Object.keys(PLANS) as AirportId[]).map((id) => [id, bakeMap(id)])) as Manifest['maps'], { atlas, rects } = bakeSprites(), decor = swaps(), lut = bakeLut();
   if (rampCount() * 5 >= EMPTY) throw new Error('Trop de couleurs pour le format des images');
   const manifest: Manifest = { hash, lut, atlas, sprites: rects, livery: LIVERY, decor, maps };
   fs.writeFileSync(file, JSON.stringify(manifest));

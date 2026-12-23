@@ -600,7 +600,7 @@ function drive(r: Road, dt: number, random: () => number): void {
   }
 }
 
-const LIVERY_OF = { tourism: 0, turboprop: 5, jet: 10, widebody: 15 } as const, PROPELLERS = new Set(['tourism', 'turboprop']);
+const LIVERY_OF = { tourism: 0, turboprop: 5, jet: 10, widebody: 15, superjumbo: 20, supersonic: 25 } as const, PROPELLERS = new Set(['tourism', 'turboprop']);
 /** instant où l'avion est garé */
 export const parked = (s: StandPlan): number => 9 + (s.taxi ?? 0);
 /** Départ : `ask`, l'instant où il lui faut la piste (à sa place, ou au point d'arrêt d'une longue voie) ; `runs`, celui où il s'élance. */

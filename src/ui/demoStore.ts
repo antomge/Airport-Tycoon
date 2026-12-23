@@ -1,6 +1,6 @@
 /** Un faux Store en mémoire, avec les vraies règles : sert à la démo et aux tests des menus. */
 import type { SaveStatus, Settings, Store, View } from '../app/types.ts';
-import { alertOf, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, move, play, refill, takeOff, useBoost, wear } from '../sim/index.ts';
+import { alertOf, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 
 export interface DemoOptions {
@@ -19,7 +19,7 @@ export interface DemoStore extends Store {
 export function demoStore(o: DemoOptions = {}): DemoStore {
   let state: GameState = refill({ ...createState(0), ...o.state });
   const today = o.today ?? 20_000;
-  let settings: Settings = { lang: 'fr', reducedMotion: false, eco: false, ...o.settings };
+  let settings: Settings = { lang: 'fr', reducedMotion: false, eco: false, music: 0.5, sound: 0.7, ...o.settings };
   let qty: Qty = o.qty ?? 1, offline = o.offline ?? null, save: SaveStatus = o.save ?? 'ok', collected = 0;
   let view: View | null = null, alert: View['alert'] = null, timer: ReturnType<typeof setInterval> | undefined;
   const fns = new Set<() => void>();
@@ -38,7 +38,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
       return (view = { state, flow, alert, settings, qty, offline, today, collected, save });
     },
     subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },
-    async start() { timer ??= setInterval(() => swap(refill(play(state, 0.1))), 100); },
+    async start() { timer ??= setInterval(() => swap(live(state, 0.1)), 100); },
     async stop() { clearInterval(timer); timer = undefined; },
     buy: (id) => swap(buy(state, id, countFor(state, id, qty))),
     hire: (id) => swap(hire(state, id)),
@@ -67,6 +67,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
     },
     buyDecor: (id) => swap(buyDecor(state, id)),
     wear: (id) => swap(wear(state, id)),
+    setAuto: (id, on) => swap(setAuto(state, id, on)),
     setQty(q) { qty = q; emit(); },
     closeOffline() { offline = null; emit(); },
     setSettings(p) { settings = { ...settings, ...p }; emit(); },
