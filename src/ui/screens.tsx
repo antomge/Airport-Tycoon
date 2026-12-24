@@ -14,7 +14,7 @@ import { Button, Icon, Prize, Switch, Volume } from './parts.tsx';
 const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody', hub: 'superjumbo', megahub: 'supersonic' };
 
 export function OfflineScreen({ report }: { report: OfflineReport }) {
-  const { store, airport, lang, tr, trn, sound } = useEnv(), { bought, moves, wings } = report;
+  const { store, airport, lang, tr, trn, sound } = useEnv(), { bought, moves, wings, miles } = report;
   // au toucher plutôt qu'à l'ouverture : avant un premier geste, aucun son n'est permis
   const time = duration(report.countedSec, lang), close = () => { store.closeOffline(); sound('welcome'); };
   return (
@@ -27,12 +27,13 @@ export function OfflineScreen({ report }: { report: OfflineReport }) {
           <li><Icon name="pax" /><span><b>{count(Math.floor(report.pax), lang)}</b>{tr('offline.pax')}</span></li>
           <li><Icon name="planes" /><span><b>{count(Math.floor(report.flights), lang)}</b>{tr('offline.flights')}</span></li>
         </ul>
-        {bought + moves + wings > 0 && (
+        {bought + moves + wings + miles > 0 && (
           <div class="auto-facts">
             <h3><Icon name="autopilot" />{tr('offline.auto')}</h3>
             <ul>
               {bought > 0 && <li><Icon name="auto-build" /><span><b>{count(bought, lang)}</b>{trn('offline.bought', bought)}</span></li>}
               {wings > 0 && <li><Icon name="wing" /><span><b>+{tally(wings, lang)}</b>{trn('offline.wings', wings)}</span></li>}
+              {miles > 0 && <li><Icon name="miles" /><span><b>+{count(miles, lang)}</b>{tr('offline.miles')}</span></li>}
               {moves + wings > 0 && <li class="here"><Icon name={PLANE_OF[airport]} /><span><b>{tr(`airport.${airport}`)}</b>{moves ? trn('offline.moves', moves) : tr('offline.here')}</span></li>}
             </ul>
           </div>

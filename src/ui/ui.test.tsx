@@ -267,7 +267,7 @@ describe('fiches', () => {
 
 describe('fenêtres', () => {
   test('retour après absence : le bilan se ferme par le bouton ou Échap', () => {
-    const { store } = mount({ offline: { awaySec: 99_999, countedSec: 28_800, cash: 1.24e6, pax: 12_000.7, flights: 31.9, capped: true, bought: 0, moves: 0, wings: 0 } });
+    const { store } = mount({ offline: { awaySec: 99_999, countedSec: 28_800, cash: 1.24e6, pax: 12_000.7, flights: 31.9, capped: true, bought: 0, moves: 0, wings: 0, miles: 0 } });
     expect(dialog()!.textContent).toMatch(/\+1,24\sM\$/);
     expect(dialog()!.textContent).toMatch(/8\sh/);
     expect(dialog()!.textContent).toMatch(/12\s000/);

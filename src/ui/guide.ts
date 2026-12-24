@@ -6,12 +6,12 @@ import type { ElementId } from '../sim/types.ts';
 import { nextUp, pays } from './gain.ts';
 import { TAB_OF, type TabId } from './tabs.ts';
 
-/** Les cinq étapes, dans l'ordre où le joueur en a besoin, puis trois découvertes, bien plus tard : une phrase chacune, une seule fois. `end` n'a pas de bulle : c'est la fête du dernier objectif, à ne montrer qu'une fois elle aussi. */
-export const GUIDE = { checkin: 0, plane: 1, goal: 2, slow: 3, vending: 4, goals: 5, flight: 6, auto: 7, end: 8 } as const;
+/** Les cinq étapes, dans l'ordre où le joueur en a besoin, puis trois découvertes, bien plus tard : une phrase chacune, une seule fois. `end` et `full` n'ont pas de bulle : ce sont les deux fêtes, le dernier objectif puis les 100 %, à ne montrer qu'une fois elles aussi. */
+export const GUIDE = { checkin: 0, plane: 1, goal: 2, slow: 3, vending: 4, goals: 5, flight: 6, auto: 7, end: 8, full: 9 } as const;
 /** la prise en main est finie */
 export const GUIDE_END = GUIDE.goals;
-/** il n'y a plus rien à découvrir */
-export const GUIDE_DONE = GUIDE.end + 1;
+/** il n'y a plus rien à découvrir ni à fêter */
+export const GUIDE_DONE = GUIDE.full + 1;
 
 /** L'étape en cours, en sautant ce que le joueur a déjà fait, dans n'importe quel ordre. */
 export function guideStep({ state: s, alert }: Pick<View, 'state' | 'alert'>): number {

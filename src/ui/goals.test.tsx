@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from 'preact/test-utils';
 import { describe, expect, test, vi } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
 import { AWARDS, GOALS_FROM, MISSIONS } from '../content/goals.ts';
@@ -252,7 +253,7 @@ describe('jeu terminé', () => {
   const whole = () => page().querySelector<HTMLElement>('.whole')!, zero = createState(0);
   /** il ne manque qu'une étoile, déjà méritée */
   const ALMOST: Partial<GameState> = {
-    airport: 'megahub', levels: levels('megahub', 20), flights: AWARDS.flights.steps[2], tutorialStep: GUIDE_DONE,
+    airport: 'megahub', levels: levels('megahub', 20), flights: AWARDS.flights.steps[2], tutorialStep: GUIDE.full,
     stars: { ...Object.fromEntries(AWARD_IDS.map((id) => [id, 3])) as GameState['stars'], flights: 2 },
     stats: { ...zero.stats, airports: 6 }, decor: { ...zero.decor, owned: PAID },
   };
@@ -297,8 +298,21 @@ describe('jeu terminé', () => {
     expect(pill()!.getAttribute('aria-label')).toMatch(/terminé à 100/);
   });
 
-  test('une partie déjà terminée s’ouvre sans fête, avec son repère', () => {
-    mount({ today: TODAY, state: { ...OPEN, ...ALMOST, stars: { ...ALMOST.stars!, flights: 3 } } });
+  test('terminée pendant l’absence : le bilan d’abord, puis la fête, une seule fois', () => {
+    const { store } = mount({ today: TODAY, state: { ...OPEN, ...ALMOST, stars: { ...ALMOST.stars!, flights: 3 } }, offline: { awaySec: 9000, countedSec: 9000, cash: 1e6, pax: 10, flights: 1, capped: false, bought: 0, moves: 0, wings: 0, miles: 60 } });
+    wait(3000);
+    expect(dialog()!.textContent).toContain(t('fr', 'offline.title'));
+    click($('.actions .btn'));
+    expect(dialog()!.textContent).toContain(t('fr', 'full.text'));
+    expect(store.get().state.tutorialStep).toBe(GUIDE_DONE);
+    wait(1000);
+    click($('.actions .btn'));
+    wait(3000);
+    expect(dialog()).toBeNull();
+  });
+
+  test('une partie déjà terminée et fêtée s’ouvre sans fête, avec son repère', () => {
+    mount({ today: TODAY, state: { ...OPEN, ...ALMOST, tutorialStep: GUIDE_DONE, stars: { ...ALMOST.stars!, flights: 3 } } });
     wait(3000);
     expect(dialog()).toBeNull();
     expect(pill()!.querySelector('.medal')).not.toBeNull();
@@ -348,16 +362,30 @@ describe('le dernier objectif', () => {
     expect(dialog()!.textContent).toContain(title);
   });
 
-  test('jamais en chargeant une partie', () => {
-    const { store } = mount({ state: { ...LAST, earnedHere: goal } });
+  test('en ouvrant le jeu : seulement si l’objectif est tombé pendant l’absence, donc sans avoir été fêté', () => {
+    mount({ state: { ...LAST, earnedHere: goal, tutorialStep: GUIDE.full } });
     wait(3000);
     expect(dialog()).toBeNull();
     unmount();
-    const other = mount();
-    patch(other.store, { ...LAST, earnedHere: goal, playedSec: 90_000 });
+    const { store } = mount({ state: { ...LAST, earnedHere: goal } });
+    wait(1000);
+    expect(dialog()!.textContent).toContain(title);
+    expect(store.get().state.tutorialStep).toBe(GUIDE.full);
+  });
+
+  test('partie effacée juste avant la fête : la nouvelle partie n’en hérite pas', () => {
+    const { store } = mount({ state: { ...LAST, earnedHere: goal * 0.999 } });
+    patch(store, { earnedHere: goal, playedSec: 5000.1 });
+    act(() => { void store.reset(); });
     wait(3000);
     expect(dialog()).toBeNull();
-    expect(store.get().state.tutorialStep).toBe(GUIDE.end);
+  });
+
+  test('la revoir une fois tout fêté n’efface pas que les 100 % l’ont été', () => {
+    const { store } = mount({ state: { ...LAST, earnedHere: goal, tutorialStep: GUIDE_DONE } });
+    click($('.goal'));
+    expect(dialog()!.textContent).toContain(title);
+    expect(store.get().state.tutorialStep).toBe(GUIDE_DONE);
   });
 
   test('une fenêtre est ouverte : la fête attend qu’on la ferme', () => {

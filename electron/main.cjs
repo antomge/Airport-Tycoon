@@ -17,11 +17,9 @@ function open() {
   win.once('ready-to-show', () => win?.show());
   win.on('closed', () => { win = null; });
   // fenêtre réduite : la partie continue, mais la musique et le dessin de la carte se reposent
-  const tell = (reduced) => { void win?.webContents.executeJavaScript(`dispatchEvent(new CustomEvent('app-reduced', { detail: ${reduced} }))`).catch(() => {}); };
-  win.on('minimize', () => tell(true));
-  win.on('hide', () => tell(true));
-  win.on('restore', () => tell(false));
-  win.on('show', () => tell(false));
+  // selon la façon dont elle revient (plein écran, barre des tâches), Windows n'envoie pas toujours « restore » : on relit son état à chaque fois
+  const tell = () => { if (win) void win.webContents.executeJavaScript(`dispatchEvent(new CustomEvent('app-reduced', { detail: ${win.isMinimized() || !win.isVisible()} }))`).catch(() => {}); };
+  for (const event of ['minimize', 'hide', 'restore', 'show', 'focus', 'maximize', 'enter-full-screen', 'leave-full-screen']) win.on(event, tell);
   // le jeu ne navigue nulle part ; un lien s'ouvre dans le navigateur
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void shell.openExternal(url); return { action: 'deny' }; });

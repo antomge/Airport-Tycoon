@@ -395,6 +395,7 @@ const fr = {
   'offline.moves.one': 'Te voilà ici, après {n} déménagement',
   'offline.wings': 'Ailes gagnées',
   'offline.wings.one': 'Aile gagnée',
+  'offline.miles': 'Miles reçus',
   'offline.here': 'Te voilà ici, après ton Envol',
   'offline.go': 'Au travail !',
 
@@ -882,6 +883,7 @@ const en: Record<Key, string> = {
   'offline.moves.one': 'You are here now, after {n} move',
   'offline.wings': 'Wings earned',
   'offline.wings.one': 'Wing earned',
+  'offline.miles': 'Miles earned',
   'offline.here': 'You are here now, after taking off',
   'offline.go': 'Back to work!',
 

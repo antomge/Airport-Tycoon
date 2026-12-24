@@ -17,7 +17,7 @@ function merge(a: OfflineReport | null, b: OfflineReport): OfflineReport {
   return {
     awaySec: a.awaySec + b.awaySec, countedSec: a.countedSec + b.countedSec, cash: a.cash + b.cash,
     pax: a.pax + b.pax, flights: a.flights + b.flights, capped: a.capped || b.capped,
-    bought: a.bought + b.bought, moves: a.moves + b.moves, wings: a.wings + b.wings,
+    bought: a.bought + b.bought, moves: a.moves + b.moves, wings: a.wings + b.wings, miles: a.miles + b.miles,
   };
 }
 

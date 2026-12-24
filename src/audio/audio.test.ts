@@ -119,6 +119,8 @@ describe('le lecteur', () => {
     audio.play('buy');
     await vi.advanceTimersByTimeAsync(5000);
     expect([ctx.state, ctx.started]).toEqual(['suspended', before]);
+    // plus rien ne tourne pour rien
+    expect(vi.getTimerCount()).toBe(0);
     audio.hush(false);
     await settle();
     expect(ctx.state).toBe('running');

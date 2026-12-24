@@ -4,8 +4,9 @@ import { AUTO_SEC, PERKS, WING_UNIT } from '../content/envol.ts';
 import { EVENTS } from '../content/events.ts';
 import { AWARDS } from '../content/goals.ts';
 import { TEAM } from '../content/team.ts';
-import { AUTOS, autoOn, autoOpen, autoStep, computeFlow, costOf, createState, incomeOf, live, move, offline, play, playBot, refill, setAuto, takeOff, tick } from './index.ts';
+import { AUTOS, autoOn, autoOpen, autoStep, computeFlow, costOf, createState, incomeOf, live, move, offline, perk, play, playBot, readyToFly, refill, setAuto, startLevels, takeOff, takeOffHold, tick } from './index.ts';
 import type { AirportId, AutoId, ElementId, GameState, Mission } from './index.ts';
+import { bestDeal } from './deals.ts';
 import { testState, useRoundNumbers } from './fixture.ts';
 
 /** Ailes qui débloquent `n` étages. */
@@ -138,6 +139,16 @@ describe('les étages', () => {
     expect(beat(at(3, { airport: 'aerodrome' })).stats.takeoffs).toBe(0);
   });
 
+  test('« fly », prochain aéroport tout proche : il attend s’il sait y déménager, services compris, sinon il s’envole ; et on peut le savoir avant de l’allumer', () => {
+    const wings = winged(5), { goal } = AIRPORTS.hub;
+    for (const [ids, leaves] of [[['move', 'build'], false], [['move'], true], [['build'], true], [[], true]] as [AutoId[], boolean][]) {
+      const s: GameState = { ...createState(0), airport: 'hub', wings, levels: Object.fromEntries(AIRPORTS.hub.elements.map((e) => [e.id, 150])), earnedTotal: (3 * wings) ** 2 * WING_UNIT, earnedHere: goal, cash: 0, nextEvent: 1e9, auto: on(...ids) };
+      expect(takeOffHold(s)).toBe('next');
+      expect(readyToFly(s), ids.join()).toBe(leaves);
+      expect(beat({ ...s, auto: on(...ids, 'fly') }).stats.takeoffs, ids.join()).toBe(leaves ? 1 : 0);
+    }
+  });
+
   test('allumé alors que tout est déjà prêt : le geste tombe au battement suivant, pas une minute plus tard', () => {
     const wings = winged(5), missions: Mission[] = [{ kind: 'pax', from: 0, target: 1, miles: 3 }];
     const cases: [AutoId, Partial<GameState>, (s: GameState) => boolean][] = [
@@ -190,6 +201,49 @@ describe('dans les vrais aéroports', () => {
       }
       expect(bought, `${ids} ${airport}`).toBeGreaterThan(0);
     }
+  });
+
+  test('jamais bloqué par un arrondi : aucun lot ne contient un achat de zéro niveau, et chacun passe', () => {
+    let deals = 0;
+    // des services au même palier, une équipe quelconque, des avions à foison : c'est là que les débits tombent juste
+    for (const airport of ALL) for (let k = 0; k < 200; k++) {
+      const level = { service: [10, 25, 50, 100, 200][k % 5]!, shop: 30, plane: 400 };
+      const s: GameState = { ...createState(0), airport, wings: 100, team: { services: k % 40, shops: 0, runway: 0 }, levels: Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level[e.family]])) };
+      const deal = bestDeal(s, true, false);
+      if (!deal) continue;
+      deals++;
+      expect(deal.buys.length, airport).toBeGreaterThan(0);
+      for (const [id, count] of deal.buys) expect(count, `${airport} ${id} ${k}`).toBeGreaterThan(0);
+    }
+    expect(deals).toBeGreaterThan(1000);
+  });
+
+  test('arrivé au grand hub avec 548 Ailes, il ne s’arrête jamais d’acheter : le cas qui le bloquait', () => {
+    const wings = 548, base: GameState = { ...createState(0), airport: 'hub', wings, earnedTotal: wings ** 2 * WING_UNIT, stats: { ...createState(0).stats, takeoffs: 1 } }, hired = perk(base, 'team');
+    const s: GameState = { ...base, cash: AIRPORTS.hub.startCash * perk(base, 'cash'), levels: startLevels('hub', perk(base, 'levels')), team: { services: hired, shops: hired, runway: hired }, auto: on('build', 'grow') };
+    const [one, two] = [4, 8].map((h) => offline(s, h * 3_600_000).report.bought);
+    expect(two! - one!).toBeGreaterThan(100);
+  });
+
+  test('quand la caisse déborde, un geste achète en gros plutôt que des miettes', () => {
+    const s: GameState = { ...createState(0), airport: 'megahub', wings: winged(5), nextEvent: 1e9, auto: on('build', 'grow'), levels: Object.fromEntries(AIRPORTS.megahub.elements.map((e) => [e.id, 100])) }, rich = beat({ ...s, cash: 1e60 });
+    expect(rich.stats.bought - s.stats.bought).toBeGreaterThan(20);
+  });
+
+  test('un interrupteur touché change son prochain achat, même s’il en attendait déjà un autre', () => {
+    const s = anywhere('national', winged(2), ['build']), waiting = live({ ...s, cash: 0 }, 1);
+    const after = live({ ...waiting, auto: on('grow'), cash: 1e12 }, 60);
+    const touched = changed(waiting, after).map((id) => FAMILY(waiting, id));
+    expect(after.stats.bought).toBeGreaterThan(waiting.stats.bought);
+    expect(touched.every((f) => f === 'shop')).toBe(true);
+  });
+
+  test('à mi-chemin de l’objectif, il ne monte pas encore les services sans gain', () => {
+    const air = AIRPORTS.regional, low = 'checkin', levels = Object.fromEntries(air.elements.map((e) => [e.id, e.family === 'shop' ? 0 : 200]));
+    const s: GameState = { ...anywhere('regional', winged(1), ['build']), levels: { ...levels, [low]: air.goalServiceLevel - 1 }, earnedHere: 0 };
+    // seul ce qui rapporte l'intéresse tant que l'objectif est loin
+    const after = beat({ ...s, cash: costOf(s, low, 1) * 1.001 });
+    if (after.stats.bought > s.stats.bought) expect(incomeOf(after)).toBeGreaterThan(incomeOf(s));
   });
 
   test('l’objectif atteint, il monte les services qui manquent, sans gain mais pas plus haut', () => {
@@ -314,6 +368,7 @@ describe('pendant l’absence', () => {
   test('missions et étoiles continuent d’être prises, sans petite action', () => {
     const s = refill({ ...anywhere('hub', winged(5), ['build', 'grow', 'chores']), pax: 1e9 }), after = offline(s, 24 * HOUR).state;
     expect(after.miles).toBeGreaterThan(s.miles + 20);
+    expect(offline(s, 24 * HOUR).report.miles).toBe(after.miles - s.miles);
     expect(after.missions).toHaveLength(3);
     expect([after.stats.vip, after.stats.rush, after.stats.bag]).toEqual([0, 0, 0]);
   });
@@ -322,7 +377,7 @@ describe('pendant l’absence', () => {
     // un téléphone lent met six fois plus longtemps qu'ici ; large, car d'autres tests tournent en même temps
     for (const wings of [5_000, 2e6, 1e14, 1e25]) {
       const s = flown(wings), took = Array.from({ length: 4 }, () => { const from = performance.now(); offline(s, 24 * HOUR); return performance.now() - from; });
-      expect(Math.min(...took), `${wings} Ailes`).toBeLessThan(100);
+      expect(Math.min(...took), `${wings} Ailes`).toBeLessThan(process.env.CI ? 400 : 100);
     }
   });
 });

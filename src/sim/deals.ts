@@ -111,9 +111,12 @@ export function bestDeal(s: GameState, build: boolean, grow: boolean, cash?: num
         let cap = caps[i]!;
         if (chain[i] && cap < goal) {
           const e = services[i]!, unit = e.capacity * staff, from = levels[i]!, to = levelFor(goal / unit, from);
-          buys.push([e.id, to - from]);
-          cost += price(e, ladder[i]!, from, to - from);
-          cap = unit * output(to);
+          // à un arrondi près, il suffit déjà : un achat de zéro niveau ferait refuser tout le lot
+          if (to > from) {
+            buys.push([e.id, to - from]);
+            cost += price(e, ladder[i]!, from, to - from);
+            cap = unit * output(to);
+          }
         }
         if (departs[i]) leaving = Math.min(leaving, cap);
         if (arrives[i]) landing = Math.min(landing, cap);
@@ -129,10 +132,11 @@ export function bestDeal(s: GameState, build: boolean, grow: boolean, cash?: num
         }
         const p = planes[best];
         if (!p) continue;
+        if (count > 0) buys.push([p.id, count]);
         const often = perMin[best]! * runway * (output(fleet[best]! + count) - output(fleet[best]!));
-        buys.push([p.id, count]);
         cost += cheap; more = often * p.seats; fee = often * p.landingFee;
       }
+      if (!buys.length) continue;
       const sec = consider(() => buys, cost, earn(air, leaving, landing, seats + more, fees + fee, sales));
       // monter plus haut coûte déjà bien trop cher : inutile d'essayer la suite
       if (sec > 2 * least) break;

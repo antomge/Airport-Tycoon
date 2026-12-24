@@ -263,6 +263,25 @@ describe('les petites actions', () => {
     expect(waiting()).toBe(0);
   });
 
+  it.each(airports)('%s : même quand un car fait déborder les files, personne n’est debout sur quelqu’un', (id) => {
+    let shared = 0, most = 0, looks = 0;
+    for (const seed of [3, 8, 21]) {
+      const life = new Life(id, random(seed)), i = input(id, 30);
+      life.settle(i);
+      play(life, i, 'rush', 13);
+      run(life, { ...i, rush: true, collected: 1 }, 90, () => {
+        const at = new Map<string, number>();
+        for (const w of life.walkers) if (!w.aboard && !w.path.length && w.lane !== 'coach') { const key = `${w.x.toFixed(1)},${w.y.toFixed(1)}`; at.set(key, (at.get(key) ?? 0) + 1); }
+        looks++;
+        const now = Math.max(1, ...at.values());
+        if (now > 1) shared++;
+        most = Math.max(most, now);
+      });
+    }
+    // deux passants peuvent se croiser au même point, jamais y rester
+    expect(shared / looks, `jusqu'à ${most} ensemble`).toBeLessThan(.02);
+  });
+
   it.each(each)('%s, %s : la bulle reste dans la partie visible, et s’y touche', (id, kind) => {
     const life = new Life(id, random()), i = input(id, 30, {}, { event: { kind, left: 8 } }), { map } = PLANS[id];
     life.settle(i);

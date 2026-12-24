@@ -3,7 +3,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { AIRPORTS } from '../src/content/airports.ts';
+import { flight } from '../src/scene/actors.ts';
 import { EMPTY } from '../src/scene/format.ts';
+import { PLANS } from '../src/scene/routes.ts';
 import type { AirportId } from '../src/sim/types.ts';
 import { brief } from '../src/ui/format.ts';
 import { bakeBase, bakePatch } from './bake.ts';
@@ -107,6 +109,19 @@ it('les noms demandés par la scène existent dans les images', () => {
   const need = ['alert', 'spark0', 'spark1', 'spark2', 'foot.sh', 'bag0', 'bag5', 'car0.1', 'car2.1', 'car3.0', 'bus.0', 'bus.0.sh', 'train0.0', 'train2.3', 'p0.000', 'p15.112', 'p3.sit', 's0.000', 's4.000', 'g$', 'g+', 'g0', 'g9', 'gK', 'gM', 'g.', 'g,', 'gd', 'gT', 'gz', 'tourism.0.3.1', 'tourism.12.0.0', 'turboprop.12.0.1', 'turboprop.0.0.0.sh',
     'jet.0.3.0', 'jet.12.0.0', 'jet.6.0.0.sh', 'widebody.0.3.0', 'widebody.6.0.0', 'widebody.6.0.0.sh', 'superjumbo.0.3.0', 'superjumbo.6.0.0', 'superjumbo.6.0.0.sh', 's5.000', 'caby', 'cabu', 'cabu.sh', 'cabv', 'cabv.sh', ...['x', 'y'].flatMap((a) => [0, 1].flatMap((look) => [0, 1, 2, 3].flatMap((kind) => [`metro${look}${kind}.${a}`, `metro${look}${kind}.${a}.sh`]))), 'vip.0.0.0', 'vip.0.3.0', 'vip.0.0.0.sh', 'coach.0', 'coach.0.sh', 'shuttle0.0', 'shuttle1.0', 'shuttle1.0.sh', 'cab', 'stuck0', 'stuck1', 'bubble-vip', 'bubble-rush', 'bubble-bag'];
   expect(need.filter((n) => !sprites[n])).toEqual([]);
+});
+
+it('un avion a une image et une ombre pour chaque direction qu’il prend, du posé à sa place', () => {
+  const file = path.resolve(import.meta.dirname, '../public/art/manifest.json');
+  if (!fs.existsSync(file)) return;
+  const { sprites } = JSON.parse(fs.readFileSync(file, 'utf8')) as { sprites: Record<string, unknown> }, holes = new Set<string>();
+  for (const { stands, runway } of Object.values(PLANS)) for (const s of stands) for (let t = 0; t < s.loop; t += .02) {
+    const pose = flight(t, s, runway);
+    if (!pose) continue; // parti, hors de la carte
+    const yaw = Math.round(pose.yaw / (Math.PI / 24));
+    for (const name of [`${s.plane}.${yaw}.0.0`, `${s.plane}.${yaw}.0.0.sh`]) if (!sprites[name]) holes.add(name);
+  }
+  expect([...holes]).toEqual([]);
 });
 
 it('aucune image fabriquée n’est vide, et le tout reste léger', () => {

@@ -9,7 +9,7 @@ import type { GameState, PerkDef, PerkKind } from '../sim/types.ts';
 import { Art, Dialog } from './Dialog.tsx';
 import type { Env } from './env.ts';
 import { useEnv, useShown } from './env.ts';
-import { count, money, price } from './format.ts';
+import { count, money, price, tally } from './format.ts';
 import { Button, Prize } from './parts.tsx';
 import { PilotCard } from './Pilot.tsx';
 import { step } from './reward.tsx';
@@ -28,10 +28,10 @@ const KINDS: PerkKind[] = ['cash', 'levels', 'team', 'offline', 'auto'];
 /** Les avantages en vigueur, dans un ordre stable : pour un même genre, seul le meilleur compte. */
 const perksOf = (s: GameState): PerkDef[] => KINDS.flatMap((kind) => PERKS.find((p) => p.kind === kind && p.wings <= s.wings && p.value === perk(s, kind)) ?? []);
 
-export const perkText = ({ kind, value }: PerkDef, { trn }: Pick<Env, 'trn'>): string => trn(`perk.${kind}`, value, { n: value, all: AUTOS.length });
+export const perkText = ({ kind, value }: PerkDef, { trn, lang }: Pick<Env, 'trn' | 'lang'>): string => trn(`perk.${kind}`, value, { n: tally(value, lang), all: AUTOS.length });
 /** Le prochain avantage. Pour le pilote, c'est la tâche qu'il apprend qui compte. */
-const nextText = (p: PerkDef, { tr, trn }: Pick<Env, 'tr' | 'trn'>): string =>
-  (p.kind === 'auto' ? tr('perk.autoNext', { name: tr(`auto.${AUTOS[p.value - 1]!}`) }) : perkText(p, { trn }));
+const nextText = (p: PerkDef, env: Pick<Env, 'tr' | 'trn' | 'lang'>): string =>
+  (p.kind === 'auto' ? env.tr('perk.autoNext', { name: env.tr(`auto.${AUTOS[p.value - 1]!}`) }) : perkText(p, env));
 
 /** Pourquoi maintenant, ou pourquoi pas encore. */
 function advice({ state }: View, lang: Lang, { tr, trn }: Pick<Env, 'tr' | 'trn'>): string {

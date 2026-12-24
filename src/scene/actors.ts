@@ -131,7 +131,8 @@ export class Life {
     this.spawnLane('departures', dt, flow.departures);
     this.spawnLane('arrivals', dt, flow.arrivals);
     for (const q of this.queues) this.serve(q, dt);
-    for (let i = this.walkers.length - 1; i >= 0; i--) if (!this.walk(this.walkers[i]!, dt)) this.walkers.splice(i, 1);
+    // du plus ancien au plus récent : à une porte, le premier arrivé passe le premier
+    for (const w of [...this.walkers]) if (!this.walk(w, dt)) this.walkers.splice(this.walkers.indexOf(w), 1);
     this.stands.forEach((s) => this.fly(s, dt));
     const jam = flow.load.baggage === 1 && this.plan.pile ? this.plan.pile.length : 0;
     this.pile += Math.sign(jam - this.pile) * Math.min(Math.abs(jam - this.pile), dt * .8);
@@ -361,7 +362,15 @@ export class Life {
     q.line.shift();
     head.path = this.around(head, q.after);
     // chacun avance d'une place en suivant la file, sans couper au plus court
-    q.line.forEach((w, i) => { if (i < slots.length) w.path.push(slots[i]!); });
+    this.close(q);
+  }
+  /** Chacun va à son rang. Quand la file déborde, tout le monde se serre le long du même chemin plutôt que de se tenir à plusieurs au bout. */
+  private close({ line, slots }: Queue): void {
+    const last = slots.length - 1, step = line.length > slots.length ? last / (line.length - 1) : 1;
+    line.forEach((w, i) => {
+      const at = Math.min(i * step, last), k = Math.min(Math.floor(at), Math.max(0, last - 1)), [a, b] = [slots[k]!, slots[Math.min(k + 1, last)]!];
+      w.path.push([a[0] + (b[0] - a[0]) * (at - k), a[1] + (b[1] - a[1]) * (at - k)]);
+    });
   }
 
   /* ---------- le train entre les terminaux ---------- */
@@ -464,11 +473,11 @@ export class Life {
           w.shop = shop?.k === 'shop' ? shop.id : null;
           continue;
         } else {
-          const { line, slots, before } = this.queue(this.way(w), next.service);
+          const q = this.queue(this.way(w), next.service), { line, slots, before } = q;
           // on prend rang en arrivant, pas de loin : personne n'attend derrière quelqu'un qui marche encore
           if (!next.near && before.length) { w.stops.unshift({ ...next, near: true }); w.path = this.around(w, before); continue; }
           line.push(w);
-          w.path = [slots[Math.min(line.length - 1, slots.length - 1)]!];
+          if (line.length > slots.length) this.close(q); else w.path = [slots[line.length - 1]!];
         }
         if (!w.path.length) { if (next.k === 'go') continue; return true; }
         continue;

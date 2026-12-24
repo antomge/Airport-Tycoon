@@ -210,6 +210,8 @@ export interface OfflineReport {
   bought: number;
   moves: number;
   wings: number;
+  /** reçus pour des missions et des succès */
+  miles: number;
 }
 
 export type Qty = 1 | 10 | 'max';

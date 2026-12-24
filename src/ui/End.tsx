@@ -8,7 +8,7 @@ import type { AwardId, GameState } from '../sim/types.ts';
 import { Art, Dialog } from './Dialog.tsx';
 import { useEnv, useShown } from './env.ts';
 import { money, percent } from './format.ts';
-import { GUIDE_DONE } from './guide.ts';
+import { GUIDE, GUIDE_DONE } from './guide.ts';
 import { Button, Icon, Prize } from './parts.tsx';
 import { step } from './reward.tsx';
 
@@ -44,7 +44,7 @@ export function EndScreen({ sudden, onClose, onFlight }: { sudden: boolean; onCl
   const { store, lang, tr, sound } = useEnv(), { total, fly } = useShown(store, ({ state }) => ({ total: money(state.earnedTotal, lang), fly: takeOffAdvised(state) }))!;
   useEffect(() => {
     // vue une fois, elle ne s'ouvrira plus jamais toute seule
-    store.setTutorialStep(GUIDE_DONE);
+    store.setTutorialStep(Math.max(store.get().state.tutorialStep, GUIDE.full));
     if (sudden) sound('star');
   }, []);
   const go = <Button key="go" tone={fly ? 'plain' : 'sun'} onClick={onClose}>{tr('end.go')}</Button>;
@@ -60,8 +60,11 @@ export function EndScreen({ sudden, onClose, onFlight }: { sudden: boolean; onCl
 }
 
 export function FullScreen({ onClose }: { onClose(): void }) {
-  const { tr, sound } = useEnv();
-  useEffect(() => sound('star'), []);
+  const { store, tr, sound } = useEnv();
+  useEffect(() => {
+    store.setTutorialStep(GUIDE_DONE);
+    sound('star');
+  }, []);
   return (
     <Dialog title={tr('full.title')} onClose={onClose} shield={PARTY_SHIELD_MS} art={<Art sky="night" icon="complete" party />}
       actions={<Button onClick={onClose}>{tr('end.go')}</Button>}>

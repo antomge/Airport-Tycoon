@@ -73,9 +73,9 @@ function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { 
   // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
   const view = useShown(store, (v) => ({
     airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v), savedStep: v.state.tutorialStep,
-    advised: takeOffAdvised(v.state), finished: isFinished(v.state), life: v.state.stats.takeoffs,
+    advised: takeOffAdvised(v.state), finished: isFinished(v.state), whole: completion(v.state).part >= 1, life: v.state.stats.takeoffs,
   }))!;
-  const { airport, step, advised, finished, life } = view, { lang } = view.settings;
+  const { airport, step, advised, finished, whole, life } = view, { lang } = view.settings;
   const calm = view.settings.reducedMotion; // au premier lancement, ce réglage suit celui de l'appareil
   const [tab, setTab] = useState<TabId>('services');
   const [pick, setPick] = useState<Picked | null>(null);
@@ -198,18 +198,26 @@ function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { 
       // sa fiche va disparaître : le clavier ne doit pas se perdre avec elle
       lost.current = !!document.activeElement?.closest('.sheet-in');
     }
-    // une autre partie vient d'être chargée, ou tout a été effacé : il ne s'est rien passé
-    if (!(lived >= 0 && lived <= LEAP_SEC)) return;
+    // une autre partie vient d'être chargée, ou tout a été effacé : il ne s'est rien passé, et rien ne reste à fêter
+    if (!(lived >= 0 && lived <= LEAP_SEC)) {
+      parties.current.splice(0).forEach(clearTimeout);
+      setEnded(false);
+      setFull(false);
+      return;
+    }
     if (!same && !own && !view.offline && autoOn(now, now.wings > was.wings ? 'fly' : 'move')) pilotDid(now, was);
-    const party = (open: () => void) => parties.current.push(setTimeout(open, PARTY_MS));
-    // une seule fois dans toute la partie, même après d'autres Envols
-    if (same && isFinished(now) && !isFinished(was)) party(() => { if (guideStep(store.get()) < GUIDE_DONE) setEnded(true); });
-    if (completion(now).part >= 1 && completion(was).part < 1) party(() => setFull(true));
   };
   const latest = useRef(follow);
   latest.current = follow;
   useEffect(() => store.subscribe(() => latest.current()), [store]);
   useEffect(() => () => parties.current.forEach(clearTimeout), []);
+
+  // Chaque fête a lieu une seule fois dans toute la partie. L'étape enregistrée retient lesquelles sont passées :
+  // atteinte pendant une absence, même jeu fermé, la fête attend le retour du joueur.
+  const party = (due: number, open: (on: boolean) => void) => parties.current.push(setTimeout(() => { if (guideStep(store.get()) <= due) open(true); }, PARTY_MS));
+  const endDue = finished && step <= GUIDE.end, fullDue = whole && step <= GUIDE.full;
+  useEffect(() => { if (endDue) party(GUIDE.end, setEnded); }, [endDue]);
+  useEffect(() => { if (fullDue) party(GUIDE.full, setFull); }, [fullDue]);
 
   /** Un coup du joueur qui change d'aéroport. S'il est refusé, c'est peut-être que le pilote a été plus rapide. */
   const act = <T,>(go: () => T): T => {
@@ -266,8 +274,8 @@ function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { 
     : view.save === 'newer' ? <NewerScreen key="newer" />
     : view.offline ? <OfflineScreen key="offline" report={view.offline} />
     : view.save === 'unavailable' && !warned ? <NoSaveScreen key="nosave" onClose={() => setWarned(true)} />
-    : full && (!screen || screen === 'goals') ? <FullScreen key="full" onClose={() => setFull(false)} />
     : ended && !screen ? <EndScreen key="end" sudden onClose={() => setEnded(false)} onFlight={() => { setEnded(false); toFlight(); }} />
+    : full && (!screen || screen === 'goals') ? <FullScreen key="full" onClose={() => setFull(false)} />
     : screen === 'settings' ? <SettingsScreen key="settings" onClose={close} onReset={() => { close(); openTab('services'); }} />
     : screen === 'goal' ? (finished ? <EndScreen key="end" sudden={false} onClose={close} onFlight={toFlight} /> : <GoalScreen key="goal" onClose={close} onMove={moveOn} onFlight={toFlight} />)
     : screen === 'pilot' ? <PilotScreen key="pilot" onClose={close} />

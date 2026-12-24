@@ -87,6 +87,14 @@ describe('régler le pilote', () => {
     openPilot(at('international', { earnedTotal: (ALL * 4) ** 2 * WING_UNIT }));
     expect(job('fly').textContent).toContain(t('fr', 'auto.now.fly'));
     expect(job('move').textContent).toContain(t('fr', 'auto.do.move'));
+    unmount();
+    // tout proche du mégahub, mais « Services et avions » est éteint : il ne pourrait pas finir l'objectif, donc il s'envolerait
+    const close = { levels: levels('hub', 150), earnedHere: AIRPORTS.hub.goal, earnedTotal: (ALL * 4) ** 2 * WING_UNIT, cash: 0 };
+    openPilot(at('hub', { ...close, auto: on('move') }));
+    expect(job('fly').textContent).toContain(t('fr', 'auto.now.fly'));
+    unmount();
+    openPilot(at('hub', { ...close, auto: on('move', 'build') }));
+    expect(job('fly').textContent).toContain(t('fr', 'auto.do.fly'));
   });
 
   test('le repère n’existe que quand il travaille, et mène à ses réglages', () => {
@@ -354,7 +362,7 @@ describe('quand il achète sans arrêt', () => {
 });
 
 describe('retour d’absence', () => {
-  const report = (more: Partial<OfflineReport> = {}): OfflineReport => ({ awaySec: 9000, countedSec: 9000, cash: 1e9, pax: 1e4, flights: 100, capped: false, bought: 0, moves: 0, wings: 0, ...more });
+  const report = (more: Partial<OfflineReport> = {}): OfflineReport => ({ awaySec: 9000, countedSec: 9000, cash: 1e9, pax: 1e4, flights: 100, capped: false, bought: 0, moves: 0, wings: 0, miles: 0, ...more });
   test('sans pilote, rien n’en parle', () => {
     mount({ state: at('regional'), offline: report() });
     expect(dialog()!.textContent).not.toMatch(/pilote|déménagement|Amélioration/);
@@ -366,6 +374,12 @@ describe('retour d’absence', () => {
     expect(text).toMatch(/1\s284Améliorations/);
     expect(text).toMatch(/Grand hub.*après 1 déménagement(?!s)/);
     expect(text).toMatch(/\+40Ailes gagnées/);
+    expect(text).not.toContain('Miles');
+  });
+  test('des missions et des succès pris en ton absence : les Miles reçus se voient, même sans autre achat', () => {
+    mount({ state: at('hub', { auto: on('chores') }), offline: report({ miles: 35 }) });
+    expect(dialog()!.textContent).toContain(t('fr', 'offline.auto'));
+    expect(dialog()!.textContent).toContain(`+35${t('fr', 'offline.miles')}`);
   });
   test('seulement des améliorations : pas de déménagement ni d’Ailes à zéro', () => {
     mount({ state: at('hub', { auto: on('build') }), offline: report({ bought: 1 }) });

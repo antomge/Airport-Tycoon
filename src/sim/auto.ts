@@ -86,11 +86,15 @@ function claimAll(s: GameState): GameState {
   return s;
 }
 
-/** Un déménagement tout proche passe avant l'Envol, si le pilote sait le mener au bout. */
-function flies(s: GameState): boolean {
-  const { fly, move, build } = stages(s), hold = fly ? takeOffHold(s) : 'closed';
+/**
+ * S'envolerait-il maintenant, une fois l'étage « Envol » allumé ? Un déménagement tout proche passe avant,
+ * si le pilote sait le mener au bout : « Déménagement » et « Services et avions » allumés.
+ */
+export function readyToFly(s: GameState): boolean {
+  const { move, build } = stages(s), hold = takeOffHold(s);
   return hold === null || (hold === 'next' && !(move && build));
 }
+const flies = (s: GameState): boolean => stages(s).fly && readyToFly(s);
 
 /** Un seul achat, et tout ce qui n'en est pas un. Rend la même partie s'il n'y a rien à faire. */
 function act(s: GameState): GameState {

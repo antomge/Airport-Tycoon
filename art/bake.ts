@@ -284,7 +284,7 @@ function bakeSprites(): { atlas: string; rects: Record<string, SpriteRect> } {
   }
   const width = 1024, height = pack(drawn.map((d) => d.rect), width), sheet = new Sheet(width, height);
   for (const { rect, pts, step } of drawn) for (let i = 0; i < pts.length; i += step) sheet.put(rect.x + pts[i]! - rect.ox, rect.y + pts[i + 1]! - rect.oy, step === 4 ? pts[i + 3]! : 0, 0, step === 4 ? (pts[i + 2]! + 4) * 4 : 16);
-  for (const name of Object.keys(PLANES)) for (let y = 1; rects[`${name}.${y + 1}.0.0`]; y++) if (twin(name, y)) for (const end of ['', '.sh']) rects[`${name}.${y}.0.0${end}`] = rects[`${name}.${y + 1}.0.0${end}`]!;
+  for (const name of Object.keys(PLANES)) for (let y = 1; y < YAWS; y++) if (twin(name, y) && rects[`${name}.${y + 1}.0.0`]) for (const end of ['', '.sh']) rects[`${name}.${y}.0.0${end}`] = rects[`${name}.${y + 1}.0.0${end}`]!;
   return { atlas: save('atlas', png(sheet.a, width, height, 3)), rects };
 }
 

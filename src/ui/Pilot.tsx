@@ -1,7 +1,7 @@
 /** Le pilote automatique : sa carte dans l'onglet Envol, sa fenêtre de réglage, et le repère qui dit qu'il travaille. */
 import { useEffect } from 'preact/hooks';
-import { AUTOS, autoOn, autoOpen, canMove, takeOffHold } from '../sim/index.ts';
-import type { AutoId, GameState } from '../sim/types.ts';
+import { AUTOS, autoOn, autoOpen, canMove, readyToFly } from '../sim/index.ts';
+import type { AutoId } from '../sim/types.ts';
 import { Dialog } from './Dialog.tsx';
 import { useEnv, useShown } from './env.ts';
 import { tally } from './format.ts';
@@ -32,19 +32,13 @@ export function PilotScreen({ onClose }: { onClose(): void }) {
   );
 }
 
-/** S'envolerait-il aussitôt ? L'aéroport suivant tout proche ne le retient que s'il sait y déménager. */
-function soon(s: GameState): boolean {
-  const hold = takeOffHold(s);
-  return hold === null || (hold === 'next' && !autoOn(s, 'move'));
-}
-
 /** Une tâche : un interrupteur, ou les Ailes qui manquent encore. */
 function Job({ id }: { id: AutoId }) {
   const { store, lang, tr, trn, sound } = useEnv(), needs = autoWings(id);
   const { open, on, now, wings, part } = useShown(store, ({ state }) => ({
     open: autoOpen(state, id), on: autoOn(state, id), wings: tally(state.wings, lang), part: step(state.wings / needs),
     // l'allumer agirait aussitôt : ce n'est pas une surprise à faire
-    now: id === 'move' ? canMove(state) : id === 'fly' && soon(state),
+    now: id === 'move' ? canMove(state) : id === 'fly' && readyToFly(state),
   }))!;
   const flip = useOnce(() => {
     if (!store.setAuto(id, !on)) return false;

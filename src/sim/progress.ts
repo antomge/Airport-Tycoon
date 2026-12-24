@@ -60,7 +60,7 @@ export function offline(s: GameState, now: number, capSec = offlineCap(s)): { st
       event: s.event?.kind === 'vip' ? s.event : s.event && awaySec < s.event.left ? { ...s.event, left: s.event.left - awaySec } : null,
     },
     report: { awaySec, countedSec, cash, pax: after.pax - s.pax, flights: after.flights - s.flights, capped: awaySec > capSec,
-      bought: after.stats.bought - s.stats.bought, moves, wings: after.wings - s.wings },
+      bought: after.stats.bought - s.stats.bought, moves, wings: after.wings - s.wings, miles: after.miles - s.miles },
   };
 }
 

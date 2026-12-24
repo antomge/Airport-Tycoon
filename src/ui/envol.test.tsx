@@ -16,7 +16,7 @@ const at = (wings: number, earned: number, more: Partial<GameState> = {}): Parti
   airport: 'international', levels: levels('international', 20), tutorialStep: GUIDE_DONE, wings, earnedTotal: worth(earned), earnedRun: worth(earned),
   cash: 1e20, miles: 77, team: { services: 4, shops: 4, runway: 4 }, daily: { day: 20_000, count: 1 }, ...more,
 });
-const line = (p: PerkDef) => perkText(p, { trn: (key, n, vars) => tn('fr', key, n, { n, ...vars }) });
+const line = (p: PerkDef) => perkText(p, { lang: 'fr', trn: (key, n, vars) => tn('fr', key, n, { n, ...vars }) });
 const bonus = (wings: number) => count(Math.round((bonusOf(wings) - 1) * 100), 'fr');
 const open = (s: Partial<GameState>) => { const all = mount({ state: s }); click($('#tab-flight')); return all; };
 const fly = () => page().querySelector<HTMLElement>('[data-guide="fly"]');

@@ -93,7 +93,7 @@ test('déménager et s’envoler : un seul grand bruit, et l’accueil se tait',
 });
 
 test('retour d’absence : le bonjour s’entend quand on se remet au travail', () => {
-  const { sounds } = play({}, { offline: { awaySec: 9000, countedSec: 9000, cash: 1e6, pax: 10, flights: 1, capped: false, bought: 0, moves: 0, wings: 0 } });
+  const { sounds } = play({}, { offline: { awaySec: 9000, countedSec: 9000, cash: 1e6, pax: 10, flights: 1, capped: false, bought: 0, moves: 0, wings: 0, miles: 0 } });
   expect(sounds(actions()[0]!)).toEqual(['welcome']);
 });
 
