@@ -2,11 +2,12 @@
 import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
 import { TEXTS } from '../content/i18n.ts';
-import { autoOn, move, perk, takeOffOpen } from '../sim/index.ts';
+import { adGift, autoOn, move, perk, takeOffOpen } from '../sim/index.ts';
 import type { OfflineReport } from '../sim/types.ts';
 import { AccountEntry } from './Account.tsx';
 import { Art, Dialog } from './Dialog.tsx';
 import { useCloud, useEnv, usePocket, useShown } from './env.ts';
+import { AdButton, useAd } from './Ad.tsx';
 import { count, duration, money, tally } from './format.ts';
 import { goalOf } from './goal.ts';
 import { Button, Icon, PLANE_OF, Prize, Switch, Volume } from './parts.tsx';
@@ -24,6 +25,9 @@ function Reminder() {
 export function OfflineScreen({ report, from, onSeen }: { report: OfflineReport; from: string | null; onSeen(): void }) {
   const { store, airport, lang, tr, trn, sound } = useEnv(), { bought, moves, wings, miles } = report;
   // au toucher plutôt qu'à l'ouverture : avant un premier geste, aucun son n'est permis
+  const { ads } = useEnv(), [won, setWon] = useState(0), earned = report.cash - won;
+  const gift = useShown(store, ({ state, offline }) => ({ cash: offline ? adGift(state, offline) : 0 }))!.cash, ad = useAd('double', setWon);
+  const offer = tr(gift < report.cash ? 'ad.more' : 'ad.double', { cash: money(gift, lang) });
   const time = duration(report.countedSec, lang), close = () => { store.closeOffline(); onSeen(); sound('welcome'); };
   return (
     <Dialog title={tr('offline.title')} onClose={close} art={<Art sky="night" icon={PLANE_OF[airport]} />}
@@ -31,7 +35,9 @@ export function OfflineScreen({ report, from, onSeen }: { report: OfflineReport;
       {from && <p>{tr('offline.from', { device: from })}</p>}
       <p>{report.capped ? tr('offline.capped', { away: duration(report.awaySec, lang), time }) : tr('offline.text', { time })}</p>
       {report.capped && <Reminder />}
-      <Prize label={tr('offline.cash')} value={`+${money(report.cash, lang)}`} />
+      <Prize key={won} label={tr(!won ? 'offline.cash' : won < earned ? 'offline.more' : 'offline.doubled')} value={`+${money(report.cash, lang)}`} />
+      {ads && gift > 0 && <AdButton id="double" wide turn={ad} label={offer}><b>{offer}</b><small>{tr('ad.how')}</small></AdButton>}
+      {ad.trouble && <p class="aside">{tr(ad.trouble)}</p>}
       <div class="facts">
         <ul>
           <li><Icon name="pax" /><span><b>{count(Math.floor(report.pax), lang)}</b>{tr('offline.pax')}</span></li>
@@ -181,7 +187,7 @@ export function NoSaveScreen({ onClose }: { onClose(): void }) {
 export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): void; onReset(): void; onAccount(): void }) {
   const { store, tr, sound } = useEnv(), online = useCloud().view?.status === 'safe';
   const { settings, unsaved } = useShown(store, (v) => ({ settings: v.settings, unsaved: v.save === 'unavailable' }))!;
-  const [asked, setAsked] = useState(0), { pocket, habits } = usePocket(), [blocked, setBlocked] = useState(false);
+  const [asked, setAsked] = useState(0), { pocket, habits } = usePocket(), [blocked, setBlocked] = useState(false), { ads } = useEnv(), [noChoice, setNoChoice] = useState(false);
 
   if (asked === 1) {
     return (
@@ -230,6 +236,8 @@ export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): voi
       <Switch on={settings.eco} label={tr('settings.eco')} text={tr('settings.ecoText')}
         onPress={() => { store.setSettings({ eco: !settings.eco }); sound('switch'); }} />
       <p class="aside" data-alert={unsaved || undefined}>{tr(unsaved ? 'settings.unsaved' : online ? 'settings.savedBoth' : 'settings.saved')}</p>
+      {ads && <button type="button" class="link" onClick={() => void ads.choices().then((shown) => setNoChoice(!shown))}>{tr('ad.choices')}</button>}
+      {noChoice && <p class="aside" role="status">{tr('ad.noChoices')}</p>}
       <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>
     </Dialog>
   );

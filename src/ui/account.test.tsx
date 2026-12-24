@@ -20,7 +20,7 @@ const player = { id: 'a', email: 'ana.martin@example.com' };
 const SAFE: Partial<CloudView> = { status: 'safe', player, at: Date.now() - 120_000 };
 const kept = (id: string, wings = 12): Kept => { const file = decode(V3)!; return { id, file: { ...file, state: { ...file.state, wings } }, device: 'iPhone', at: Date.now() - 7_200_000 }; };
 const CHOOSE: Partial<CloudView> = { status: 'choose', player, there: kept('account') };
-const AWAY: OfflineReport = { awaySec: 7200, countedSec: 7200, cash: 500, pax: 10, flights: 1, capped: false, bought: 0, moves: 0, wings: 0, miles: 0 };
+const AWAY: OfflineReport = { awaySec: 7200, countedSec: 7200, cash: 500, pax: 10, flights: 1, capped: false, bought: 0, moves: 0, wings: 0, miles: 0, double: 0 };
 function open(cloud = demoCloud()) {
   const m = mount({ cloud });
   click($('[aria-label="Réglages"]'));

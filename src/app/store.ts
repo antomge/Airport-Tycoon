@@ -1,5 +1,5 @@
 /** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
-import { alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, offline, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
+import { adBoost, adDouble, alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, offline, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
 import { BACKUP_KEY, MAIN_KEY, VERSION, VOLUMES, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
@@ -9,6 +9,8 @@ const LOOP_MS = 100;
 const SAVE_MS = 10_000;
 /** au-delà, le jeu considère qu'on était absent : bilan affiché, pas de temps de jeu */
 const AWAY_SEC = 60;
+/** le temps d'une pub n'est pas une absence, sauf si le joueur part avant d'en revenir */
+const AD_SEC = 600;
 
 type Claim = Awaited<ReturnType<Platform['claim']>>;
 
@@ -17,7 +19,7 @@ function merge(a: OfflineReport | null, b: OfflineReport): OfflineReport {
   return {
     awaySec: a.awaySec + b.awaySec, countedSec: a.countedSec + b.countedSec, cash: a.cash + b.cash,
     pax: a.pax + b.pax, flights: a.flights + b.flights, capped: a.capped || b.capped,
-    bought: a.bought + b.bought, moves: a.moves + b.moves, wings: a.wings + b.wings, miles: a.miles + b.miles,
+    bought: a.bought + b.bought, moves: a.moves + b.moves, wings: a.wings + b.wings, miles: a.miles + b.miles, double: a.double + b.double,
   };
 }
 
@@ -35,6 +37,8 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
   /** cet onglet joue : lui seul avance et écrit */
   let running = false;
   let paused = false;
+  /** une pub couvre le jeu */
+  let held = false;
   /** le stockage n'a pas pu être lu : on n'écrit rien, pour ne rien écraser */
   let blind = false;
   /** ce que contient le stockage d'après nous ; autre chose de valide = un autre onglet a écrit */
@@ -77,7 +81,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     if (resumed || dt >= AWAY_SEC) {
       const r = offline(state, now);
       state = r.state;
-      if (r.report.awaySec >= AWAY_SEC) report = merge(report, r.report);
+      if (r.report.awaySec >= (held ? AD_SEC : AWAY_SEC)) report = merge(report, r.report);
     } else {
       state = dt > 0 ? { ...live(state, dt), lastSeen: now } : { ...state, lastSeen: now };
     }
@@ -327,6 +331,20 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     useBoost(id) {
       const done = turn((s) => useBoost(s, id));
       return done && { cash: done.cash };
+    },
+    hold(on) { held = on; },
+    adBoost() {
+      const done = simple((s) => adBoost(s, p.today()));
+      if (done) void save();
+      return done;
+    },
+    adDouble() {
+      const done = turn((s) => report && adDouble(s, report));
+      if (!done || !report) return null;
+      report = { ...report, cash: report.cash + done.cash, double: 0 };
+      emit();
+      void save();
+      return done.cash;
     },
     buyDecor: (id) => simple((s) => buyDecor(s, id)),
     wear: (id) => simple((s) => wear(s, id)),

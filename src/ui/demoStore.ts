@@ -1,7 +1,7 @@
 /** Un faux Store en mémoire, avec les vraies règles : sert à la démo et aux tests des menus. */
 import { VERSION } from '../app/save.ts';
 import type { SaveStatus, Settings, Store, View } from '../app/types.ts';
-import { alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
+import { adBoost, adDouble, alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 
 export interface DemoOptions {
@@ -65,6 +65,15 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
       const done = useBoost(state, id);
       swap(done?.state ?? null);
       return done && { cash: done.cash };
+    },
+    hold() {},
+    adBoost: () => swap(adBoost(state, today)),
+    adDouble() {
+      const done = offline && adDouble(state, offline);
+      if (!done || !offline) return null;
+      offline = { ...offline, cash: offline.cash + done.cash, double: 0 };
+      swap(done.state);
+      return done.cash;
     },
     buyDecor: (id) => swap(buyDecor(state, id)),
     wear: (id) => swap(wear(state, id)),

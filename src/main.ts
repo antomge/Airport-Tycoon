@@ -1,4 +1,5 @@
 import { createStore } from './app/store.ts';
+import { createAds } from './app/ads.ts';
 import { createPocket } from './app/pocket.ts';
 import { arrival } from './app/trial.ts';
 import { createAudio } from './audio/index.ts';
@@ -52,12 +53,19 @@ const audio = createAudio();
 for (const kind of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(kind, () => audio.wake(), { capture: true, passive: true });
 /** version PC, fenêtre réduite : la page se croit toujours visible, c'est la fenêtre qui prévient */
 let reduced = false;
+/** une pub couvre le jeu : elle a son propre son */
+let covered = false;
 const rest = () => {
-  audio.hush(document.hidden || reduced);
+  audio.hush(document.hidden || reduced || covered);
   scene?.sleep(reduced);
 };
 document.addEventListener('visibilitychange', rest);
 addEventListener('app-reduced', (e) => { reduced = (e as CustomEvent<boolean>).detail; rest(); });
+
+// Des pubs choisies par le joueur : dans l'application pour téléphone, et en ligne quand la page porte la balise de pubs-page.ts.
+const web = document.querySelector<HTMLMetaElement>('meta[name=pubs]')?.content;
+const shower = phone ? phone.ads : web ? (await import('./platform/web-ads.ts')).webAds(web) : null;
+const ads = shower && createAds(shower, store, (on) => { covered = on; rest(); });
 
 let place: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const ui = mountUI(root, store, {
@@ -67,6 +75,7 @@ const ui = mountUI(root, store, {
   onSound: (id) => { audio.play(id); pocket?.feel(id); },
   cloud,
   pocket,
+  ads,
   back: back && !!cloud,
 });
 
