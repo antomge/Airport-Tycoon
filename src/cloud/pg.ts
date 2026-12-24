@@ -20,7 +20,11 @@ export async function database() {
   const as = <T>(user: string | null, sql: string, params: unknown[] = []) => db.transaction(async (tx) => {
     await tx.query(`select set_config('app.user', $1, true)`, [user ?? '']);
     await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
-    return (await tx.query<{ r: T }>(sql, params)).rows[0]?.r ?? null;
+    const r = (await tx.query<{ r: T }>(sql, params)).rows[0]?.r ?? null;
+    // cette base compte en millisecondes, la vraie en microsecondes : deux appels dans la même se rangeraient au hasard
+    const now = Date.now();
+    while (Date.now() === now) await null;
+    return r;
   });
   const join = async (email: string): Promise<Player> => (await db.query<Player>('insert into auth.users (email) values ($1) returning id, email', [email])).rows[0]!;
   return { db, as, join };
