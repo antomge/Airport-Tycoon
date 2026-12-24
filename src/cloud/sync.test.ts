@@ -67,9 +67,10 @@ describe('se connecter', () => {
     a.server.signIn = async () => {};
     await a.cloud.signIn();
     expect(a.status()).toBe('out');
+    expect(a.cloud.get().news).toBeNull();
     a.server.signIn = async () => { throw new Error('refus'); };
     await a.cloud.signIn();
-    expect(a.status()).toBe('out');
+    expect(a.cloud.get()).toMatchObject({ status: 'out', news: 'failed' });
     expect(a.mem.data.has(LINK_KEY)).toBe(false);
   });
 
@@ -84,6 +85,32 @@ describe('se connecter', () => {
     expect(state.cash).toBeCloseTo(sent.cash + offline!.cash, -3);
     await b.run(1000);
     expect(b.store.get().offline).toBe(offline);
+  });
+});
+
+describe('au retour de Google', () => {
+  async function comeBack(player: 'connecté' | 'refus' | 'panne') {
+    const { accounts, me } = setup(), f = fakePlatform(memory(), lockRoom(), clock.t), store = createStore(f.platform), server = accounts.device(me, player === 'connecté');
+    if (player === 'panne') server.player = async () => { throw new Error('réseau'); };
+    const cloud = createCloud(f.platform, store, async () => server);
+    await store.start();
+    await cloud.start(true);
+    stops.push(() => { cloud.stop(); void store.stop(); });
+    return cloud.get();
+  }
+  test('connecté : la partie est protégée tout de suite', async () => { expect(await comeBack('connecté')).toMatchObject({ status: 'safe', news: null }); });
+  test.each(['refus', 'panne'] as const)('%s : le jeu s’ouvre et le dit', async (how) => { expect(await comeBack(how)).toMatchObject({ status: 'out', news: 'failed' }); });
+
+  test('connexion expirée : déconnecté, et le joueur l’apprend', async () => {
+    const { accounts, me } = setup(), a = await device(accounts, me, { state: RICH });
+    await a.cloud.signIn();
+    await a.server.signOut();
+    await a.cloud.sync();
+    expect(a.cloud.get()).toMatchObject({ status: 'out', news: 'lost' });
+    // se reconnecter reprend où on en était
+    a.play(1);
+    await a.cloud.signIn();
+    expect(a.cloud.get()).toMatchObject({ status: 'safe', news: null });
   });
 });
 

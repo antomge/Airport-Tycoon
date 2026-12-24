@@ -1,0 +1,89 @@
+/** Le vrai serveur des comptes. Chargé seulement quand on se connecte ou qu'on l'est déjà : voir main.ts. */
+import { AuthClient, isAuthRetryableFetchError } from '@supabase/auth-js';
+import type { KeyValue } from '../platform/types.ts';
+import type { Remote, Server, Shelved, Written } from './types.ts';
+
+export const SESSION_KEY = 'airport-tycoon:session';
+const PATIENCE_MS = 15_000;
+/** le temps que la page de Google remplace le jeu */
+const LEAVE_MS = 5_000;
+
+export interface Options {
+  url: string;
+  key: string;
+  storage: KeyValue;
+  /** adresse où Google ramène le joueur */
+  home: string;
+  /** code reçu au retour de Google, à échanger une seule fois */
+  code?: string | null;
+  /** quitte le jeu pour cette adresse */
+  go?(url: string): void;
+  fetch?: typeof fetch;
+  /** au-delà, une connexion à rafraîchir attendra le prochain essai */
+  refreshMs?: number;
+}
+
+export function supabaseServer({ url, key, storage, home, code, go = (to) => location.assign(to), fetch: send = (...a) => fetch(...a), refreshMs = 8_000 }: Options): Server {
+  // un réseau qui ne répond pas vaut une panne : sinon l'échange attendrait sans fin
+  const request: typeof fetch = (to, init) => send(to, { signal: AbortSignal.timeout(PATIENCE_MS), ...init });
+  const auth = new AuthClient({
+    url: `${url}/auth/v1`, headers: { apikey: key }, fetch: request, storageKey: SESSION_KEY, flowType: 'pkce',
+    storage: { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.remove(k) },
+    // le jeu lit lui-même l'adresse de retour, et rafraîchit la connexion au moment d'un échange
+    detectSessionInUrl: false, autoRefreshToken: false, persistSession: true,
+  });
+
+  /** La connexion en cours. Une panne de réseau rejette ; null veut dire déconnecté pour de bon. */
+  async function session() {
+    if (code) {
+      // il ne sert qu'une fois, même si le réseau coupe : le joueur touchera de nouveau le bouton
+      const once = code;
+      code = null;
+      const { error } = await auth.exchangeCodeForSession(once);
+      if (isAuthRetryableFetchError(error)) throw error;
+    }
+    // sans réseau, la bibliothèque insiste près de trente secondes ; elle peut finir sans nous
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('réseau trop lent')), refreshMs); });
+    const { data, error } = await Promise.race([auth.getSession(), late]).finally(() => clearTimeout(timer));
+    if (isAuthRetryableFetchError(error)) throw error;
+    return data.session;
+  }
+
+  async function call<T>(name: string, body: Record<string, unknown> = {}): Promise<T> {
+    const now = await session();
+    if (!now) throw new Error('pas connecté');
+    const answer = await request(`${url}/rest/v1/rpc/${name}`, {
+      method: 'POST', body: JSON.stringify(body),
+      // le dernier envoi part quand le joueur ferme le jeu : il doit survivre à la page
+      keepalive: true,
+      headers: { apikey: key, Authorization: `Bearer ${now.access_token}`, 'Content-Type': 'application/json' },
+    });
+    if (!answer.ok) throw new Error(`${name} : ${answer.status}`);
+    const text = await answer.text();
+    return (text ? JSON.parse(text) : null) as T;
+  }
+  const put = (name: string) => (save: string, base: number, device: string, stamp: string) =>
+    call<Written>(name, { p_save: save, p_base: base, p_device: device, p_stamp: stamp });
+
+  return {
+    async player() {
+      const now = await session();
+      return now && { id: now.user.id, email: now.user.email ?? '' };
+    },
+    async signIn() {
+      const { data, error } = await auth.signInWithOAuth({ provider: 'google', options: { redirectTo: home, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } });
+      if (error) throw error;
+      go(data.url);
+      await new Promise((ok) => setTimeout(ok, LEAVE_MS));
+    },
+    // cet appareil seulement, et même sans réseau
+    async signOut() { await auth.signOut({ scope: 'local' }); },
+    read: () => call<Remote | null>('read_save'),
+    write: put('write_save'),
+    replace: put('replace_save'),
+    shelve: (save, device) => call<boolean>('shelve_save', { p_save: save, p_device: device }),
+    shelved: () => call<Shelved[]>('shelved_saves'),
+    async remove() { await call('delete_account'); },
+  };
+}

@@ -47,8 +47,11 @@ export interface CloudView {
   at: number | null;
   /** la partie du compte, quand il faut choisir */
   there: Kept | null;
-  /** à dire une fois au joueur : partie reprise du compte, ou compte supprimé ailleurs */
-  news: 'taken' | 'gone' | null;
+  /**
+   * À dire une fois au joueur. 'taken' : partie reprise du compte ; 'gone' : compte supprimé ailleurs ;
+   * 'lost' : connexion expirée, il faut se reconnecter ; 'failed' : la connexion n'a pas abouti
+   */
+  news: 'taken' | 'gone' | 'lost' | 'failed' | null;
 }
 export interface Cloud {
   get(): CloudView;
@@ -118,7 +121,7 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
     const s = await connect(), player = await s.player();
     if (!player) {
       await keep({ ...link, on: false });
-      return { status: 'out', player: null, at: null, there: null };
+      return { status: 'out', player: null, at: null, there: null, news: 'lost' };
     }
     if (link.user !== player.id) link = newLink(player.id);
 
@@ -207,15 +210,15 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
   }
 
   /** Après une connexion : le compte est-il celui qu'on connaissait déjà ? */
-  const arrive = () => job(async () => {
+  const arrive = (back: boolean) => job(async () => {
     try {
       const player = await (await connect()).player();
-      if (!player) return show({ status: 'out' });
+      if (!player) return show({ status: 'out', news: back ? 'failed' : null });
       const link = await readLink();
       await keep(link?.user === player.id ? { ...link, on: true } : newLink(player.id));
-      show({ status: 'busy', player });
+      show({ status: 'busy', player, news: null });
     } catch {
-      return show({ status: (await readLink().catch(() => null))?.on ? 'waiting' : 'out' });
+      return show({ status: 'out', news: 'failed' });
     }
     await round();
   });
@@ -252,7 +255,7 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
         p.onResume(() => { hidden = false; if (!idle()) void sync(); }),
       ];
       const link = await readLink().catch(() => null);
-      if (back) return arrive();
+      if (back) return arrive(true);
       show({ status: link?.on ? 'busy' : 'out', at: link?.at ?? null });
       if (link?.on) await sync();
     },
@@ -262,13 +265,13 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
       view = { ...view, status: 'off' };
     },
     async signIn() {
-      show({ status: 'busy' });
+      show({ status: 'busy', news: null });
       try {
         await (await connect()).signIn();
       } catch {
-        return show({ status: 'out' });
+        return show({ status: 'out', news: 'failed' });
       }
-      await arrive();
+      await arrive(false);
     },
     signOut: () => job(async () => {
       // ce qui n'est pas encore parti d'abord, si le réseau le permet
