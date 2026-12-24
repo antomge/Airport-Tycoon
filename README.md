@@ -1,11 +1,14 @@
-# Airport-Tycoon (nom provisoire)
+# Pocket Tarmac
+
+« Airport-Tycoon » était le nom de travail. Il reste dans le nom du dépôt, l'adresse en ligne et les clés de sauvegarde (`airport-tycoon:…`) : changer ces clés effacerait les parties des joueurs.
 
 Jeu de gestion d'aéroport en pixel art, jouable d'une main sur téléphone, et sur PC. On part d'un petit
 aérodrome de campagne, on améliore chaque service, puis on déménage dans un aéroport plus grand.
 
-**Où en est le projet :** étape 2 sur 4. Le jeu complet se joue du début à la fin dans un navigateur : six
+**Où en est le projet :** étape 3 sur 4. Le jeu complet se joue du début à la fin dans un navigateur : six
 aéroports, l'Envol, l'équipe, les missions, les succès, le pilote automatique, la musique et les effets.
-Restent à faire : les comptes (étape 3), les magasins d'applications et Steam (étape 4). Le détail est dans
+La partie se protège avec un compte Google et se retrouve sur un autre appareil.
+Reste à faire : les magasins d'applications et Steam (étape 4). Le détail est dans
 [le document de conception](docs/superpowers/specs/2026-12-23-airport-tycoon-design.md).
 
 ## Lancer le jeu
@@ -19,6 +22,8 @@ Il faut [Node.js](https://nodejs.org) 26 ou plus récent.
 | `npm run dev` | ouvre le jeu en mode développement |
 | `npm run build` | vérifie le code et prépare la version à distribuer dans `dist/` |
 | `npm run desktop` | essaie la version PC (Electron) |
+| `npm run windows` | fabrique le programme Windows dans `sortie/` |
+| `npm run windows:check` | joue tout seul à ce programme, dans un dossier de parties à part |
 | `npm test` | vérifie les règles, la sauvegarde, les images et les menus |
 | `npm run e2e` | joue tout seul dans un vrai navigateur, après `npm run build` |
 

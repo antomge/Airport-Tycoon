@@ -1,5 +1,6 @@
 /** Le vrai serveur des comptes. Chargé seulement quand on se connecte ou qu'on l'est déjà : voir main.ts. */
 import { AuthClient, isAuthRetryableFetchError } from '@supabase/auth-js';
+import type { Desktop, Words } from '../platform/desktop.ts';
 import type { KeyValue } from '../platform/types.ts';
 import { SESSION_KEY } from './project.ts';
 import type { Remote, Server, Shelved, Written } from './types.ts';
@@ -18,12 +19,16 @@ export interface Options {
   code?: string | null;
   /** quitte le jeu pour cette adresse */
   go?(url: string): void;
+  /** version PC : la page de Google s'ouvre dans le navigateur du joueur, et `home` ne sert pas */
+  desktop?: Desktop | null;
+  /** ce que ce navigateur affiche à la fin */
+  words?: () => Words;
   fetch?: typeof fetch;
   /** au-delà, une connexion à rafraîchir attendra le prochain essai */
   refreshMs?: number;
 }
 
-export function supabaseServer({ url, key, storage, home, code, go = (to) => location.assign(to), fetch: send = (...a) => fetch(...a), refreshMs = 8_000 }: Options): Server {
+export function supabaseServer({ url, key, storage, home, code, desktop, words, go = (to) => location.assign(to), fetch: send = (...a) => fetch(...a), refreshMs = 8_000 }: Options): Server {
   // un réseau qui ne répond pas vaut une panne : sinon l'échange attendrait sans fin
   const request: typeof fetch = (to, init) => send(to, { signal: AbortSignal.timeout(PATIENCE_MS), ...init });
   const auth = new AuthClient({
@@ -71,9 +76,17 @@ export function supabaseServer({ url, key, storage, home, code, go = (to) => loc
       const now = await session();
       return now && { id: now.user.id, email: now.user.email ?? '' };
     },
+    ...(desktop && { outside: { cancel: () => desktop.cancel() } }),
     async signIn() {
-      const { data, error } = await auth.signInWithOAuth({ provider: 'google', options: { redirectTo: home, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } });
+      const redirectTo = desktop ? await desktop.listen(words!()) : home;
+      const { data, error } = await auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } });
       if (error) throw error;
+      if (desktop) {
+        const back = await desktop.open(data.url);
+        if (back === 'refused') throw new Error('connexion refusée');
+        if (back !== 'cancelled') code = back.code;
+        return;
+      }
       go(data.url);
       await new Promise((ok) => setTimeout(ok, LEAVE_MS));
     },

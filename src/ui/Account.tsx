@@ -141,6 +141,16 @@ export function AccountScreen({ onClose, onChoose }: { onClose(): void; onChoose
   }
 
   const shelf = <button type="button" class="link" onClick={() => go('shelf')}>{tr('shelf.open')}</button>;
+  // version PC : la page de Google est dans le navigateur, et le joueur peut y passer du temps ou ne pas revenir
+  if (view.outside) {
+    return (
+      <Dialog key="out" title={tr('account.protect')} onClose={onClose} cross art={<Art sky="day" icon="account" />}>
+        <div class="state px" role="status"><Icon name="account" /><span><b>{tr('account.outside')}</b></span></div>
+        <p>{tr('account.outsideText')}</p>
+        <Button tone="plain" onClick={() => cloud.cancel()}>{tr('reset.cancel')}</Button>
+      </Dialog>
+    );
+  }
   // pas encore de compte, ou la page de Google est en train de s'ouvrir
   const busy = status === 'busy' && !player && view.at === null;
   if (status === 'out' || busy) {

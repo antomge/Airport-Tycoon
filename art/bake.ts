@@ -7,6 +7,7 @@ import { EMPTY, LIGHT_MAX, LUT_WIDTH, OBJECT, SHADED, type Manifest, type MapArt
 import { ISO, M, Model, ORDER, ramp, rampCount, render, sprite, SUN, table, type Render, type Sprite } from './engine.ts';
 import { swaps } from './decor.ts';
 import { LIVERY, type PlaneSpec } from './hull.ts';
+import { appFiles } from './app-icon.ts';
 import { iconFiles } from './icons.ts';
 import { aerodrome } from './maps/aerodrome.ts';
 import { hub } from './maps/hub.ts';
@@ -304,12 +305,14 @@ export function bakeAll(): void {
   const hash = sourcesHash(), file = path.join(OUT, 'manifest.json');
   if (fs.existsSync(file) && (JSON.parse(fs.readFileSync(file, 'utf8')) as Manifest).hash === hash) return console.log('Images déjà à jour.');
   const t0 = Date.now();
-  fs.mkdirSync(path.join(OUT, 'icons'), { recursive: true });
+  for (const folder of ['icons', 'app']) fs.mkdirSync(path.join(OUT, folder), { recursive: true });
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.rmSync(path.join(OUT, f));
   stamp = hash.slice(0, 8);
   for (const [name, data] of Object.entries(iconFiles())) fs.writeFileSync(path.join(OUT, 'icons', `${name}.png`), data);
   const maps = Object.fromEntries((Object.keys(PLANS) as AirportId[]).map((id) => [id, bakeMap(id)])) as Manifest['maps'], { atlas, rects } = bakeSprites(), decor = swaps(), lut = bakeLut();
   if (rampCount() * 5 >= EMPTY) throw new Error('Trop de couleurs pour le format des images');
+  // en dernier : ses couleurs à elle n'ont pas à entrer dans la palette du jeu
+  for (const [name, data] of Object.entries(appFiles())) fs.writeFileSync(path.join(OUT, 'app', name), data);
   const manifest: Manifest = { hash, lut, atlas, sprites: rects, livery: LIVERY, decor, maps };
   fs.writeFileSync(file, JSON.stringify(manifest));
   console.log(`Images fabriquées en ${((Date.now() - t0) / 1000).toFixed(1)} s (${rampCount()} rampes, ${Object.keys(rects).length} sprites).`);

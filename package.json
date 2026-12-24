@@ -10,10 +10,13 @@
     "test": "vitest run",
     "build": "npm run types && npm run art && vite build",
     "e2e": "playwright test",
-    "desktop": "npm run build && electron ."
+    "desktop": "npm run build && electron .",
+    "windows": "npm run build && node electron/pack.ts",
+    "windows:check": "node electron/check.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
+    "@electron/packager": "20.3.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
