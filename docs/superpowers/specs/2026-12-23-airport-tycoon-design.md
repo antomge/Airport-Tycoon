@@ -81,7 +81,7 @@ Quand l'objectif de revenus est atteint, le joueur peut **déménager**. L'ancie
 - Sont conservés : les Ailes, les Miles, les succès, les décorations et les achats.
 - Le total d'**Ailes** suit la racine carrée de tout l'argent gagné depuis le début du jeu, tous Envols confondus. Enchaîner des petits resets ne rapporte donc rien de plus. **Chaque Aile donne +10 % de revenus, pour toujours.**
 - Les Ailes ne se dépensent pas. Leur total débloque aussi des avantages permanents : budget de départ, gains hors ligne plus longs, premiers niveaux offerts.
-- Avant de confirmer, l'écran montre le nombre d'Ailes gagnées et le nouveau bonus. Le jeu ne conseille l'Envol que s'il augmente nettement le bonus total (au moins +50 %).
+- Avant de confirmer, l'écran montre le nombre d'Ailes gagnées et le nouveau bonus. Le jeu ne conseille l'Envol que s'il augmente nettement le bonus total (au moins +50 %). Réglé à ×2,5 après mesure : en dessous, revenir à l'international prenait presque aussi longtemps que la première fois.
 
 ### 2.6 Quand le joueur est absent
 
@@ -104,7 +104,49 @@ Environ une action toutes les 60 à 120 secondes. **Ne pas les faire ne coûte j
 
 Trois missions sont actives en permanence, plus une série quotidienne qui ne punit pas les jours manqués. Elles donnent des **Miles**, la monnaie rare. Les Miles servent à acheter des boosts et des décorations (couleurs de la compagnie, styles de terminal).
 
-### 2.9 Rythme visé **[Moi]**
+**Succès** **[Toi pour l'idée, ajoutée le 23/12 ; Moi pour les détails]**, dans l'esprit de ceux de Clash of Clans. Les missions sont des petits objectifs du moment ; les succès racontent toute la partie.
+
+- Chaque succès a trois étoiles, de plus en plus dures. Chaque étoile donne des Miles, à récupérer en touchant un bouton. Une barre montre où on en est.
+- Ils partagent la fenêtre des missions. Un repère calme signale une récompense à prendre, jamais une alerte.
+- Rien ne les remet à zéro : ni un déménagement, ni un Envol. Ce qui est déjà compté dans une partie en cours (passagers, vols, gains) compte tout de suite.
+- Aucun n'est limité dans le temps, et aucun ne demande de regarder une pub ou de payer.
+- À l'étape 4, ils sont reliés aux succès de l'App Store, du Play Store et de Steam.
+
+| Succès | Ce qu'on compte |
+|---|---|
+| Bon voyage | Passagers accueillis |
+| Ciel chargé | Vols traités |
+| Magnat des airs | Argent gagné en tout |
+| Toujours plus grand | Aéroports atteints |
+| Tapis rouge | VIP accueillis |
+| Bagagiste en chef | Valises décoincées |
+| Guide touristique | Cars de touristes guidés |
+| Rien ne m'arrête | Niveau du meilleur service |
+| Lèche-vitrines | Boutiques ouvertes dans un même aéroport |
+| Équipe de choc | Niveaux de l'équipe |
+| Nouveau départ | Envols |
+
+Les paliers exacts se fixent à l'équilibrage, pour qu'une étoile tombe souvent au début et que les dernières durent des semaines.
+
+### 2.9 Le pilote automatique **[Toi pour l'idée, ajoutée le 23/12 ; Moi pour les détails]**
+
+Pour qui veut laisser tourner le jeu en fond et viser les 100 %. Il se débloque avec les Ailes, donc à partir du premier Envol, et devient plus complet d'un Envol à l'autre.
+
+| Étage | Ce qu'il fait |
+|---|---|
+| 1. Services et avions | Achète leurs améliorations |
+| 2. Boutiques et équipe | Ouvre et améliore les boutiques, fait progresser l'équipe |
+| 3. Petites actions et missions | Fait les petites actions, prend les récompenses des missions et des succès |
+| 4. Déménagement | Déménage dès que l'objectif est atteint |
+| 5. Envol | S'envole quand le jeu le conseille |
+
+- Chaque étage a son interrupteur. Tout est éteint au départ : le joueur choisit ce qu'il délègue, et il garde la main à tout moment.
+- Il n'achète que ce qui rapporte ou ce que l'objectif demande. Il ne dépense jamais de Miles.
+- Il travaille aussi pendant l'absence, dans la limite des heures payées. Le bilan au retour dit ce qu'il a fait.
+- Jouer à la main reste au moins aussi rapide pendant qu'on joue. Le pilote gagne quand on n'est pas là.
+- **Pourcentage de jeu terminé** : étoiles des succès, décorations et aéroports. 100 % doit rester possible sans payer ni regarder de pub.
+
+### 2.10 Rythme visé **[Moi]**
 
 | Étape | Moment visé |
 |---|---|
@@ -118,7 +160,7 @@ Trois missions sont actives en permanence, plus une série quotidienne qui ne pu
 
 Ces durées valent **sans rien payer et sans regarder de pub**. Un joueur automatique simule 30 jours de partie et vérifie le tableau à chaque changement d'équilibrage, avec une tolérance de 30 %.
 
-### 2.10 Gagner de l'argent avec le jeu
+### 2.11 Gagner de l'argent avec le jeu
 
 **Mobile**
 
@@ -192,7 +234,7 @@ Aucun suivi publicitaire sans accord. Les demandes de consentement européennes 
 ### 4.6 Vérifications
 
 - Tests automatiques de toutes les règles de `sim`, dont : « 8 heures d'absence donnent le même résultat que 8 heures de jeu sans rien toucher », petites actions mises à part (elles n'existent que jeu ouvert).
-- Joueur automatique pour le rythme (2.9).
+- Joueur automatique pour le rythme (2.10).
 - Ouverture de sauvegardes de chaque ancienne version.
 - Comparaison d'images des scènes, de jour et de nuit.
 - Parcours complet dans un navigateur, au format téléphone et PC.
@@ -215,7 +257,7 @@ Frais à prévoir, à revérifier au moment de payer : Apple 99 $ par an, Google
 Le projet est trop gros pour un seul plan. Chaque étape a son propre plan, se termine par une version jouable et attend ta validation.
 
 1. **Le cœur du jeu.** Aérodrome et aéroport régional complets : circuits de passagers et de bagages, améliorations, boutiques, déménagement, gains hors ligne, sauvegarde locale, prise en main, français et anglais. Jouable dans un navigateur, sur PC et sur téléphone. Les onglets Équipe et Envol sont visibles mais verrouillés.
-2. **Le jeu complet.** Les six aéroports, l'Envol, l'équipe, les petites actions, les missions, le son.
+2. **Le jeu complet.** Les six aéroports, l'Envol, l'équipe, les petites actions, les missions, les succès, le pilote automatique, le son.
 3. **Les comptes.** Connexion, sauvegarde en ligne, récupération sur un autre appareil, suppression.
 4. **Les boutiques.** Versions Android, iPhone et Steam, pubs et achats, fiches des stores, tests fermés.
 
@@ -236,4 +278,4 @@ Le nom doit changer avant la sortie : plusieurs jeux très proches existent déj
 
 ## 8. Laissé à la réalisation
 
-Valeurs exactes des prix et des croissances (dans les limites de 2.3 et 2.9), liste des missions, plan de chaque carte, composition musicale, bibliothèque d'interface, découpage fin des fichiers.
+Valeurs exactes des prix et des croissances (dans les limites de 2.3 et 2.10), liste des missions, plan de chaque carte, composition musicale, bibliothèque d'interface, découpage fin des fichiers.

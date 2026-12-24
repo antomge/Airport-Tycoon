@@ -6,9 +6,9 @@ export const HOLD_EVERY_MS = 125;
 /**
  * Un bouton qui agit au toucher et se répète quand on le garde enfoncé.
  * Le toucher simple passe par `click`, donc faire défiler la liste en partant du bouton n'achète rien.
- * Après une répétition, le `click` du relâchement est ignoré.
+ * Après une répétition, le `click` du relâchement est ignoré. `held` : c'est une répétition, pas un nouveau geste.
  */
-export function useHold(fire: () => void, repeats: boolean) {
+export function useHold(fire: (held: boolean) => void, repeats: boolean) {
   const live = useRef({ fire, repeats });
   live.current = { fire, repeats };
 
@@ -22,7 +22,7 @@ export function useHold(fire: () => void, repeats: boolean) {
     const again = () => {
       if (!live.current.repeats) return stop();
       repeated = true;
-      live.current.fire();
+      live.current.fire(true);
     };
     return {
       stop,
@@ -50,14 +50,15 @@ export function useHold(fire: () => void, repeats: boolean) {
           e.preventDefault();
           if (!live.current.repeats || e.timeStamp - lastKey < HOLD_EVERY_MS) return;
           lastKey = e.timeStamp;
-          live.current.fire();
+          live.current.fire(true);
         },
         onClick(e: MouseEvent) {
           stop();
           // detail 0 : clavier ou lecteur d'écran, jamais la fin d'un appui prolongé
           const ends = repeated && e.detail !== 0;
           repeated = false;
-          if (!ends) live.current.fire();
+          if (ends) e.stopPropagation();
+          else live.current.fire(false);
         },
       },
     };

@@ -14,17 +14,23 @@ type Box6 = [number, number, number, number, number, number];
 export type Tex = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number | undefined;
 export interface Mat { r: number; tex: Tex | undefined; o: number; ns: boolean; hl: number; u: boolean }
 interface RampOpts { k?: number; glow?: string; sky?: string[]; slot?: string }
-interface MatOpts extends RampOpts { tex?: Tex; o?: number; ns?: number; hl?: number; u?: number }
+export interface MatOpts extends RampOpts { tex?: Tex; o?: number; ns?: number; hl?: number; u?: number }
 interface Meta { m: Mat; id: number; ox: number; oy: number; oz: number; bb: Box6 }
 type Shape =
   | { k: 0; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }
   | { k: 1; a: number; b: number; c: number; r: number; h0: number; h1: number }
   | { k: 2; cx: number; cy: number; cz: number; rx: number; ry: number; rz: number }
-  | { k: 3; pl: number[] };
+  | { k: 3; pl: number[] }
+  | { k: 4; cx: number; cy: number; cz: number; rx: number; ry: number; rz: number; keep: Keep }
+  | { k: 5; a: number; b: number; c: number; r: number; h0: number; h1: number; keep: Keep };
+/** coque sans épaisseur : ne garde que les points voulus. Par une ouverture, on voit l'intérieur de l'autre face. */
+export type Keep = (x: number, y: number, z: number) => boolean;
 type Solid = Shape & Meta;
 export interface Cam { d: V3; o(sx: number, sy: number): V2; p(x: number, y: number, z: number): V2 }
-interface RenderOpts { yaw?: number; pitch?: number; shadow?: boolean }
-export interface Render { w: number; h: number; cx: number; cy: number; z: Float32Array; code: Int32Array; sh: Uint8Array; L: Float32Array }
+interface RenderOpts { /** pixels à calculer ; les autres restent vides */ mask?: Uint8Array; /** rendu de la même scène avant l'ajout des derniers solides et des dernières lampes, et où s'y trouve notre coin : on ne calcule que ce qui change */ base?: { render: Render; x: number; y: number; solids: number; lights: number }; yaw?: number; pitch?: number; shadow?: boolean }
+export interface Render {
+  /** ce qu'il faut pour repartir de ce rendu */
+  raw: { pi: Int32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; rp: Uint16Array; tn: Int8Array; lit: Int8Array; sh: Uint8Array; nc: Uint8Array }; w: number; h: number; cx: number; cy: number; z: Float32Array; code: Int32Array; sh: Uint8Array; L: Float32Array }
 export const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 
 /* ---------- couleurs (OKLab, ombres bleutées, lumières chaudes) ---------- */
@@ -41,9 +47,11 @@ function toRgb([L, a, b]: V3): Rgb {
   return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s].map(l2s) as Rgb;
 }
 const DL = [-.27, -.15, -.062, 0, .05], DB = [.052, .036, .014, 0, -.016];
-interface Ramp { cols: Rgb[]; glow: Rgb | null; sky: Rgb[] | null }
+interface Ramp { cols: Rgb[]; glow: Rgb | null; sky: Rgb[] | null; slot: string }
 const R: Ramp[] = [], memo: Record<string, number> = {};
 export const rampCount = () => R.length;
+/** rampes échangeables d'une famille : une décoration les remplace dans la table de couleurs */
+export const slots = (kind: string) => R.flatMap(({ slot, glow }, r) => (slot.startsWith(kind) ? [{ r, name: slot.slice(kind.length), glow: !!glow }] : []));
 /* ramp('#hex') -> identifiant. glow : couleur la nuit. sky : [jour, soir, nuit] fixes. a : opacité */
 export function ramp(h: string, o: RampOpts = {}): number {
   const key = h + JSON.stringify(o);
@@ -51,7 +59,7 @@ export function ramp(h: string, o: RampOpts = {}): number {
   if (known !== undefined) return known;
   const c = toLab(h);
   const cols = DL.map((d, i) => toRgb([clamp(c[0] + d * (o.k || 1) * (.45 + .6 * c[0]), .05, 1), c[1] + DB[i]! * .18, c[2] - DB[i]!]));
-  R.push({ cols, glow: o.glow ? hex(o.glow) : null, sky: o.sky ? o.sky.map(hex) : null });
+  R.push({ cols, glow: o.glow ? hex(o.glow) : null, sky: o.sky ? o.sky.map(hex) : null, slot: o.slot ?? '' });
   return memo[key] = R.length - 1;
 }
 const AMB: Record<Ambience, { t: Rgb[]; glow: number; light: number }> = {
@@ -81,6 +89,8 @@ export const ISO: Cam = { d: [1, 1, 1], o: (sx, sy) => [sy + sx / 2, sy - sx / 2
 /* ---------- solides ---------- */
 const MISS = -1e9;
 let NX = 0, NY = 0, NZ = 0;
+/** normale d'une coque, tournée vers celui qui la regarde */
+function face(x: number, y: number, z: number, dx: number, dy: number, dz: number): void { const l = sqrt(x * x + y * y + z * z) * (x * dx + y * dy + z * dz < 0 ? -1 : 1); NX = x / l; NY = y / l; NZ = z / l; }
 function hit(p: Shape, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
   if (p.k === 0) {
     let hi = 1e9, lo = -1e9, n = 0, a, b;
@@ -113,6 +123,30 @@ function hit(p: Shape, ox: number, oy: number, oz: number, dx: number, dy: numbe
     NX = (ax + t * bx) / p.rx; NY = (ay + t * by) / p.ry; NZ = (az + t * bz) / p.rz;
     const l = sqrt(NX * NX + NY * NY + NZ * NZ); NX /= l; NY /= l; NZ /= l;
     return t;
+  }
+  if (p.k === 4) {
+    const ax = (ox - p.cx) / p.rx, ay = (oy - p.cy) / p.ry, az = (oz - p.cz) / p.rz, bx = dx / p.rx, by = dy / p.ry, bz = dz / p.rz;
+    const A = bx * bx + by * by + bz * bz, B = ax * bx + ay * by + az * bz, D = B * B - A * (ax * ax + ay * ay + az * az - 1);
+    if (D <= 0) return MISS;
+    for (const t of [(-B + sqrt(D)) / A, (-B - sqrt(D)) / A]) {
+      if (!p.keep(ox + t * dx, oy + t * dy, oz + t * dz)) continue;
+      face((ax + t * bx) / p.rx, (ay + t * by) / p.ry, (az + t * bz) / p.rz, dx, dy, dz);
+      return t;
+    }
+    return MISS;
+  }
+  if (p.k === 5) {
+    const o = [ox, oy, oz], d = [dx, dy, dz], [i, j] = p.a === 0 ? [1, 2] as const : p.a === 1 ? [0, 2] as const : [0, 1] as const;
+    const eb = o[i]! - p.b, ec = o[j]! - p.c, A = d[i]! ** 2 + d[j]! ** 2, B = eb * d[i]! + ec * d[j]!, D = B * B - A * (eb * eb + ec * ec - p.r * p.r);
+    if (A < 1e-12 || D <= 0) return MISS;
+    for (const t of [(-B + sqrt(D)) / A, (-B - sqrt(D)) / A]) {
+      const h = o[p.a]! + t * d[p.a]!;
+      if (h < p.h0 || h > p.h1 || !p.keep(ox + t * dx, oy + t * dy, oz + t * dz)) continue;
+      const n = [0, 0, 0]; n[i] = eb + t * d[i]!; n[j] = ec + t * d[j]!;
+      face(n[0]!, n[1]!, n[2]!, dx, dy, dz);
+      return t;
+    }
+    return MISS;
   }
   /* convexe : liste de plans n.p <= d */
   let hi = 1e9, lo = -1e9, q = -1; const P = p.pl;
@@ -166,6 +200,25 @@ export class Model {
     bb[a] = h0; bb[(a + 3) as 3] = h1; bb[i] = min(...X); bb[(i + 3) as 3] = max(...X); bb[j] = min(...Y); bb[(j + 3) as 3] = max(...Y);
     return this.push({ k: 3, pl }, m, bb);
   }
+  /** polygone convexe plan, d'orientation quelconque, épaissi le long de v */
+  slab(pts: V3[], v: V3, m: Mat) {
+    const o: V3 = [this.x, this.y, this.z], P = pts.map((q): V3 => [q[0] + o[0], q[1] + o[1], q[2] + o[2]]), all = P.flatMap((q): V3[] => [q, [q[0] + v[0], q[1] + v[1], q[2] + v[2]]]);
+    const mid = [0, 1, 2].map((i) => all.reduce((s, q) => s + q[i]!, 0) / all.length) as V3, pl: number[] = [];
+    const side = (n: V3, q: V3) => { const l = Math.hypot(...n), d = (n[0] * q[0] + n[1] * q[1] + n[2] * q[2]) / l, c = (n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2]) / l, s = c > d ? -l : l; pl.push(n[0] / s, n[1] / s, n[2] / s, c > d ? -d : d); };
+    const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], to = (a: V3, b: V3): V3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    P.forEach((q, i) => side(cross(to(q, P[(i + 1) % P.length]!), v), q));
+    const cap = cross(to(P[0]!, P[1]!), to(P[0]!, P[2]!));
+    side(cap, P[0]!); side(cap, all[1]!);
+    const lim = (f: (...n: number[]) => number) => [0, 1, 2].map((i) => f(...all.map((q) => q[i]!)));
+    return this.push({ k: 3, pl }, m, [...lim(min), ...lim(max)] as Box6);
+  }
+  /** solide convexe donné par ses plans (n.p <= d), en coordonnées locales */
+  planes(pl: number[], bb: Box6, m: Mat) { const { x, y, z } = this; return this.push({ k: 3, pl: pl.map((v, i) => (i % 4 === 3 ? v + pl[i - 3]! * x + pl[i - 2]! * y + pl[i - 1]! * z : v)) }, m, [bb[0] + x, bb[1] + y, bb[2] + z, bb[3] + x, bb[4] + y, bb[5] + z]); }
+  private kept(keep: Keep): Keep { const { x, y, z } = this; return (a, b, c) => keep(a - x, b - y, c - z); }
+  /** coque d'ellipsoïde ; `keep` reçoit les coordonnées locales, comme une texture */
+  dome(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, m: Mat, keep: Keep) { cx += this.x; cy += this.y; cz += this.z; return this.push({ k: 4, cx, cy, cz, rx, ry, rz, keep: this.kept(keep) }, m, [cx - rx, cy - ry, cz - rz, cx + rx, cy + ry, cz + rz]); }
+  /** coque de cylindre, mêmes paramètres que cyl */
+  tube(ax: Axis, c1: number, c2: number, r: number, h0: number, h1: number, m: Mat, keep: Keep) { this.cyl(ax, c1, c2, r, h0, h1, m); const p = this.p.pop()!; if (p.k === 1) this.p.push({ ...p, k: 5, keep: this.kept(keep) }); return this; }
   lamp(x: number, y: number, z: number, r: number, c?: Rgb, s?: number) { this.lights.push([x + this.x, y + this.y, z + this.z, r, c || [255, 190, 110], s || 1]); return this; }
 }
 /* matière : couleur + options {tex, o: liseré sombre, ns: n'émet pas d'ombre, glow, k} */
@@ -183,8 +236,10 @@ const NEAR: V2[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /* ---------- rendu ---------- */
 export function render(model: Model, cam: Cam, w: number, h: number, cx: number, cy: number, o: RenderOpts = {}): Render {
-  const P = model.p, n = w * h, z = new Float32Array(n).fill(MISS), pi = new Int32Array(n).fill(-1);
-  const nx = new Float32Array(n), ny = new Float32Array(n), nz = new Float32Array(n);
+  const P = model.p, { mask, base } = o, n = w * h, z = new Float32Array(n).fill(MISS), pi = new Int32Array(n).fill(-1);
+  const nx = new Float32Array(n), ny = new Float32Array(n), nz = new Float32Array(n), first = base?.solids ?? 0, was = base?.render.raw;
+  const there = (i: number) => (floor(i / w) + base!.y) * base!.render.w + i % w + base!.x;
+  if (was) for (let i = 0; i < n; i++) if (!mask || mask[i]) { const j = there(i); z[i] = base!.render.z[j]!; pi[i] = was.pi[j]!; }
   const [DX, DY, DZ] = cam.d, yaw = o.yaw || 0, pit = o.pitch || 0, rot = yaw || pit;
   const cw = cos(yaw), sw = sin(yaw), cp = cos(pit), sp = sin(pit);
   /* local -> monde : tangage (autour de y) puis lacet */
@@ -192,27 +247,47 @@ export function render(model: Model, cam: Cam, w: number, h: number, cx: number,
   const bw = (x: number, y: number, q: number): V3 => { const x1 = x * cw + y * sw, y1 = -x * sw + y * cw; return [x1 * cp + q * sp, y1, -x1 * sp + q * cp]; };
   const ld: V3 = rot ? bw(DX, DY, DZ) : [DX, DY, DZ];
   P.forEach((p, k) => {
+    if (k < first) return;
     const b = p.bb; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
     for (let c = 0; c < 8; c++) { let q: V3 = [b[c & 1 ? 3 : 0], b[c & 2 ? 4 : 1], b[c & 4 ? 5 : 2]]; if (rot) q = fw(...q); const [sx, sy] = cam.p(...q); a0 = min(a0, sx); a1 = max(a1, sx); b0 = min(b0, sy); b1 = max(b1, sy); }
     a0 = max(0, floor(a0 + cx) - 1); a1 = min(w - 1, floor(a1 + cx) + 1); b0 = max(0, floor(b0 + cy) - 1); b1 = min(h - 1, floor(b1 + cy) + 1);
     for (let y = b0; y <= b1; y++) for (let x = a0; x <= a1; x++) {
-      const i = y * w + x, g = cam.o(x + .5 - cx, y + .5 - cy); let t;
+      const i = y * w + x; if (mask && !mask[i]) continue; const g = cam.o(x + .5 - cx, y + .5 - cy); let t;
       if (rot) { const l = bw(g[0], g[1], 0); t = hit(p, l[0], l[1], l[2], ld[0], ld[1], ld[2]); } else t = hit(p, g[0], g[1], 0, DX, DY, DZ);
       if (t > z[i]!) { z[i] = t; pi[i] = k; nx[i] = NX; ny[i] = NY; nz[i] = NZ; }
     }
   });
   /* grille pour les ombres portées (projection au sol le long du soleil) */
-  const cast = P.filter(p => !p.m.ns), CELL = 16, grid = new Map<number, Solid[]>(), kx = SUN[0] / SUN[2], ky = SUN[1] / SUN[2];
-  if (!rot && o.shadow !== false) cast.forEach(p => {
-    const b = p.bb, xs = [b[0] - kx * b[2], b[0] - kx * b[5], b[3] - kx * b[2], b[3] - kx * b[5]], ys = [b[1] - ky * b[2], b[1] - ky * b[5], b[4] - ky * b[2], b[4] - ky * b[5]];
-    for (let gx = floor(min(...xs) / CELL); gx <= floor(max(...xs) / CELL); gx++) for (let gy = floor(min(...ys) / CELL); gy <= floor(max(...ys) / CELL); gy++) { const key = gx * 4096 + gy; const cell = grid.get(key); if (cell) cell.push(p); else grid.set(key, [p]); }
-  });
-  const rp = new Uint16Array(n), tn = new Int8Array(n), sh = new Uint8Array(n), id = new Int32Array(n), nc = new Uint8Array(n), hl = new Uint8Array(n), ol = new Uint8Array(n);
-  const ls = rot ? bw(...SUN) : SUN;
+  const CELL = 16, kx = SUN[0] / SUN[2], ky = SUN[1] / SUN[2], ls = rot ? bw(...SUN) : SUN;
+  type Caster = { list: Solid[]; grid: Map<number, Solid[]> };
+  const casters = (from: number): Caster => {
+    const list = P.filter((p, k) => k >= from && !p.m.ns), grid = new Map<number, Solid[]>();
+    if (!rot && o.shadow !== false) list.forEach(p => {
+      const b = p.bb, xs = [b[0] - kx * b[2], b[0] - kx * b[5], b[3] - kx * b[2], b[3] - kx * b[5]], ys = [b[1] - ky * b[2], b[1] - ky * b[5], b[4] - ky * b[2], b[4] - ky * b[5]];
+      for (let gx = floor(min(...xs) / CELL); gx <= floor(max(...xs) / CELL); gx++) for (let gy = floor(min(...ys) / CELL); gy <= floor(max(...ys) / CELL); gy++) { const key = gx * 4096 + gy; const cell = grid.get(key); if (cell) cell.push(p); else grid.set(key, [p]); }
+    });
+    return { list, grid };
+  };
+  const all = casters(0), added = was ? casters(first) : all;
+  const shaded = (by: Caster, X: number, Y: number, Z: number, ax: number, ay: number, az: number): boolean => {
+    const sx = X + ax * .06 + ls[0] * .06, sy = Y + ay * .06 + ls[1] * .06, sz = Z + az * .06 + ls[2] * .06;
+    const list = rot ? by.list : by.grid.get(floor((sx - kx * sz) / CELL) * 4096 + floor((sy - ky * sz) / CELL));
+    if (list) for (let q = 0; q < list.length; q++) if (hit(list[q]!, sx, sy, sz, ls[0], ls[1], ls[2]) > .05) return true;
+    return false;
+  };
+  const dim = (T: number) => (T > 2 ? 1 : max(0, T - 1));
+  const rp = new Uint16Array(n), tn = new Int8Array(n), lit = new Int8Array(n), sh = new Uint8Array(n), id = new Int32Array(n), nc = new Uint8Array(n), hl = new Uint8Array(n), ol = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const k = pi[i]!; if (k < 0) { id[i] = -1; continue; }
     const p = P[k]!, m = p.m, t = z[i]!, g = cam.o(i % w + .5 - cx, floor(i / w) + .5 - cy);
     let X = g[0] + t * DX, Y = g[1] + t * DY, Z = t * DZ;
+    hl[i] = m.hl; ol[i] = m.o; id[i] = p.id;
+    if (was && k < first) { // déjà là avant : tout est connu, il ne peut que passer à l'ombre
+      const j = there(i);
+      nx[i] = was.nx[j]!; ny[i] = was.ny[j]!; nz[i] = was.nz[j]!; rp[i] = was.rp[j]!; nc[i] = was.nc[j]!; lit[i] = was.lit[j]!; sh[i] = was.sh[j]!; tn[i] = was.tn[j]!;
+      if (!sh[i] && !m.u && shaded(added, X, Y, Z, nx[i]!, ny[i]!, nz[i]!)) { sh[i] = 1; tn[i] = tn[i]! - lit[i]! + dim(lit[i]!); }
+      continue;
+    }
     const ax = nx[i]!, ay = ny[i]!, az = nz[i]!;
     if (rot) [X, Y, Z] = bw(X, Y, Z);
     const [wx, wy, wz] = rot ? fw(ax, ay, az) : [ax, ay, az];
@@ -221,13 +296,9 @@ export function render(model: Model, cam: Cam, w: number, h: number, cx: number,
     const s = wx * LGT[0] + wy * LGT[1] + wz * LGT[2];
     let T = s > .985 && p.k ? 4 : s > .74 ? 3 : s > .4 ? 2 : s > -.12 ? 1 : 0;
     if (m.u) T = 3;
-    if (o.shadow !== false && !m.u) {
-      const sx = X + ax * .06 + ls[0] * .06, sy = Y + ay * .06 + ls[1] * .06, sz = Z + az * .06 + ls[2] * .06;
-      let list = cast;
-      if (!rot) list = grid.get(floor((sx - kx * sz) / CELL) * 4096 + floor((sy - ky * sz) / CELL)) || [];
-      for (let q = 0; q < list.length; q++) if (hit(list[q]!, sx, sy, sz, ls[0], ls[1], ls[2]) > .05) { sh[i] = 1; T = T > 2 ? 1 : max(0, T - 1); break; }
-    }
-    rp[i] = r; tn[i] = T + dt; id[i] = p.id; hl[i] = m.hl; ol[i] = m.o;
+    lit[i] = T;
+    if (o.shadow !== false && !m.u && shaded(all, X, Y, Z, ax, ay, az)) { sh[i] = 1; T = dim(T); }
+    rp[i] = r; tn[i] = T + dt;
     nc[i] = az > .9 ? 1 : abs(ay) > .9 ? 2 : abs(ax) > .9 ? 3 : 0;
   }
   /* liserés : bord clair sur les arêtes, contour teinté quand l'objet se détache */
@@ -238,7 +309,7 @@ export function render(model: Model, cam: Cam, w: number, h: number, cx: number,
     for (const [a, b] of NEAR) {
       const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= w || Y >= h) { continue; }
       const j = Y * w + X;
-      if (id[j]! < 0) { far = 1; continue; }
+      if (id[j]! < 0) { if (!mask || mask[j]) far = 1; continue; }
       if (id[j] !== id[i] && z[i]! - z[j]! > 2.2) far = 1;
       if (hl[i] && nc[i] === 1 && nc[j]! > 1 && b >= 0 && id[j] === id[i] && abs(z[i]! - z[j]!) < 2 && !sh[i]) T2[i] = max(T2[i]!, min(4, tn[i]! + 1));
     }
@@ -248,15 +319,17 @@ export function render(model: Model, cam: Cam, w: number, h: number, cx: number,
   for (let i = 0; i < n; i++) code[i] = id[i]! < 0 ? -1 : rp[i]! * 5 + clamp(T2[i]!, 0, 4);
   /* éclairage nocturne, par paliers pour rester "pixel" */
   const L = new Float32Array(n * 3);
-  if (model.lights.length) for (const [lx, ly, lz, r, c, s] of model.lights) {
+  if (was) for (let i = 0; i < n; i++) if (pi[i]! >= 0 && pi[i]! < first) { const j = there(i) * 3; for (let q = 0; q < 3; q++) L[i * 3 + q] = base!.render.L[j + q]!; }
+  model.lights.forEach(([lx, ly, lz, r, c, s], light) => {
+    const known = was && light < base!.lights ? first : 0; // déjà comptée sur les anciens solides
     const [px, py] = cam.p(lx, ly, lz), a0 = max(0, floor(px + cx - r * 1.5)), a1 = min(w - 1, floor(px + cx + r * 1.5)), b0 = max(0, floor(py + cy - r * 1.5)), b1 = min(h - 1, floor(py + cy + r * 1.5));
     for (let y = b0; y <= b1; y++) for (let x = a0; x <= a1; x++) {
-      const i = y * w + x; if (pi[i]! < 0) continue; const t = z[i]!, g = cam.o(x + .5 - cx, y + .5 - cy);
+      const i = y * w + x; if (pi[i]! < known) continue; const t = z[i]!, g = cam.o(x + .5 - cx, y + .5 - cy);
       const d = Math.hypot(g[0] + t * DX - lx, g[1] + t * DY - ly, (t - lz) * .8) / r; if (d >= 1) continue;
       const v = floor((1 - d) ** 1.35 * 6 + .6) / 6 * s; for (let q = 0; q < 3; q++) L[i * 3 + q] = min(1.15, L[i * 3 + q]! + v * c[q]! / 255);
     }
-  }
-  return { w, h, cx, cy, z, code, sh, L };
+  });
+  return { w, h, cx, cy, z, code, sh, L, raw: { pi, nx, ny, nz, rp, tn, lit, sh, nc } };
 }
 
 export interface Sprite {

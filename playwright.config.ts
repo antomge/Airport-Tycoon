@@ -3,7 +3,9 @@ import { defineConfig } from '@playwright/test';
 const PORT = 4317;
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 20_000,
+  // GitHub dessine la carte sans carte graphique, sur deux cœurs : tout y est trois à quatre fois plus lent
+  timeout: process.env.CI ? 60_000 : 20_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 6,
   reporter: 'list',

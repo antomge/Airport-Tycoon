@@ -11,10 +11,15 @@ let win = null;
 function open() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 360, minHeight: 600, backgroundColor: '#8fd273', show: false, title: 'Airport-Tycoon',
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    // fenêtre réduite ou cachée : l'aéroport continue de tourner au même rythme
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   win.once('ready-to-show', () => win?.show());
   win.on('closed', () => { win = null; });
+  // fenêtre réduite : la partie continue, mais la musique et le dessin de la carte se reposent
+  // selon la façon dont elle revient (plein écran, barre des tâches), Windows n'envoie pas toujours « restore » : on relit son état à chaque fois
+  const tell = () => { if (win) void win.webContents.executeJavaScript(`dispatchEvent(new CustomEvent('app-reduced', { detail: ${win.isMinimized() || !win.isVisible()} }))`).catch(() => {}); };
+  for (const event of ['minimize', 'hide', 'restore', 'show', 'focus', 'maximize', 'enter-full-screen', 'leave-full-screen']) win.on(event, tell);
   // le jeu ne navigue nulle part ; un lien s'ouvre dans le navigateur
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void shell.openExternal(url); return { action: 'deny' }; });

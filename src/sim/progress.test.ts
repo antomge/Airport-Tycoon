@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { canMove, computeFlow, createState, goalProgress, move, offline, OFFLINE_CAP_SEC, tick } from './index.ts';
+import { buy, canMove, computeFlow, createState, goalProgress, move, offline, offlineCap, tick } from './index.ts';
 import type { GameState } from './index.ts';
 
 const NOW = 1_800_000_000_000;
@@ -48,7 +48,7 @@ test('8 h d’absence = 8 h de jeu sans rien toucher', () => {
 test('au-delà de 8 h, le gain est plafonné', () => {
   const { state, report } = offline(s, s.lastSeen + 3 * 86_400_000);
   expect(report.awaySec).toBe(3 * 86_400);
-  expect(report.countedSec).toBe(OFFLINE_CAP_SEC);
+  expect(report.countedSec).toBe(offlineCap(createState(0)));
   expect(report.capped).toBe(true);
   expect(state.cash).toBeCloseTo(s.cash + computeFlow(s).income * 28_800, 4);
   expect(state.lastSeen).toBe(s.lastSeen + 3 * 86_400_000);
@@ -59,7 +59,7 @@ test('au-delà de 8 h, le gain est plafonné', () => {
 test('horloge reculée : rien gagné, rien perdu', () => {
   const r = offline(s, s.lastSeen - 1e9);
   expect(r.state).toEqual({ ...s, lastSeen: s.lastSeen - 1e9 });
-  expect(r.report).toEqual({ awaySec: 0, countedSec: 0, cash: 0, pax: 0, flights: 0, capped: false });
+  expect(r.report).toEqual({ awaySec: 0, countedSec: 0, cash: 0, pax: 0, flights: 0, capped: false, bought: 0, moves: 0, wings: 0, miles: 0 });
 });
 
 test('horloge ou date illisible : la partie reste intacte', () => {
@@ -88,10 +88,27 @@ test('déménager : niveaux du nouvel aéroport, argent de vente, total conserv�
   expect(before).toEqual(copy);
 });
 
-test('régional : l’objectif avance mais il n’y a pas encore d’aéroport suivant', () => {
-  const r: GameState = { ...move(ready())!, earnedHere: AIRPORTS.regional.goal };
-  for (const e of AIRPORTS.regional.elements) r.levels[e.id] = 100;
-  expect(goalProgress(r)).toBe(1);
-  expect(canMove(r)).toBe(false);
-  expect(move(r)).toBeNull();
+test('déménager garde le boost payé en Miles, et les records ne redescendent jamais', () => {
+  const s = { ...ready(), boost: 5000, miles: 7 }, after = move({ ...s, stats: { ...s.stats, airports: 4, shops: 5 } })!;
+  expect(after).toMatchObject({ boost: 5000, miles: 7, stats: { airports: 4, shops: 5 } });
+  expect(buy({ ...after, cash: 1e12 }, 'vending', 1)!.stats).toMatchObject({ airports: 4, shops: 5 });
+});
+
+test('d’un aéroport au suivant jusqu’au mégahub, le dernier', () => {
+  const full = (r: GameState): GameState => {
+    const { goal, goalServiceLevel, elements } = AIRPORTS[r.airport];
+    return { ...r, earnedHere: goal, levels: Object.fromEntries(elements.map((e) => [e.id, goalServiceLevel])) };
+  };
+  let at = createState(NOW);
+  for (const [i, id] of (['regional', 'national', 'international', 'hub', 'megahub'] as const).entries()) {
+    at = move(full(at))!;
+    expect(at.airport).toBe(id);
+    expect(at.levels).toEqual(Object.fromEntries(AIRPORTS[id].elements.map((e) => [e.id, e.startLevel])));
+    expect(at.stats.airports).toBe(i + 2);
+  }
+  // dernier aéroport : l'objectif se remplit, sans suite
+  const end = full(at);
+  expect(goalProgress(end)).toBe(1);
+  expect(canMove(end)).toBe(false);
+  expect(move(end)).toBeNull();
 });

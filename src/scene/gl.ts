@@ -1,5 +1,5 @@
 import type { ElementId } from '../sim/types.ts';
-import { LIGHT_MAX, type Manifest, type MapArt, type SpriteRect } from './format.ts';
+import { LIGHT_MAX, LUT_WIDTH, type Manifest, type MapArt, type SpriteRect } from './format.ts';
 import type { Sink, SpriteOptions } from './actors.ts';
 
 /**
@@ -49,12 +49,12 @@ void main() {
 
 const SPRITE_V = `#version 300 es
 precision highp float;
-layout(location = 0) in vec4 aRect; layout(location = 1) in vec2 aFrom; layout(location = 2) in vec4 aInfo;
+layout(location = 0) in vec4 aRect; layout(location = 1) in vec2 aFrom; layout(location = 2) in vec4 aInfo; layout(location = 3) in float aPlane;
 uniform vec2 uView, uOrigin;
-flat out vec4 vInfo; out vec2 vAt;
+flat out vec4 vInfo; flat out float vPlane; out vec2 vAt;
 void main() {
   vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1), p = aRect.xy + c * aRect.zw - uOrigin;
-  vAt = aFrom + c * aRect.zw; vInfo = aInfo;
+  vAt = aFrom + c * aRect.zw; vInfo = aInfo; vPlane = aPlane;
   gl_Position = vec4(p / uView * 2. - 1., 0., 1.);
 }`;
 const SHADOW_F = `${HEAD}
@@ -68,7 +68,7 @@ void main() {
 }`;
 const SPRITE_F = `${HEAD}
 uniform sampler2D uStatic, uAtlas; uniform ivec2 uMapAt; uniform ivec3 uLivery;
-flat in vec4 vInfo; in vec2 vAt; out vec4 o;
+flat in vec4 vInfo; flat in float vPlane; in vec2 vAt; out vec4 o;
 const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 void main() {
   ivec4 c = bytes(uAtlas, ivec2(vAt)); int code = codeOf(c);
@@ -80,19 +80,33 @@ void main() {
   gl_FragDepth = clamp(.5 - z / 1000., 0., 1.);
   int ramp = code / 5;
   if (ramp == uLivery.x || ramp == uLivery.y) code += int(vInfo.w + .5) * 5;
-  o = vec4(float(code & 255) / 255., float(code >> 8) / 255., 0., 1.);
+  o = vec4(float(code & 255) / 255., float(code >> 8) / 255., vPlane * clamp(z, 0., 63.) * 4. / 255., 1.); // bleu : hauteur, pour les avions
 }`;
+/**
+ * La lumière est celle du sol. Passagers et véhicules la prennent telle quelle ; un avion, lui, passe au-dessus des balises.
+ * On lit donc le sol à l'aplomb de l'aile, en ne gardant que les grandes nappes : le minimum de cinq points efface une balise,
+ * pas un projecteur. Puis la lumière s'éteint avec l'altitude.
+ */
 const COLOR = `${HEAD}
 uniform sampler2D uStatic, uLight, uDynamic, uShadow, uLut; uniform ivec2 uMapAt, uMapSize; uniform vec3 uAmbience;
 out vec4 o;
+vec3 lightAt(ivec2 q) { return texelFetch(uLight, clamp(q, ivec2(0), uMapSize - 1), 0).rgb; }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy), m = clamp(p + uMapAt, ivec2(0), uMapSize - 1);
-  int code = codeOf(bytes(uDynamic, p));
+  ivec4 sprite = bytes(uDynamic, p);
+  int code = codeOf(sprite);
   if (code == EMPTY) {
     code = codeOf(bytes(uStatic, m));
     if (texelFetch(uShadow, p, 0).r > .5) { int t = code % 5; code += clamp(t - 1, 0, 1) - t; }
   }
-  vec3 light = texelFetch(uLight, m, 0).rgb * ${LIGHT_MAX.toFixed(2)}, c = vec3(0.);
+  vec3 light = lightAt(m), c = vec3(0.);
+  if (sprite.b > 0) {
+    float z = float(sprite.b) / 4.;
+    ivec2 foot = m + ivec2(0, int(z)), d = ivec2(min(z, 10.) * vec2(1., .5));
+    light = min(min(lightAt(foot), min(lightAt(foot + d), lightAt(foot - d))), min(lightAt(foot + d * ivec2(1, -1)), lightAt(foot + d * ivec2(-1, 1))));
+    light *= 1. - smoothstep(14., 36., z);
+  }
+  light *= ${LIGHT_MAX.toFixed(2)};
   ivec2 at = ivec2(code % 1024, code / 1024 * 6);
   for (int a = 0; a < 3; a++) if (uAmbience[a] > 0.) c += uAmbience[a] * (texelFetch(uLut, at + ivec2(0, a), 0).rgb + texelFetch(uLut, at + ivec2(0, a + 3), 0).rgb * light);
   o = vec4(min(c, vec3(1.)), 1.);
@@ -105,7 +119,7 @@ void main() {
   o = vec4(texelFetch(uColor, (p + uShift) / uScale, 0).rgb, 1.);
 }`;
 
-const STRIDE = 10;
+const STRIDE = 11;
 interface Target { frame: WebGLFramebuffer; textures: WebGLTexture[]; depth: WebGLRenderbuffer | null; w: number; h: number }
 type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
 
@@ -113,9 +127,11 @@ type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | 
 class Batch {
   data = new Float32Array(STRIDE * 256);
   n = 0;
-  push(x: number, y: number, r: SpriteRect, z: number, bias: number, alpha: number, livery: number): void {
+  push(x: number, y: number, r: SpriteRect, z: number, bias: number, alpha: number, livery: number, plane: number): void {
     if ((this.n + 1) * STRIDE > this.data.length) { const more = new Float32Array(this.data.length * 2); more.set(this.data); this.data = more; }
-    this.data.set([x + r.ox, y + r.oy, r.w, r.h, r.x, r.y, z, bias, alpha, livery], this.n++ * STRIDE);
+    // une centaine d'appels par image : on écrit case par case, sans tableau intermédiaire
+    const d = this.data, i = this.n++ * STRIDE;
+    d[i] = x + r.ox; d[i + 1] = y + r.oy; d[i + 2] = r.w; d[i + 3] = r.h; d[i + 4] = r.x; d[i + 5] = r.y; d[i + 6] = z; d[i + 7] = bias; d[i + 8] = alpha; d[i + 9] = livery; d[i + 10] = plane;
   }
 }
 
@@ -133,6 +149,8 @@ export class Renderer implements Sink {
   private mask!: Target;
   private moving!: Target;
   private color!: Target;
+  /** table de couleurs d'origine, relue une fois : on la recopie avec les rampes échangées */
+  private readonly palette: { px: Uint8Array; h: number };
   private readonly shadows = new Batch();
   private readonly sprites = new Batch();
 
@@ -153,17 +171,34 @@ export class Renderer implements Sink {
     this.quads = gl.createVertexArray();
     gl.bindVertexArray(this.quads);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    [[4, 0], [2, 4], [4, 6]].forEach(([size, offset], i) => {
+    [[4, 0], [2, 4], [4, 6], [1, 10]].forEach(([size, offset], i) => {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, size!, gl.FLOAT, false, STRIDE * 4, offset! * 4);
       gl.vertexAttribDivisor(i, 1);
     });
+    this.palette = this.read(tex.lut);
     this.still = [this.target(art.w, art.h, 2, false), this.target(art.w, art.h, 2, false)];
     this.resize(1, 1);
     gl.disable(gl.BLEND);
     gl.disable(gl.DITHER);
     const error = gl.getError();
     if (error && error !== gl.CONTEXT_LOST_WEBGL) throw new Error(`WebGL : erreur ${error}`);
+  }
+
+  private read(lut: WebGLTexture): { px: Uint8Array; h: number } {
+    const { gl } = this, rows = Object.values(this.manifest.decor).flatMap((d) => Object.values(d)).flat().reduce((a, b) => Math.max(a, b), 0), h = (Math.floor((rows * 5 + 4) / LUT_WIDTH) + 1) * 6, px = new Uint8Array(LUT_WIDTH * h * 4), frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, lut, 0);
+    gl.readPixels(0, 0, LUT_WIDTH, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.deleteFramebuffer(frame);
+    return { px, h };
+  }
+  /** Repeint les avions et le terminal : chaque rampe à remplacer prend les couleurs d'une autre, à toute heure. Aucun coût ensuite. */
+  dress(swaps: readonly number[]): void {
+    const { gl, palette: { px, h } } = this, next = px.slice(), at = (code: number, row: number) => ((Math.floor(code / LUT_WIDTH) * 6 + row) * LUT_WIDTH + code % LUT_WIDTH) * 4;
+    for (let i = 0; i < swaps.length; i += 2) for (let tone = 0; tone < 5; tone++) for (let row = 0; row < 6; row++) { const from = at(swaps[i + 1]! * 5 + tone, row); next.set(px.subarray(from, from + 4), at(swaps[i]! * 5 + tone, row)); }
+    gl.bindTexture(gl.TEXTURE_2D, this.tex.lut);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LUT_WIDTH, h, gl.RGBA, gl.UNSIGNED_BYTE, next);
   }
 
   private texture(): WebGLTexture {
@@ -247,14 +282,11 @@ export class Renderer implements Sink {
 
   sprite(name: string, x: number, y: number, z: number, o: SpriteOptions = {}): void {
     const r = this.manifest.sprites[name];
-    if (r) this.sprites.push(...this.anchor(x, y, z), r, z, o.bias ?? 0, o.alpha ?? 1, o.livery ?? 0);
+    if (r) this.sprites.push(Math.round(x - y + this.art.ox), Math.round((x + y) / 2 - z + this.art.oy), r, z, o.bias ?? 0, o.alpha ?? 1, o.livery ?? 0, o.plane ? 1 : 0);
   }
   shadow(name: string, x: number, y: number, z: number, base: number): void {
     const r = this.manifest.sprites[name];
-    if (r) this.shadows.push(...this.anchor(x, y, z), r, base, 0, 1, 0);
-  }
-  private anchor(x: number, y: number, z: number): [number, number] {
-    return [Math.round(x - y + this.art.ox), Math.round((x + y) / 2 - z + this.art.oy)];
+    if (r) this.shadows.push(Math.round(x - y + this.art.ox), Math.round((x + y) / 2 - z + this.art.oy), r, base, 0, 1, 0, 0);
   }
 
   private batch(b: Batch, p: Program, to: Target, x: number, y: number): void {

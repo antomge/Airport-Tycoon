@@ -1,4 +1,7 @@
 import { createStore } from './app/store.ts';
+import { arrival } from './app/trial.ts';
+import { createAudio } from './audio/index.ts';
+import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
 import { webPlatform } from './platform/web.ts';
 import { createScene } from './scene/index.ts';
@@ -9,15 +12,31 @@ import { brief } from './ui/format.ts';
 const base = new URL('./', document.baseURI).href;
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = document.querySelector<HTMLElement>('#ui')!;
 
-const store = createStore(webPlatform());
+// Une version d'essai commence plus loin, dans une partie à part : la vraie sauvegarde n'est ni lue ni touchée.
+const asked: unknown = import.meta.env.VITE_START, lang = webPlatform().language();
+const start = asked === 'choix' ? await (await import('./app/trial-menu.ts')).choose(base, lang) : Object.values(AIRPORTS).find((a) => a.id === asked)?.id;
+const store = createStore(webPlatform(start && `essai-${start}`), start && ((now) => arrival(start, now)));
 await store.start();
 
 let scene: SceneHandle | null = null;
+const audio = createAudio();
+// un doigt n'autorise le son qu'en se levant ; une souris ou une touche, en appuyant
+for (const kind of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(kind, () => audio.wake(), { capture: true, passive: true });
+/** version PC, fenêtre réduite : la page se croit toujours visible, c'est la fenêtre qui prévient */
+let reduced = false;
+const rest = () => {
+  audio.hush(document.hidden || reduced);
+  scene?.sleep(reduced);
+};
+document.addEventListener('visibilitychange', rest);
+addEventListener('app-reduced', (e) => { reduced = (e as CustomEvent<boolean>).detail; rest(); });
+
 let place: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const ui = mountUI(root, store, {
   base,
   onFocus: (id) => scene?.focus(id),
   onInsets: (insets) => { place = insets; scene?.setInsets(insets); },
+  onSound: (id) => audio.play(id),
 });
 
 /** message à la place de la carte ; le jeu reste jouable avec les menus */
@@ -28,13 +47,15 @@ canvas.after(note);
 const ready = (ok: boolean) => { note.hidden = ok; canvas.hidden = !ok; };
 
 function show(): void {
-  const { state, flow, alert, settings } = store.get();
-  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, reducedMotion: settings.reducedMotion, eco: settings.eco });
+  const { state, flow, alert, collected, settings } = store.get();
+  scene?.update({ airport: state.airport, levels: state.levels, flow, alert, event: state.event, collected, rush: state.rush > 0, livery: state.decor.livery, style: state.decor.style, reducedMotion: settings.reducedMotion, eco: settings.eco });
+  audio.volumes(settings.music, settings.sound);
+  audio.scene({ airport: state.airport, rush: state.rush > 0 });
   const text = t(settings.lang, 'scene.none');
   if (note.textContent !== text) note.textContent = text;
 }
 try {
-  scene = createScene(canvas, { base, onTap: (id) => ui.select(id), money: (n) => brief(n, store.get().settings.lang), onReady: ready });
+  scene = createScene(canvas, { base, onTap: (id) => ui.select(id), onEvent: () => ui.collect(), money: (n) => brief(n, store.get().settings.lang), onReady: ready });
   scene.setInsets(place);
 } catch (e) {
   console.warn('Carte indisponible :', e);
@@ -42,3 +63,4 @@ try {
 }
 store.subscribe(show);
 show();
+rest();

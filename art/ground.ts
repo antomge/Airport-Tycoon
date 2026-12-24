@@ -1,3 +1,4 @@
+import { tone } from './decor.ts';
 import { hash, ramp, S } from './engine.ts';
 import { mod } from './props.ts';
 
@@ -7,7 +8,7 @@ const g1 = ramp('#8fd273'), g2 = ramp('#84ca6c'), g3 = ramp('#a6dd7f'), flowers 
 export const G = {
   asph: ramp('#66738c'), run: ramp('#5d6a83'), road: ramp('#58647c'), white: ramp('#fbfaf6'), yel: ramp('#ffcf4a'), conc: ramp('#ccd3dc'), conc2: ramp('#c3cbd6'),
   side: ramp('#e6dfd2'), red: ramp('#f2705f'), wheat: ramp('#ecc766'), wheat2: ramp('#dfb553'), dirt: ramp('#d9b98a'), water: ramp('#7cc8f2'), water2: ramp('#93d5f6'),
-  tileA: ramp('#f4ead8'), tileB: ramp('#ecdfc8'), tileC: ramp('#cfeae4'), tileD: ramp('#c1e2dc'), carpA: ramp('#bcd3f2'), carpB: ramp('#b0c9ec'), wood: ramp('#e0a468'),
+  tileA: ramp('#f4ead8'), tileB: ramp('#ecdfc8'), tileC: tone('floor', '#cfeae4'), tileD: tone('floorB', '#c1e2dc'), carpA: tone('floor', '#bcd3f2'), carpB: tone('floorB', '#b0c9ec'), wood: ramp('#e0a468'),
 };
 export const grass = (x: number, y: number): number => {
   const h = hash(floor(x), floor(y)), big = floor(mod(x, 48) / 24) ? g1 : g2;

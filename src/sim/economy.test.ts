@@ -1,29 +1,10 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { alertOf, blockerOf, buy, computeFlow, costOf, countFor, createState, elementOf, gainOf, milestone, nextMilestone, visualStage } from './index.ts';
-import type { AirportDef, ElementId, GameState } from './index.ts';
+import { alertOf, blockersOf, buy, buyAll, computeFlow, costOf, countFor, createState, elementOf, gainOf, incomeOf, milestone, nextMilestone, slowestOf, visualStage } from './index.ts';
+import type { ElementId, GameState } from './index.ts';
+import { testState as state, useRoundNumbers } from './fixture.ts';
 
-// Aéroport d'essai aux nombres ronds : ces tests vérifient les règles, pas l'équilibrage.
-const TEST_AIRPORT: AirportDef = {
-  id: 'aerodrome', next: 'regional', startCash: 100, saleShare: 0.1, ticket: 10, arrivalTax: 2,
-  departures: ['checkin', 'baggage', 'gate'], arrivals: ['baggage'], goal: 1000, goalServiceLevel: 2,
-  elements: [
-    { family: 'service', id: 'checkin', startLevel: 1, baseCost: 8, growth: 1.1, capacity: 6 },
-    { family: 'service', id: 'baggage', startLevel: 1, baseCost: 12, growth: 1.15, capacity: 8 },
-    { family: 'service', id: 'gate', startLevel: 1, baseCost: 16, growth: 1.07, capacity: 12 },
-    { family: 'shop', id: 'vending', startLevel: 0, baseCost: 60, growth: 1.12, buyRate: 0.5, basket: 4 },
-    { family: 'plane', id: 'tourism', startLevel: 1, baseCost: 30, growth: 1.1, seats: 5, turnaroundSec: 30, landingFee: 15, stands: 1 },
-    { family: 'plane', id: 'turboprop', startLevel: 0, baseCost: 40, growth: 1.1, seats: 20, turnaroundSec: 60, landingFee: 40, stands: 2 },
-  ],
-};
-const real = AIRPORTS.aerodrome;
-beforeEach(() => { AIRPORTS.aerodrome = TEST_AIRPORT; });
-afterEach(() => { AIRPORTS.aerodrome = real; });
-
-const state = (levels: GameState['levels'] = {}, cash = 100): GameState => {
-  const s = createState(0);
-  return { ...s, cash, levels: { ...s.levels, ...levels } };
-};
+useRoundNumbers();
 const perMin = (s: GameState) => computeFlow(s).income * 60;
 
 test('paliers : 10, 25, 50, 100, puis tous les 100', () => {
@@ -110,8 +91,8 @@ test('countFor : 1 ou 10 tel quel, toujours 1 pour ouvrir', () => {
   expect(countFor(state({}, 0), 'checkin', 'max')).toBe(1);
 });
 
-test("'max' prend tout ce qui est payable, au centime près, et jamais plus", () => {
-  for (const id of ['checkin', 'baggage', 'gate', 'tourism'] as ElementId[]) for (const level of [1, 7, 40, 180]) {
+test("'max' sur un avion ou une boutique : tout ce qui est payable, au centime près, et jamais plus", () => {
+  for (const id of ['tourism', 'vending'] as ElementId[]) for (const level of [1, 7, 40, 180]) {
     for (let n = 2; n <= 120; n++) {
       const exact = costOf(state({ [id]: level }), id, n);
       expect(countFor(state({ [id]: level }, exact), id, 'max')).toBe(n);
@@ -119,9 +100,46 @@ test("'max' prend tout ce qui est payable, au centime près, et jamais plus", ()
     }
   }
   for (const cash of [0.01, 17, 1234.56, 1e15, 1e300]) {
-    const s = state({}, cash), n = countFor(s, 'checkin', 'max');
-    if (n > 1) expect(costOf(s, 'checkin', n)).toBeLessThanOrEqual(cash);
-    expect(costOf(s, 'checkin', n + 1)).toBeGreaterThan(cash);
+    const s = state({}, cash), n = countFor(s, 'tourism', 'max');
+    if (n > 1) expect(costOf(s, 'tourism', n)).toBeLessThanOrEqual(cash);
+    expect(costOf(s, 'tourism', n + 1)).toBeGreaterThan(cash);
+  }
+});
+
+test("'max' sur un service s'arrête quand une autre étape limite le circuit", () => {
+  const max = (levels: GameState['levels'], id: ElementId, cash = 1e9) => countFor(state(levels, cash), id, 'max');
+  // enregistrement 6 par niveau, bagages 40, porte 108, avions 30 : le niveau 5 suffit
+  expect(max({ checkin: 1, baggage: 5, gate: 9, tourism: 3 }, 'checkin')).toBe(4);
+  // palier au milieu : 24 × 6 × 2 = 288 ne suffit pas pour 320 bagages, 25 × 6 × 4 = 600 si
+  expect(max({ checkin: 5, baggage: 20, gate: 20, tourism: 25 }, 'checkin')).toBe(20);
+  // les bagages servent aussi aux arrivées, que les départs ne limitent pas : 9 × 8 = 72, 10 × 8 × 2 = 160 pour 90 places
+  expect(max({ baggage: 1, tourism: 9 }, 'baggage')).toBe(9);
+  // déjà en avance, ou à égalité avec un autre : aucun niveau ne rapporte
+  expect(max({}, 'gate')).toBe(1);
+  for (const id of ['checkin', 'gate'] as const) expect(max({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, id)).toBe(1);
+  // l'argent manque avant : tout ce qui est payable, comme ailleurs
+  const ahead = { baggage: 50, gate: 50, tourism: 50 };
+  for (const n of [2, 3, 9]) expect(max(ahead, 'checkin', costOf(state(ahead), 'checkin', n) + 0.001)).toBe(n);
+  for (const cash of [0, -1, NaN, Infinity]) expect(max(ahead, 'checkin', cash)).toBe(1);
+});
+
+test("'max' : le plus petit nombre de niveaux qui donne tout le gain possible, équipe comprise", () => {
+  let seed = 7;
+  const pick = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+  for (const airport of ['regional', 'national', 'international', 'hub', 'megahub'] as const) for (let i = 0; i < 60; i++) {
+    const { elements } = AIRPORTS[airport], about = 1 + pick(120);
+    const s = state({}, elements[0]!.baseCost * 10 ** (1 + pick(9)), {
+      airport, team: { services: pick(9), shops: pick(9), runway: pick(9) },
+      levels: Object.fromEntries(elements.map((e) => [e.id, about + pick(12)])),
+    });
+    for (const e of elements) if (e.family === 'service') {
+      const n = countFor(s, e.id, 'max');
+      let most = 1;
+      while (costOf(s, e.id, most + 1) <= s.cash) most++;
+      expect(n).toBeLessThanOrEqual(most);
+      expect(gainOf(s, e.id, n)).toBe(gainOf(s, e.id, most));
+      if (n > 1) expect(gainOf(s, e.id, n - 1)).toBeLessThan(gainOf(s, e.id, most));
+    }
   }
 });
 
@@ -141,6 +159,26 @@ test('buy refuse une quantité absurde, une caisse illisible et un élément abs
   expect(buy(state({}, 1e9), 'coffee', 1)).toBeNull();
   expect(gainOf(state(), 'coffee', 1)).toBe(0);
   expect(() => elementOf(state(), 'coffee')).toThrow();
+});
+
+test('acheter plusieurs éléments d’un coup : tous, au même prix que l’un après l’autre, ou aucun', () => {
+  const s = state({}, 1e6), one = buy(buy(s, 'checkin', 9)!, 'gate', 2)!, both = buyAll(s, [['checkin', 9], ['gate', 2]])!;
+  expect(both.cash).toBeCloseTo(one.cash, 6);
+  expect({ ...both, cash: 0 }).toEqual({ ...one, cash: 0 });
+  // de quoi payer le premier seulement : rien n'est acheté, rien n'est dépensé
+  const poor = state({}, costOf(s, 'checkin', 9)), copy = structuredClone(poor);
+  expect(buyAll(poor, [['checkin', 9], ['gate', 2]])).toBeNull();
+  expect(poor).toEqual(copy);
+});
+
+test('le calcul rapide du revenu dit exactement comme le calcul complet, partout', () => {
+  let seed = 3;
+  const pick = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+  for (const { id: airport, elements } of Object.values(AIRPORTS)) for (let i = 0; i < 200; i++) {
+    const s = state({}, 0, { airport, wings: pick(1000), team: { services: pick(50), shops: pick(50), runway: pick(50) }, levels: Object.fromEntries(elements.map((e) => [e.id, pick(4) ? pick(300) : 0])) });
+    const full = computeFlow(s).income;
+    expect(Math.abs(incomeOf(s) - full), airport).toBeLessThanOrEqual(full * 1e-12);
+  }
 });
 
 test('gainOf annonce exactement le revenu gagné après l’achat', () => {
@@ -171,13 +209,45 @@ test('ce qui retient un service : l’autre étape qui limite son circuit', () =
   const blocker = (levels: GameState['levels'], id: ElementId) => {
     const s = state(levels);
     expect(gainOf(s, id, 1)).toBe(0);
-    return blockerOf(s, computeFlow(s), id);
+    const { steps, tied } = blockersOf(s, computeFlow(s), id)!;
+    return [...steps, tied];
   };
   // enregistrement 6, bagages 8, porte 12, avions 10
-  expect(blocker({}, 'gate')).toBe('checkin');
+  expect(blocker({}, 'gate')).toEqual(['checkin', false]);
   // enregistrement 24, porte 24 : aucun des deux ne débloque seul
-  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'gate')).toBe('checkin');
-  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'checkin')).toBe('gate');
+  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'gate')).toEqual(['checkin', true]);
+  expect(blocker({ checkin: 4, baggage: 9, gate: 2, tourism: 9 }, 'checkin')).toEqual(['gate', true]);
   // les avions limitent tout, dans les deux sens
-  for (const id of ['checkin', 'baggage', 'gate'] as const) expect(blocker({ checkin: 9, baggage: 9, gate: 9 }, id)).toBe('tourism');
+  for (const id of ['checkin', 'baggage', 'gate'] as const) expect(blocker({ checkin: 9, baggage: 9, gate: 9 }, id)).toEqual(['tourism', false]);
+  // bagages 40, avions 40, enregistrement 18 : les bagages limitent les arrivées, mais ce sont les départs qui comptent d'abord
+  expect(blocker({ checkin: 3, baggage: 5, gate: 4, tourism: 4 }, 'baggage')).toEqual(['checkin', false]);
+});
+
+test('le conseil dit toujours vrai : améliorer tout ce qu’il nomme rapporte, dans chaque aéroport', () => {
+  let seed = 7, ties = 0;
+  const dice = (n: number) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  const income = (s: GameState, up: ElementId[] = []) => computeFlow({ ...s, levels: { ...s.levels, ...Object.fromEntries(up.map((id) => [id, s.levels[id]! + 1])) } }).income;
+  // débit de chaque service à chaque niveau, sans équipe
+  const airs = Object.values(AIRPORTS).map((air) => ({
+    air, services: air.elements.filter((e) => e.family === 'service').map((e) => ({
+      id: e.id, at: Array.from({ length: 160 }, (_, n) => computeFlow({ ...createState(0), airport: air.id, levels: { [e.id]: n + 1 } }).capacity[e.id]!),
+    })),
+  }));
+  for (let i = 0; i < 6000; i++) {
+    const { air, services } = airs[i % airs.length]!, team = { services: dice(4), shops: 0, runway: dice(4) };
+    // tous autour d'un même débit, pour tomber souvent sur des égalités
+    const goal = services[dice(services.length)]!.at[dice(120)]!;
+    const levels: GameState['levels'] = Object.fromEntries(air.elements.map((e) => [e.id, e.family === 'plane' ? 1 + dice(120) : 0]));
+    for (const { id, at } of services) levels[id] = Math.max(1, at.findIndex((c) => c >= goal) + 1) + (dice(5) === 0 ? 1 : 0);
+    const s: GameState = { ...createState(0), airport: air.id, levels, team }, flow = computeFlow(s), now = income(s), slowest = slowestOf(s, flow);
+    if (slowest.length > 2) ties++;
+    expect(income(s, slowest), JSON.stringify(levels)).toBeGreaterThan(now);
+    for (const e of air.elements) {
+      if (e.family !== 'service' || income(s, [e.id]) - now > 0.001) continue;
+      const { steps, tied } = blockersOf(s, flow, e.id)!;
+      expect(income(s, tied ? [...steps, e.id] : steps), `${e.id} ${JSON.stringify(levels)}`).toBeGreaterThan(now);
+    }
+  }
+  // le cas délicat, trois étapes ou plus à égalité, est bien passé par là
+  expect(ties).toBeGreaterThan(50);
 });

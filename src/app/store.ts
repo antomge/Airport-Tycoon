@@ -1,8 +1,8 @@
 /** La boucle du jeu : fait avancer les règles, enregistre, et prévient les menus. */
-import { alertOf, buy, computeFlow, countFor, createState, move, offline, tick } from '../sim/index.ts';
+import { alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, offline, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
 import type { Platform } from '../platform/types.ts';
-import { BACKUP_KEY, MAIN_KEY, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
+import { BACKUP_KEY, MAIN_KEY, VERSION, VOLUMES, decode, encode, isNewer, load, write, type SaveFile } from './save.ts';
 import type { SaveStatus, Settings, Store, View } from './types.ts';
 
 const LOOP_MS = 100;
@@ -17,14 +17,17 @@ function merge(a: OfflineReport | null, b: OfflineReport): OfflineReport {
   return {
     awaySec: a.awaySec + b.awaySec, countedSec: a.countedSec + b.countedSec, cash: a.cash + b.cash,
     pax: a.pax + b.pax, flights: a.flights + b.flights, capped: a.capped || b.capped,
+    bought: a.bought + b.bought, moves: a.moves + b.moves, wings: a.wings + b.wings, miles: a.miles + b.miles,
   };
 }
 
-export function createStore(p: Platform): Store {
-  let state: GameState = createState(p.now());
-  let settings: Settings = { lang: p.language(), reducedMotion: p.prefersReducedMotion(), eco: false };
+/** `fresh` : la partie d'un nouveau joueur, et celle qu'on retrouve après avoir tout effacé. */
+export function createStore(p: Platform, fresh: (now: number) => GameState = createState): Store {
+  let state: GameState = fresh(p.now());
+  let settings: Settings = { lang: p.language(), reducedMotion: p.prefersReducedMotion(), eco: false, ...VOLUMES };
   let qty: Qty = 1;
   let report: OfflineReport | null = null;
+  let collected = 0;
   let status: SaveStatus = 'ok';
 
   let claim: Claim | null = null;
@@ -48,8 +51,9 @@ export function createStore(p: Platform): Store {
   const current = (): View => {
     if (view) return view;
     const flow = computeFlow(state);
-    alert = alertOf(state, flow, alert);
-    return (view = { state, flow, alert, settings, qty, offline: report, save: status });
+    // le pilote s'occupe déjà des services : rien à signaler au joueur
+    alert = autoOn(state, 'build') ? null : alertOf(state, flow, alert);
+    return (view = { state, flow, alert, settings, qty, offline: report, today: p.today(), collected, save: status });
   };
   const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
   const setStatus = (next: SaveStatus) => { if (status !== next) { status = next; emit(); } };
@@ -69,17 +73,38 @@ export function createStore(p: Platform): Store {
   /** Fait avancer la partie jusqu'à maintenant. Une horloge reculée ne change que l'horodatage. */
   function advance(resumed = false) {
     const now = p.now();
-    const dt = (now - state.lastSeen) / 1000;
+    const dt = (now - state.lastSeen) / 1000, { airport, stats } = state;
     if (resumed || dt >= AWAY_SEC) {
       const r = offline(state, now);
       state = r.state;
       if (r.report.awaySec >= AWAY_SEC) report = merge(report, r.report);
     } else {
-      state = dt > 0 ? { ...tick(state, dt), lastSeen: now } : { ...state, lastSeen: now };
+      state = dt > 0 ? { ...live(state, dt), lastSeen: now } : { ...state, lastSeen: now };
+    }
+    state = refill(state);
+    // le pilote automatique a déménagé ou s'est envolé : l'alerte parlait de l'ancien aéroport, et l'étape mérite d'être enregistrée
+    if (state.airport !== airport || state.stats.takeoffs !== stats.takeoffs) {
+      alert = null;
+      if (running && !paused) void save();
     }
   }
 
-  const snapshot = (): SaveFile => ({ v: 1, savedAt: p.now(), state, settings });
+  /**
+   * Joue un coup : fait avancer la partie, applique `act`, prévient les menus. Null si le coup est refusé.
+   * Refusé aussi quand le pilote vient de déménager ou de s'envoler pendant cette avance : le joueur visait l'ancien aéroport.
+   */
+  function turn<T extends { state: GameState }>(act: (s: GameState) => T | null): T | null {
+    if (!running) return null;
+    const { airport, stats: { takeoffs } } = state;
+    advance();
+    const done = state.airport === airport && state.stats.takeoffs === takeoffs ? act(state) : null;
+    if (done) state = done.state;
+    emit();
+    return done;
+  }
+  const simple = (act: (s: GameState) => GameState | null) => turn((s) => { const state = act(s); return state && { state }; }) !== null;
+
+  const snapshot = (): SaveFile => ({ v: VERSION, savedAt: p.now(), state, settings });
 
   /** Enregistre la partie telle qu'elle est à l'appel. Ne rejette jamais. */
   function save(): Promise<void> {
@@ -164,7 +189,7 @@ export function createStore(p: Platform): Store {
         settings = file.settings;
         unsaved = false;
       } else if (!file && !keepMemory && !hasGame) {
-        state = createState(p.now());
+        state = fresh(p.now());
       }
       report = null;
       status = 'ok';
@@ -226,7 +251,7 @@ export function createStore(p: Platform): Store {
     }),
     reset: () => life(async () => {
       if (!running) return;
-      state = createState(p.now());
+      state = fresh(p.now());
       alert = null;
       report = null;
       emit();
@@ -247,22 +272,41 @@ export function createStore(p: Platform): Store {
         }
       });
     }),
-    buy(id) {
-      if (!running) return false;
-      advance();
-      const next = buy(state, id, countFor(state, id, qty));
-      if (next) state = next;
+    buy: (id) => simple((s) => buy(s, id, countFor(s, id, qty))),
+    hire: (id) => simple((s) => hire(s, id)),
+    collect() {
+      // Sans avancer d'abord : l'action que le joueur voit encore est la sienne.
+      const done = running ? collect(state) : null;
+      if (!done) return null;
+      state = done.state;
+      collected++;
       emit();
-      return next !== null;
+      return { kind: done.kind, cash: done.cash };
     },
     move() {
-      if (!running) return false;
-      advance();
-      const next = move(state);
-      if (next) { state = next; alert = null; }
-      emit();
-      if (next) void save();
-      return next !== null;
+      const done = simple((s) => { const next = move(s); if (next) alert = null; return next; });
+      if (done) void save();
+      return done;
+    },
+    takeOff() {
+      const before = state.wings, done = simple((s) => { const next = takeOff(s); if (next) alert = null; return next && refill(next); });
+      if (!done) return null;
+      void save();
+      return state.wings - before;
+    },
+    claimMission: (index) => turn((s) => claimMission(s, index))?.miles ?? null,
+    claimStar: (id) => turn((s) => claimStar(s, id))?.miles ?? null,
+    claimDaily: () => turn((s) => claimDaily(s, p.today()))?.miles ?? null,
+    useBoost(id) {
+      const done = turn((s) => useBoost(s, id));
+      return done && { cash: done.cash };
+    },
+    buyDecor: (id) => simple((s) => buyDecor(s, id)),
+    wear: (id) => simple((s) => wear(s, id)),
+    setAuto(id, on) {
+      const done = simple((s) => setAuto(s, id, on));
+      if (done) void save();
+      return done;
     },
     setQty(q) {
       qty = q;

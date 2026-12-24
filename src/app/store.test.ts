@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { countFor, createState } from '../sim/index.ts';
+import { AIRPORTS } from '../content/airports.ts';
+import { WING_UNIT } from '../content/envol.ts';
+import { alertOf, computeFlow, countFor, createState, takeOff } from '../sim/index.ts';
 import type { GameState } from '../sim/types.ts';
 import { fakePlatform, flush, lockRoom, memory } from './fake.ts';
-import { BACKUP_KEY, MAIN_KEY, decode, encode } from './save.ts';
+import { BACKUP_KEY, MAIN_KEY, VERSION, decode, encode } from './save.ts';
 import { createStore } from './store.ts';
 
 const HOUR = 3_600_000;
@@ -10,9 +12,9 @@ const T0 = 1_000_000_000;
 
 function seed(mem: ReturnType<typeof memory>, patch: Partial<GameState> = {}) {
   mem.data.set(MAIN_KEY, encode({
-    v: 1, savedAt: T0,
+    v: VERSION, savedAt: T0,
     state: { ...createState(T0), ...patch },
-    settings: { lang: 'en', reducedMotion: false, eco: true },
+    settings: { lang: 'en', reducedMotion: false, eco: true, music: 0.5, sound: 0.7 },
   }));
 }
 const saved = (mem: ReturnType<typeof memory>, key = MAIN_KEY) => decode(mem.data.get(key) ?? null)!;
@@ -29,7 +31,7 @@ async function started(patch?: Partial<GameState>, mem = memory(), room = lockRo
 describe('démarrage', () => {
   it('première partie : langue et animations de la machine, pas d’économie', async () => {
     const { store, mem } = await started();
-    expect(store.get().settings).toEqual({ lang: 'fr', reducedMotion: true, eco: false });
+    expect(store.get().settings).toEqual({ lang: 'fr', reducedMotion: true, eco: false, music: 0.5, sound: 0.7 });
     expect(store.get().save).toBe('ok');
     expect(store.get().offline).toBeNull();
     expect(saved(mem)).not.toBeNull();
@@ -129,12 +131,44 @@ describe('boucle et actions', () => {
     expect(again.store.get().flow.bottleneck).toBe('checkin');
     expect(again.store.get().alert).toBeNull();
   });
+  it('l’alerte de l’ancien aéroport ne suit pas le joueur dans son Envol', async () => {
+    const { goal, goalServiceLevel, elements } = AIRPORTS.international;
+    const from: GameState = { ...createState(T0), airport: 'international', earnedHere: goal, earnedTotal: 9 * WING_UNIT, levels: Object.fromEntries(elements.map((e) => [e.id, 40 * goalServiceLevel])) };
+    // à l'aérodrome, ce service sera un peu le plus lent : pas de quoi allumer une alerte, mais assez pour en garder une
+    const there = takeOff(from)!, flow = computeFlow(there), id = flow.bottleneck!;
+    expect([alertOf(there, flow, null), alertOf(there, flow, id)]).toEqual([null, id]);
+    const { store } = await started({ ...from, levels: { ...from.levels, [id]: goalServiceLevel } });
+    expect(store.get().alert).toBe(id);
+    expect(store.takeOff()).toBeGreaterThan(0);
+    expect(store.get().alert).toBeNull();
+  });
+  it('le jour avance avec l’horloge, pour la récompense du jour', async () => {
+    const { store, clock } = await started({}), { today } = store.get();
+    clock.t += 48 * HOUR;
+    store.buy('checkin');
+    expect(store.get().today).toBe(today + 2);
+  });
+  it('recrute un responsable et fait la petite action en cours', async () => {
+    const { store } = await started({ airport: 'regional', cash: 1e12, levels: { checkin: 9, baggage: 9, security: 9, gate: 9, carousel: 9, tourism: 9 }, event: { kind: 'vip', left: 5 } });
+    const before = store.get().state;
+    const done = store.collect()!;
+    expect(done.kind).toBe('vip');
+    expect(done.cash).toBeGreaterThan(0);
+    expect(store.get().state.cash).toBeCloseTo(before.cash + done.cash, 0);
+    expect(store.collect()).toBeNull();
+    const income = store.get().flow.income;
+    expect(store.hire('services')).toBe(true);
+    expect(store.get().state.team.services).toBe(1);
+    expect(store.get().flow.income).toBeGreaterThan(income);
+    const poor = await started({ airport: 'regional', cash: 0 });
+    expect(poor.store.hire('shops')).toBe(false);
+  });
   it('garde les réglages et l’étape de prise en main', async () => {
     const { store, mem, run } = await started();
     store.setSettings({ lang: 'en' });
     store.setTutorialStep(3);
     await run(10_000);
-    expect(saved(mem).settings).toEqual({ lang: 'en', reducedMotion: true, eco: false });
+    expect(saved(mem).settings).toEqual({ lang: 'en', reducedMotion: true, eco: false, music: 0.5, sound: 0.7 });
     expect(saved(mem).state.tutorialStep).toBe(3);
   });
 });
@@ -299,7 +333,7 @@ describe('deux onglets', () => {
     expect(a.store.get().state.tutorialStep).toBe(5);
     expect(b.store.get().save).toBe('other-tab');
   });
-  it.each([['un format plus récent', (raw: string) => raw.replace('"v":1', '"v":2')], ['un aéroport inconnu', (raw: string) => { const { data } = JSON.parse(raw); return encode({ ...data, state: { ...data.state, airport: 'national' } }); }]])('partie enregistrée avec %s : jamais écrasée, ni au départ ni en cours de jeu', async (_name, change) => {
+  it.each([['un format plus récent', (raw: string) => raw.replace(`"v":${VERSION}`, `"v":${VERSION + 1}`)], ['un aéroport inconnu', (raw: string) => { const { data } = JSON.parse(raw); return encode({ ...data, state: { ...data.state, airport: 'spatial' } }); }]])('partie enregistrée avec %s : jamais écrasée, ni au départ ni en cours de jeu', async (_name, change) => {
     const mem = memory();
     seed(mem, { cash: 42 });
     const newer = change(mem.data.get(MAIN_KEY)!);

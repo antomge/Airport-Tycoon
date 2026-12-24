@@ -1,0 +1,133 @@
+/* ---- la fenêtre des Objectifs : presque tout l'écran, toujours de la même taille ---- */
+.modal:has(> .big) { padding: calc(.5rem + var(--sat)) calc(.5rem + var(--sar)) calc(.5rem + var(--sab)) calc(.5rem + var(--sal)); }
+.card.big { height: 100%; max-width: 30rem; max-height: 41rem; }
+.card-bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .5rem; padding: .5rem 0 0; background: var(--card); }
+.card-bar h2 { padding-left: 1rem; }
+/* laisse sa place à la croix */
+.card .balance { display: flex; align-items: center; gap: .125rem; min-height: var(--tap); margin-right: 3.5rem; padding-right: .25rem; color: var(--miles-d); font-size: 1.1875rem; line-height: 1; font-weight: 800; white-space: nowrap; }
+.pages { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--navy); }
+.pages button { position: relative; display: flex; align-items: center; justify-content: center; gap: .375rem; min-height: 3.25rem; padding: .25rem; color: #dfe6f7; font-size: .8125rem; line-height: 1.2; font-weight: 700; }
+.pages button[aria-selected=true] { background: var(--miles); color: #fff; box-shadow: inset 0 calc(-1*var(--p)) 0 #b9a7f3; }
+.pages button:focus-visible { outline-color: #fff; }
+.page-ico { position: relative; flex: none; }
+.pages .dot { position: absolute; top: -.25rem; left: -.375rem; }
+/* une ombre en haut ou en bas quand la page continue */
+.big .card-body { flex: 1; display: block; padding: 0 1rem .75rem; background: linear-gradient(var(--card) 40%, #0000) 0 0 / 100% 28px no-repeat local, linear-gradient(#0000, var(--card) 60%) 0 100% / 100% 28px no-repeat local,
+    linear-gradient(rgb(34 48 77 / .18), #0000) 0 0 / 100% 10px no-repeat scroll, linear-gradient(#0000, rgb(34 48 77 / .18)) 0 100% / 100% 10px no-repeat scroll; }
+.page { animation: rise .16s ease-out; }
+.page h3 { padding: 1rem 0 .25rem; font-size: 1rem; line-height: 1.2; font-weight: 800; }
+.page .page-foot { padding: .75rem 0 .25rem; border-top: 2px solid var(--line); font-size: .8125rem; color: var(--muted); text-align: center; text-wrap: balance; }
+/* le jeu terminé à combien : une barre d'or, et ce qui compte dedans */
+.whole { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem .75rem; padding: .625rem .75rem; background: #eef2f7; }
+.card-body > .whole { align-self: start; }
+.page > .whole { margin: .75rem 0 .25rem; }
+.whole .name { font-size: 1.0625rem; font-weight: 800; }
+.whole .bar { margin-top: .25rem; background: #cfd6e1; }
+.whole .bar i { background: var(--sun); box-shadow: inset 0 -2px 0 var(--sun-d); }
+.whole ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .5rem; font-size: .75rem; line-height: 1.25; font-weight: 600; color: var(--muted); }
+.whole ul b { display: block; font-size: .9375rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.whole[data-full] { background: #fff0c2; color: var(--on-sun); }
+.whole[data-full] ul, .whole[data-full] ul b { color: inherit; }
+
+/* ---- une fiche : image, texte, et ce qu'elle rapporte ou coûte ---- */
+.item { contain: layout style; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .625rem; min-height: 5rem; padding: .625rem 0; }
+.item + .item { border-top: 2px solid var(--line); }
+.item > * { position: relative; }
+.item[data-ready]::before { content: ''; position: absolute; inset: 0 -1rem; background: var(--miles-l); }
+.item > .lit { inset: 0 -1rem; background: var(--miles); }
+.item > .cheer, .decor > .cheer { background: var(--miles-d); color: #fff; }
+.item > .cheer { left: auto; right: 0; bottom: 1.25rem; min-width: 0; }
+.item-tile { display: grid; justify-items: center; gap: .25rem; }
+.item .what { font-size: .8125rem; line-height: 1.25; font-weight: 600; text-wrap: pretty; }
+.item .name.what { font-size: .9375rem; line-height: 1.2; font-weight: 700; }
+.item .bar { margin-top: .1875rem; }
+.item .bar i, .perk-next .bar i { background: var(--miles); box-shadow: inset 0 -2px 0 var(--miles-d); }
+.tally { font-size: .75rem; line-height: 1.25; font-weight: 700; color: var(--muted); }
+.side { display: grid; justify-items: end; min-width: 3.5rem; }
+.worth { display: grid; justify-items: center; color: var(--miles-d); font-size: .9375rem; line-height: 1; font-weight: 800; }
+.claim { width: 6.5rem; min-height: 3.25rem; padding: .3125rem .25rem .5625rem; white-space: nowrap; }
+.claim b { display: block; font-size: .9375rem; line-height: 1.2; font-weight: 800; }
+.claim small { display: block; font-size: .8125rem; line-height: 1.25; font-weight: 600; }
+/* étoile dessinée au pixel, comme les coins des fenêtres */
+.stars { display: flex; justify-content: center; gap: 1px; }
+.medal { --s: 2px; flex: none; display: block; width: calc(9*var(--s)); height: calc(9*var(--s)); background: #c3ccd9;
+  clip-path: polygon(calc(4*var(--s)) 0, calc(5*var(--s)) 0, calc(5*var(--s)) calc(2*var(--s)), calc(6*var(--s)) calc(2*var(--s)), calc(6*var(--s)) calc(3*var(--s)), 100% calc(3*var(--s)), 100% calc(4*var(--s)), calc(8*var(--s)) calc(4*var(--s)), calc(8*var(--s)) calc(5*var(--s)), calc(7*var(--s)) calc(5*var(--s)), calc(7*var(--s)) calc(7*var(--s)), calc(8*var(--s)) calc(7*var(--s)), calc(8*var(--s)) 100%, calc(6*var(--s)) 100%, calc(6*var(--s)) calc(8*var(--s)), calc(5*var(--s)) calc(8*var(--s)), calc(5*var(--s)) calc(7*var(--s)), calc(4*var(--s)) calc(7*var(--s)), calc(4*var(--s)) calc(8*var(--s)), calc(3*var(--s)) calc(8*var(--s)), calc(3*var(--s)) 100%, var(--s) 100%, var(--s) calc(7*var(--s)), calc(2*var(--s)) calc(7*var(--s)), calc(2*var(--s)) calc(5*var(--s)), var(--s) calc(5*var(--s)), var(--s) calc(4*var(--s)), 0 calc(4*var(--s)), 0 calc(3*var(--s)), calc(3*var(--s)) calc(3*var(--s)), calc(3*var(--s)) calc(2*var(--s)), calc(4*var(--s)) calc(2*var(--s))); }
+.medal[data-on] { background: linear-gradient(#ffd45e 60%, #f0a92a 0); }
+
+/* ---- Boutique ---- */
+.pay { min-width: 5.5rem; padding: .25rem .5rem .5rem; }
+.pay-in { display: flex; align-items: center; justify-content: center; gap: .375rem; }
+/* un fond clair : la pièce violette se perdrait sur le bouton violet */
+.pay .ico { background: var(--miles-l); border-radius: 0; }
+.price { font-size: 1.0625rem; font-weight: 800; }
+.btn.miles[aria-disabled=true] { --face: linear-gradient(90deg, #cbd3df var(--part, 0%), var(--off) 0); --side: var(--off-d); color: var(--on-off); cursor: default; }
+.btn[data-no] { animation: shake .28s; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .625rem; padding: .25rem 0 .5rem; }
+.decor { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .375rem .5rem; padding: .5rem; background: #eef2f7; }
+.decor[data-worn] { box-shadow: inset 0 0 0 2px var(--miles); }
+.decor .btn, .worn { grid-column: 1 / -1; min-height: var(--tap); font-size: .9375rem; }
+.decor .name { font-size: .8125rem; }
+.worn { display: flex; align-items: center; justify-content: center; gap: .375rem; color: var(--miles-d); font-weight: 800; }
+.decor > .cheer { left: 50%; bottom: .75rem; margin-left: -4.5rem; width: 9rem; }
+
+/* ---- Envol ---- */
+.hint > .up::after { transform: rotate(-45deg); margin: .1875rem 0 0; }
+.hint[data-good] { color: var(--teal-d); }
+.flight { display: grid; align-content: start; gap: .5rem; padding-top: .125rem; padding-bottom: .75rem; }
+.wings-duo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; gap: .5rem; }
+.wings-duo:has(> .to-right) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.wings-side { padding: .375rem .625rem .4375rem; background: #eef2f7; }
+.wings-side small { display: block; font-size: .75rem; line-height: 1.25; font-weight: 600; color: var(--muted); }
+.wings-side b { display: block; font-size: 1.125rem; line-height: 1.2; font-weight: 800; }
+.wings-side span { display: block; font-size: .75rem; line-height: 1.25; font-weight: 600; }
+.wings-after { background: #d8f1ee; color: #0f5a56; }
+.wings-after small { color: inherit; }
+.to-right { align-self: center; width: .625rem; height: .625rem; margin: 0 .25rem 0 0; border: solid var(--teal-d); border-width: 3px 3px 0 0; transform: rotate(45deg); }
+/* la carte du pilote : elle ouvre une fenêtre, elle n'achète rien, donc aucune couleur de bouton d'achat */
+.auto-card { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 3.25rem; padding: .25rem .625rem; background: #eef2f7; text-align: left; }
+.auto-card > span:not(.ico) { flex: 1; }
+.auto-card b { display: block; font-size: .9375rem; line-height: 1.2; font-weight: 700; }
+.auto-card small { display: block; font-size: .75rem; line-height: 1.25; font-weight: 600; color: var(--muted); }
+.btn.fly { width: 100%; padding: .3125rem .75rem .5625rem; }
+.fly b { font-size: 1.0625rem; } .fly small { margin-left: .25rem; font-size: .9375rem; font-weight: 700; }
+.fly[aria-disabled=true] { --face: var(--off); --side: var(--off-d); color: var(--on-off); cursor: default; }
+.perk-next { display: grid; gap: .25rem; padding-top: .5rem; border-top: 2px solid var(--line); font-size: .875rem; line-height: 1.25; }
+.perk-next h3, .perks h3 { font-size: .75rem; line-height: 1.25; font-weight: 600; color: var(--muted); }
+.perk-next .bar i { background: var(--teal); box-shadow: inset 0 -2px 0 #178f86; }
+.perks h3 { margin-bottom: .375rem; }
+.gifts { display: grid; gap: .375rem; }
+.gifts li, .fate li { display: flex; align-items: center; gap: .5rem; font-size: .875rem; line-height: 1.25; font-weight: 600; }
+.gifts .check, .fate .check { flex: none; }
+.gifts .tag { flex: none; margin: 0; background: var(--teal-d); }
+.prize[data-tone=wings] { background: #d8f1ee; color: #0f5a56; }
+.fate { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.fate h3 { margin-bottom: .375rem; font-size: .875rem; font-weight: 800; }
+.fate ul { display: grid; gap: .375rem; }
+/* repart au début : une flèche qui revient, sans rouge ni croix */
+.again { flex: none; position: relative; width: 1.25rem; height: 1.25rem; }
+.again::before { content: ''; position: absolute; inset: .1875rem; border: 3px solid var(--muted); border-right-color: #0000; border-radius: 50%; }
+.again::after { content: ''; position: absolute; right: .0625rem; top: .125rem; border: 4px solid #0000; border-top-color: var(--muted); border-right-color: var(--muted); }
+
+@container ui (max-width: 359px) {
+  .wings-side { padding: .3125rem .4375rem .375rem; }
+  .wings-side span { letter-spacing: -.02em; }
+  .big .card-body { padding: 0 .75rem .75rem; }
+  .item { gap: .5rem; }
+  .item[data-ready]::before, .item > .lit { inset: 0 -.75rem; }
+  .claim { width: 6rem; }
+  .pages button { gap: .125rem; }
+}
+/* téléphone couché, tablette, ordinateur */
+@container ui (min-width: 640px) { .shelf { grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr)); } }
+@container ui (min-width: 900px) or ((min-width: 640px) and (max-height: 520px)) {
+  .card.big { max-width: 34rem; }
+  .flight { flex: 1; gap: .75rem; padding-top: .25rem; }
+}
+/* téléphone couché : deux colonnes, pour que tout ce qu'il faut savoir avant de partir se lise sans défiler */
+@container ui (max-height: 520px) and (min-width: 640px) {
+  .card:has(.fate, .gifts, .news, .facts, .card-body > .whole) { max-width: 40rem; }
+  .card:has(.fate, .news) > .art { display: none; }
+  .card:not(:has(.fate, .news)) > .art { height: 4.5rem; }
+  .card-body:has(> .fate, > .perks, > .news, > .facts, > .whole) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; column-gap: 1.5rem; }
+  .card-body > :is(.fate, .perks, .news, .facts, .whole) { grid-area: 1 / 2 / span 4 / 3; align-content: start; }
+}

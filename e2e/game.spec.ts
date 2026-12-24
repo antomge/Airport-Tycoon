@@ -1,33 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
-import { encode, MAIN_KEY } from '../src/app/save.ts';
-import type { AirportId } from '../src/sim/types.ts';
+import type { Page } from '@playwright/test';
+import { V1, V2 } from '../src/app/fake.ts';
+import { AIRPORTS } from '../src/content/airports.ts';
+import { WING_UNIT } from '../src/content/envol.ts';
+import { DECORS } from '../src/content/market.ts';
+import { buyButton, colors, expect, noErrors, open, problems, row, saved, spilled, stored, test, twice, watch } from './kit.ts';
 
-/** ouvre le jeu et vérifie qu'aucune erreur n'apparaît pendant tout le test */
-const problems = new WeakMap<Page, string[]>();
-test.beforeEach(({ page }) => watch(page));
-test.afterEach(({ page }) => expect(problems.get(page)).toEqual([]));
-function watch(page: Page): void {
-  const list: string[] = [];
-  problems.set(page, list);
-  page.on('console', (m) => { if (m.type() === 'error') list.push(m.text()); });
-  page.on('pageerror', (e) => list.push(e.message));
-}
-const buyButton = (page: Page, id: string) => page.locator(`[data-guide="buy-${id}"]`);
-const row = (page: Page, id: string) => page.locator(`[data-row="${id}"]`);
-async function open(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(row(page, 'checkin')).toBeVisible();
-}
-/** couleurs différentes dans la carte : 1 = écran vide */
-const colors = (page: Page) => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => {
-  const src = document.querySelector<HTMLCanvasElement>('#scene')!, c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  g.drawImage(src, 0, 0, 64, 64);
-  const d = g.getImageData(0, 0, 64, 64).data, seen = new Set<number>();
-  for (let i = 0; i < d.length; i += 4) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
-  ok(seen.size);
-})));
+noErrors();
 
 test('démarre vite, avec la carte et les menus', async ({ page }) => {
   const t0 = Date.now();
@@ -93,13 +71,6 @@ const free = (page: Page) => page.evaluate(() => {
   return { x0: wide ? nav.right : 0, x1: wide ? sheet.left : innerWidth, y0: hud.bottom + 50, y1: wide ? innerHeight : sheet.top };
 });
 
-/** place une sauvegarde avant l'ouverture */
-async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number): Promise<void> {
-  const now = Date.now(), ids = airport === 'aerodrome' ? ['checkin', 'baggage', 'gate', 'vending', 'tourism'] : ['checkin', 'baggage', 'security', 'gate', 'carousel', 'vending', 'coffee', 'press', 'tourism', 'turboprop'];
-  const raw = encode({ v: 1, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false }, state: { airport, cash, levels: Object.fromEntries(ids.map((i) => [i, level])), earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99 } });
-  await page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
-}
-
 test('déménage vers l’aéroport régional et le garde après rechargement', async ({ page }) => {
   await saved(page, 'aerodrome', 26, 400_000, 260_000);
   await open(page);
@@ -113,12 +84,219 @@ test('déménage vers l’aéroport régional et le garde après rechargement', 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('tient à l’écran avec les plus grands nombres du jeu', async ({ page }) => {
-  await saved(page, 'regional', 200, 987_654_321_000_000, 4e10);
+test('déménage du régional au national, avec son équipe', async ({ page }) => {
+  await saved(page, 'regional', 60, 1e10, 9e14, { team: { services: 3, shops: 1, runway: 2 } });
   await open(page);
-  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.hud *, .nav *, .row *')].filter((e) => !e.closest('.sr') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.className));
-  expect(cut).toEqual([]);
+  await page.locator('[data-guide="goal"]').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Déménager' }).click();
+  await page.getByRole('button', { name: 'Au travail !' }).click();
+  await expect(row(page, 'parking')).toBeVisible();
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.locator('#tab-team').click();
+  await expect(page.locator('.list')).toContainText(/Niv\.\s3/);
+});
+
+test('déménage du national à l’international, avec sa douane et ses gros-porteurs', async ({ page }) => {
+  await saved(page, 'national', 100, 1e19, 1e19);
+  await open(page);
+  await page.locator('[data-guide="goal"]').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Déménager' }).click();
+  await page.getByRole('button', { name: 'Au travail !' }).click();
+  await expect(row(page, 'customs')).toBeVisible();
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.locator('#tab-planes').click();
+  await expect(row(page, 'widebody')).toBeVisible();
+});
+
+test('l’Envol : jamais par un double toucher, et ses Ailes restent après rechargement', async ({ page }) => {
+  await saved(page, 'international', 60, 1e24, 1e24, { earnedTotal: 400 * WING_UNIT, miles: 12 });
+  await open(page);
+  await page.locator('#tab-flight').click();
+  await expect(page.locator('.wings-after')).toContainText(/20\sAiles/);
+  await twice(page, '[data-guide="fly"]');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('On s’envole');
+  await page.waitForTimeout(800);
+  await dialog.locator('[data-fly="go"]').click();
+  await expect(dialog).toContainText('C’est l’Envol');
+  await page.waitForTimeout(800);
+  await dialog.getByRole('button', { name: 'C’est reparti' }).click();
+  await expect(row(page, 'parking')).toHaveCount(0);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  // les 12 Miles restent, plus ceux des missions que l'Envol a retirées
+  const miles = await page.locator('.miles-pill b').textContent();
+  expect(Number(miles)).toBeGreaterThanOrEqual(12);
+  await page.reload();
+  await expect(row(page, 'checkin')).toBeVisible();
+  await expect(page.locator('.wings-pill b')).toHaveText('20');
+  await expect(page.locator('.miles-pill b')).toHaveText(miles!);
+});
+
+test('objectifs : cadeau du jour et étoile se prennent une seule fois, même en touchant deux fois', async ({ page }) => {
+  await saved(page, 'national', 20, 1e12, 1e12);
+  await open(page);
+  await twice(page, '.miles-pill');
+  const dialog = page.getByRole('dialog'), balance = dialog.locator('.balance b');
+  await expect(dialog).toContainText('Missions');
+  await expect(dialog.locator('[data-card^="mission-"]')).toHaveCount(3);
+  await twice(page, '[data-claim="daily"]');
+  await expect(dialog.locator('[data-claim="daily"]')).toHaveCount(0);
+  const first = Number(await balance.textContent());
+  expect(first).toBeGreaterThan(0);
+  await page.locator('#page-awards').click();
+  await dialog.locator('[data-claim="earned"]').click();
+  await expect.poll(async () => Number(await balance.textContent())).toBeGreaterThan(first);
+  const total = await balance.textContent();
+  await page.reload();
+  await expect(page.locator('.miles-pill b')).toHaveText(total!);
+  await page.locator('.miles-pill').click();
+  await expect(dialog.locator('[data-claim="daily"]')).toHaveCount(0);
+});
+
+test('boutique : une livrée achetée se porte, change la carte et reste après rechargement', async ({ page }) => {
+  await saved(page, 'international', 60, 1e24, 1e24, { miles: DECORS.coral.miles + 1 });
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.locator('.miles-pill').click();
+  await page.locator('#page-market').click();
+  const card = page.locator('[data-card="decor-coral"]');
+  await card.scrollIntoViewIfNeeded();
+  await twice(page, '[data-buy="coral"]');
+  await expect(card).toContainText('Porté');
+  await expect(page.locator('.balance b')).toHaveText('1');
+  await page.reload();
+  await page.locator('.miles-pill').click();
+  await page.locator('#page-market').click();
+  await expect(card).toContainText('Porté');
+  await page.locator('[data-wear="original"]').click();
+  await expect(page.locator('[data-card="decor-original"]')).toContainText('Porté');
+});
+
+test('boutique : garder Entrée enfoncée n’achète qu’une fois', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'il faut un clavier');
+  await saved(page, 'international', 60, 1e24, 1e24, { miles: 200 });
+  await open(page);
+  await page.locator('.miles-pill').click();
+  await page.locator('#page-market').click();
+  await page.locator('[data-buy="double"]').focus();
+  for (let i = 0; i < 6; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(220); }
+  await page.keyboard.up('Enter');
+  await expect(page.locator('.balance b')).toHaveText('180');
+});
+
+test('recrute un responsable', async ({ page }) => {
+  await saved(page, 'regional', 20, 1e15, 1000);
+  await open(page);
+  await page.locator('#tab-team').click();
+  await buyButton(page, 'services').click();
+  await expect(page.locator('.list')).toContainText(/Niv\.\s1/);
+});
+
+/** « 46,1 M$ » → 46 100 000 */
+const dollars = (text: string | null) => {
+  const [, n, unit = ''] = text!.match(/([\d\s.,]+?)\s*(k|M|Md|T)?\$/)!;
+  return Number(n!.replace(/\s/g, '').replace(',', '.')) * { '': 1, k: 1e3, M: 1e6, Md: 1e9, T: 1e12 }[unit]!;
+};
+
+test('petite action : un double toucher donne la récompense une fois, et ne traverse pas jusqu’à la carte', async ({ page }) => {
+  await saved(page, 'national', 20, 0, 1000, { event: { kind: 'vip', left: 20 } });
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  await page.locator('#tab-planes').click();
+  const act = page.locator('.act[data-action="vip"]'), gift = dollars(await act.locator('b').textContent()), { x, y, width, height } = (await act.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await page.waitForTimeout(120);
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(page.locator('.act.won')).toBeVisible();
+  const cash = dollars(await page.locator('.purse b').first().textContent());
+  expect(cash / gift).toBeGreaterThan(.99);
+  expect(cash / gift).toBeLessThan(1.5);
+  await expect(page.locator('#tab-planes')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.act')).toHaveCount(0, { timeout: 4000 });
+});
+
+test('petite action : se touche aussi sur la carte', async ({ page }) => {
+  // le car reste bien plus longtemps que dans le jeu : chercher prend du temps sur une machine lente
+  await saved(page, 'aerodrome', 26, 500, 1000, { event: { kind: 'rush', left: 100 } });
+  await open(page);
+  await expect.poll(() => colors(page)).toBeGreaterThan(30);
+  // le car s'arrête devant l'entrée : on cherche du doigt, sans toucher au bouton des menus
+  await page.addStyleTag({ content: 'button.act { visibility: hidden; }' });
+  const box = await free(page), won = page.locator('.act.won');
+  await page.waitForTimeout(3000);
+  for (let y = box.y1 - 24; y > box.y0; y -= 40) for (let x = box.x0 + 24; x < box.x1; x += 40) {
+    await page.mouse.click(x, y);
+    if (await won.count()) return;
+  }
+  await expect(won).toBeVisible();
+});
+
+test('une partie de la première version s’ouvre sans rien perdre', async ({ page }) => {
+  await stored(page, V1);
+  await open(page);
+  await expect(page.getByRole('dialog')).toContainText('Te revoilà');
+  await page.getByRole('dialog').getByRole('button').first().click();
+  await expect(row(page, 'checkin')).toContainText(/Niv\.\s32/);
+  await expect(row(page, 'gate')).toContainText(/Niv\.\s51/);
+});
+
+test('une partie de la deuxième version s’ouvre sans rien perdre, avec ses succès déjà mérités', async ({ page }) => {
+  await stored(page, V2);
+  await open(page);
+  await expect(page.getByRole('dialog')).toContainText('Te revoilà');
+  await page.getByRole('dialog').getByRole('button').first().click();
+  await expect(row(page, 'parking')).toContainText(/Niv\.\s17/);
+  await page.locator('#tab-team').click();
+  await expect(page.locator('.list')).toContainText(/Niv\.\s8/);
+  await page.locator('.miles-pill').click();
+  await page.locator('#page-awards').click();
+  await expect(page.locator('[data-claim="airports"]')).toBeVisible();
+});
+
+test('tient à l’écran avec les plus grands nombres du jeu', async ({ page }) => {
+  // objectif déjà rempli : sinon sa fenêtre s'ouvrirait en plein milieu
+  await saved(page, 'megahub', 900, 9.87e95, AIRPORTS.megahub.goal * 2, { team: { services: 40, shops: 40, runway: 40 }, earnedTotal: 9e99, wings: 987_654_321, miles: 98_765, boost: 28_000, daily: { day: 0, count: 6 } });
+  await open(page);
+  for (const tab of ['services', 'shops', 'planes', 'team']) {
+    await page.locator(`#tab-${tab}`).click();
+    for (const qty of await page.locator('.qty button').all()) {
+      await qty.click();
+      expect(await spilled(page), tab).toEqual([]);
+    }
+    expect(await spilled(page), tab).toEqual([]);
+  }
+  await page.locator('#tab-flight').click();
+  expect(await spilled(page), 'flight').toEqual([]);
+  await page.locator('.miles-pill').click();
+  for (const name of ['missions', 'awards', 'market']) {
+    await page.locator(`#page-${name}`).click();
+    await expect(page.locator(`#page-${name}`)).toHaveAttribute('aria-selected', 'true');
+    expect(await spilled(page), name).toEqual([]);
+  }
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await page.locator('#tab-services').click();
+  // le contrôle voit bien un débordement quand il y en a un
+  await page.addStyleTag({ content: '.purse b, .info .name, .buy b { font-size: 60px !important; }' });
+  expect((await spilled(page)).length).toBeGreaterThan(0);
+  await page.addStyleTag({ content: '.purse b, .info .name, .buy b { font-size: inherit !important; }' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('téléphone couché : les fenêtres de départ et de retour se lisent sans défiler', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await saved(page, 'national', 100, 1e19, 1e19, { team: { services: 9, shops: 9, runway: 9 }, wings: 50, lastSeen: Date.now() - 9 * 3_600_000 });
+  await page.goto('/');
+  const hidden = () => page.evaluate(() => { const b = document.querySelector('.card-body')!; return b.scrollHeight - b.clientHeight; }), dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Te revoilà');
+  expect(await hidden(), 'retour').toBeLessThanOrEqual(1);
+  await dialog.getByRole('button').first().click();
+  await page.locator('[data-guide="goal"]').click();
+  await expect(dialog).toContainText('En route pour');
+  expect(await hidden(), 'déménagement').toBeLessThanOrEqual(1);
+  await dialog.getByRole('button', { name: 'Déménager' }).click();
+  await expect(dialog).toContainText('Bienvenue');
+  expect(await hidden(), 'arrivée').toBeLessThanOrEqual(1);
 });
 
 test('toucher un élément de la carte montre sa fiche', async ({ page }) => {

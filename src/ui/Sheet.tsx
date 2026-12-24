@@ -1,13 +1,20 @@
 /** Le panneau des fiches : phrase d'aide, quantité par achat, puis la liste. */
 import type { RefObject } from 'preact';
+import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
+import { TEAM } from '../content/team.ts';
 import { elementOf } from '../sim/index.ts';
-import type { ElementId, Qty } from '../sim/types.ts';
+import type { ElementId, Qty, TeamId } from '../sim/types.ts';
 import { count } from './format.ts';
 import { useEnv, useShown } from './env.ts';
 import { Icon } from './parts.tsx';
-import { Row } from './Row.tsx';
-import { TAB_OF, isListTab, type ListTab, type TabId } from './tabs.ts';
+import { nextUp } from './gain.ts';
+import { tends } from './pilot.ts';
+import { Row, type Was } from './Row.tsx';
+import { TAB_OF, isListTab, isLocked, type ListTab, type TabId } from './tabs.ts';
+import { TeamRow } from './TeamRow.tsx';
+import { WING_BONUS } from '../content/envol.ts';
+import { Flight } from './Flight.tsx';
 
 export interface Picked { id: ElementId; n: number; fromMap: boolean }
 
@@ -17,42 +24,71 @@ interface SheetProps {
   list: RefObject<HTMLUListElement | null>;
   onPick(id: ElementId): void;
   onShow(id: ElementId): void;
-  onBought(id: ElementId, before: number, after: number, wasSlow: boolean): void;
+  onBought(id: ElementId, before: number, after: number, was: Was): void;
+  /** le joueur veut s'envoler : il reste à confirmer */
+  onFly(): void;
+  /** ouvre les réglages du pilote automatique */
+  onPilot(): void;
 }
 
-export function Sheet({ tab, pick, list, onPick, onShow, onBought }: SheetProps) {
-  const { airport, tr } = useEnv();
+export function Sheet({ tab, pick, list, onPick, onShow, onBought, onFly, onPilot }: SheetProps) {
+  // la quantité est lue ici pour que même une fiche au ralenti la suive aussitôt : son bouton doit annoncer ce qu'il achète
+  const { store, airport, tr } = useEnv(), { locked, tended, life } = useShown(store, (v) => ({ locked: isLocked(tab, v.state), tended: tends(v.state, tab), life: v.state.stats.takeoffs, qty: v.qty }))!;
   return (
     <section class="sheet" data-part="sheet" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-      <div class="sheet-in" key={`${airport}-${tab}`}>
+      <div class="sheet-in" key={`${life}-${airport}-${tab}`}>
         {isListTab(tab) ? (
           <>
             <div class="sheet-head">
               <h2>{tr(`tab.${tab}`)}</h2>
-              <Hint tab={tab} onShow={onShow} />
+              {tended ? <PilotHint onPilot={onPilot} /> : <Hint tab={tab} onShow={onShow} />}
               <QtyPicker />
             </div>
             <ul class="list" ref={list}>
               {AIRPORTS[airport].elements.filter((e) => TAB_OF[e.family] === tab).map((e) => (
-                <Row key={e.id} def={e} open={pick?.id === e.id} lit={pick?.id === e.id && pick.fromMap ? pick.n : 0}
-                  onPick={() => onPick(e.id)} onBought={(before, after, wasSlow) => onBought(e.id, before, after, wasSlow)} />
+                <Row key={e.id} def={e} tended={tended} open={pick?.id === e.id} lit={pick?.id === e.id && pick.fromMap ? pick.n : 0}
+                  onPick={() => onPick(e.id)} onBought={(before, after, was) => onBought(e.id, before, after, was)} />
               ))}
             </ul>
             <Stats />
           </>
-        ) : <Locked tab={tab} />}
+        ) : locked ? <Locked tab={tab} /> : tab === 'flight' ? <Flight onFly={onFly} onPilot={onPilot} /> : <Team tended={tended} onPilot={onPilot} />}
       </div>
     </section>
   );
 }
 
-/** Une phrase courte. Un goulot : la toucher y conduit. Aucun : on le dit aussi, c'est une bonne nouvelle. */
+/** Un responsable se recrute un niveau à la fois : pas de quantité à choisir. */
+function Team({ tended, onPilot }: { tended: boolean; onPilot(): void }) {
+  const { tr } = useEnv(), [open, setOpen] = useState<TeamId | null>(null);
+  return (
+    <>
+      <div class="sheet-head">
+        <h2>{tr('tab.team')}</h2>
+        {tended ? <PilotHint onPilot={onPilot} /> : <p class="hint">{tr('hint.team')}</p>}
+      </div>
+      <ul class="list">
+        {Object.values(TEAM).map(({ id }) => <TeamRow key={id} id={id} tended={tended} open={open === id} onPick={() => setOpen(open === id ? null : id)} />)}
+      </ul>
+      <Stats />
+    </>
+  );
+}
+
+/** Le pilote achète ici : le conseil du moment changerait sans arrêt. Une phrase fixe le remplace, et mène à ses réglages. */
+function PilotHint({ onPilot }: { onPilot(): void }) {
+  const { tr } = useEnv();
+  return <button type="button" class="hint auto-hint" onClick={onPilot}><Icon name="autopilot" /><span>{tr('hint.auto')}</span></button>;
+}
+
+/** Une phrase courte. Dans les services, elle dit toujours ce qui fera gagner plus, et la toucher y conduit. */
 function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
-  const { store, tr } = useEnv();
-  const { slow, home, plane } = useShown(store, ({ state, flow, alert }) => {
-    const slow = alert ?? flow.bottleneck, home = slow && TAB_OF[elementOf(state, slow).family];
-    return { slow: alert, home, plane: home === 'planes' ? slow : null };
-  })!;
+  const { store, airport, tr, shortOf } = useEnv();
+  const { slow, next, other, n, home, planes } = useShown(store, (v) => {
+    if (v.state.airport !== airport) return null;
+    const steps = nextUp(v), [next, other] = steps, last = steps.at(-1), tabOf = (id?: ElementId) => id && TAB_OF[elementOf(v.state, id).family];
+    return { slow: v.alert, next, other, n: steps.length, home: tabOf(next), planes: tabOf(last) === 'planes' };
+  }) ?? {};
   if (slow && (tab === 'services' || tab === home)) {
     return (
       <button type="button" class="hint slow-hint" onClick={() => onShow(slow)}>
@@ -61,11 +97,17 @@ function Hint({ tab, onShow }: { tab: ListTab; onShow(id: ElementId): void }) {
       </button>
     );
   }
-  // Aucun service ne rapporte tant que les avions sont pleins : on indique où aller, sans alerte.
-  if (tab === 'services' && plane) {
-    return <button type="button" class="hint" onClick={() => onShow(plane)}><i class="px ok" aria-hidden="true" /><span>{tr('hint.planesNext')}</span></button>;
+  if (tab === 'services' && next && n) {
+    const name = shortOf(next);
+    return (
+      <button type="button" class="hint next" data-guide="next" onClick={() => onShow(next)}>
+        <i class="px go" aria-hidden="true" />
+        <span>{n === 1 ? tr(planes ? 'hint.planesNext' : 'hint.next', { name })
+          : n === 2 ? (planes || !other ? tr('hint.bothPlanes', { name }) : tr('hint.both', { name, other: shortOf(other) }))
+            : tr(planes ? 'hint.allPlanes' : 'hint.all', { n: planes ? n - 1 : n })}</span>
+      </button>
+    );
   }
-  if (tab === 'services') return <p class="hint"><i class="px ok" aria-hidden="true" />{tr('hint.flowing')}</p>;
   return <p class="hint">{tr(tab === 'shops' ? 'hint.shops' : 'hint.planes')}</p>;
 }
 
@@ -102,16 +144,19 @@ function Stats() {
   );
 }
 
+/** Ce qu'on trouvera ici plus tard, et à partir d'où. */
 function Locked({ tab }: { tab: 'team' | 'flight' }) {
-  const { tr } = useEnv();
+  const { store, tr } = useEnv(), from = Object.values(AIRPORTS).find((a) => (tab === 'team' ? a.team : a.takeOff))!;
+  // après un Envol, les Ailes offrent déjà une équipe : elle travaille avant de pouvoir progresser
+  const { hired } = useShown(store, ({ state }) => ({ hired: Object.values(state.team).some((level) => level > 0) }))!;
   return (
     <div class="locked">
       <span class="tile px"><Icon name={tab} size={48} /></span>
       <div>
         <h2>{tr(`${tab}.title`)}</h2>
-        <span class="tag px"><i class="padlock" aria-hidden="true" />{tr('locked.tag')}</span>
+        <span class="tag px"><i class="padlock" aria-hidden="true" />{tr('locked.from', { name: tr(`the.${from.id}`) })}</span>
       </div>
-      <p>{tr(`${tab}.text`)}</p>
+      <p>{tab === 'team' ? tr(hired ? 'team.ready' : 'team.text') : tr('flight.text', { n: Math.round(WING_BONUS * 100) })}</p>
     </div>
   );
 }

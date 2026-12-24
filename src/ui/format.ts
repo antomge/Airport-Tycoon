@@ -78,9 +78,19 @@ export function count(n: number, lang: Lang, short = false): string {
   return unit ? digits + THIN + unit : digits;
 }
 
+/** Un petit nombre qu'on possède, Ailes ou Miles : entier jusqu'à 99 999, puis en court. */
+export const tally = (n: number, lang: Lang): string => count(Math.floor(n), lang, n >= 1e5);
+
 /** Une part de 0 à 1. N'affiche 100 % que lorsque c'est vraiment fini. */
 export const percent = (part: number, lang: Lang): string =>
   `${Math.floor(Math.min(1, Math.max(0, part)) * 100 + EPS)}${lang === 'fr' ? THIN : ''}%`;
+
+/** Un compte à rebours pour les petites places : 1 h 59, 45 min, 24 s. N'annonce jamais zéro tant qu'il reste du temps. */
+export function countdown(sec: number): string {
+  if (sec <= 60) return `${Math.ceil(sec - EPS)}${HARD}s`;
+  const min = Math.ceil(sec / 60 - EPS), h = Math.floor(min / 60), rest = min % 60;
+  return h ? `${h}${HARD}h${rest ? HARD + String(rest).padStart(2, '0') : ''}` : `${min}${HARD}min`;
+}
 
 /** 45 min, 3 h 12 min, 2 j 4 h */
 export function duration(sec: number, lang: Lang): string {

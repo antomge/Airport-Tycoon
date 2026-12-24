@@ -45,6 +45,8 @@ function once<T>(get: () => Promise<T>): () => Promise<T> {
     return kept;
   };
 }
+/** hauteur du bouton de la petite action, posé par les menus en bas de la carte, en pixels CSS */
+const BUTTON = 84;
 /** attente avant de recharger des images qui ne sont pas arrivées, en secondes */
 const RETRY = [1, 2, 4, 8];
 
@@ -72,7 +74,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
   let input: SceneInput | null = null, airport: AirportId | null = null, wanted: AirportId | null = null, map: MapArt | null = null, retry = 0;
   let renderer: Renderer | null = null, life: Life | null = null, camera: Camera | null = null;
-  let composed: SceneInput['levels'] | null = null, look = '', gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false;
+  let composed: SceneInput['levels'] | null = null, look = '', worn = '', decor: Manifest['decor'] | null = null, gliding = false, dirty = true, last = 0, handle = 0, clock = DAY * (options.hour ?? .12), dpr = 1, dead = false, asleep = false;
   let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }, pendingFocus: ElementId | null = null;
 
   const stages = (): Partial<Record<ElementId, number>> => Object.fromEntries(Object.entries(input!.levels).map(([k, v]) => [k, visualStage(v)]));
@@ -86,7 +88,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     camera?.setInsets(device(insets));
     camera?.resize(w, h, dpr);
     dirty = true;
-    if (cleared) paint(); // changer la taille efface le dessin : on le refait avant que l'écran ne l'affiche
+    if (cleared && !asleep) paint(); // changer la taille efface le dessin : on le refait avant que l'écran ne l'affiche
   }
   /** un écran d'une autre densité ne change pas la taille en pixels CSS : il faut l'écouter à part */
   let density: MediaQueryList | null = null;
@@ -109,9 +111,10 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
       renderer = null;
       airport = id;
       map = manifest.maps[id];
+      decor = manifest.decor;
       renderer = new Renderer(gl!, manifest, map, ready);
       composed = null;
-      look = '';
+      look = worn = '';
       if (first) {
         life = new Life(id, Math.random, options.money);
         life.settle(input);
@@ -132,7 +135,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
   }
 
   function focus(id: ElementId): void {
-    const r = map?.hit[id];
+    const r = map?.hit[id]?.[0];
     if (!r || !camera) { pendingFocus = id; return; }
     camera.lookAt(r.x + r.w / 2, r.y + r.h / 2, !input?.reducedMotion);
     dirty = true;
@@ -143,8 +146,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     if (!camera || !map) return null;
     const x = camera.x + px / camera.scale, y = camera.y + py / camera.scale;
     let best: ElementId | null = null, score = Infinity;
-    for (const [id, r] of Object.entries(map.hit) as [ElementId, Rect][]) {
-      if (input?.levels[id] === undefined) continue;
+    for (const [id, boxes] of Object.entries(map.hit) as [ElementId, Rect[]][]) for (const r of input?.levels[id] === undefined ? [] : boxes) {
       const dx = Math.max(r.x - x, 0, x - r.x - r.w), dy = Math.max(r.y - y, 0, y - r.y - r.h), out = Math.hypot(dx, dy);
       if (out > 14 * dpr / camera.scale) continue;
       const s = out * 40 + Math.hypot(x - r.x - r.w / 2, y - r.y - r.h / 2);
@@ -153,8 +155,15 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     return best;
   }
 
+  /** la petite action est-elle sous le doigt ? Zone d'au moins 44 px CSS, même quand l'objet est petit. */
+  function eventAt(px: number, py: number): boolean {
+    if (!camera || !life) return false;
+    const x = camera.x + px / camera.scale, y = camera.y + py / camera.scale, min = 44 * dpr / camera.scale;
+    return life.hotspots().some((r) => Math.abs(x - r.x - r.w / 2) <= Math.max(min, r.w) / 2 && Math.abs(y - r.y - r.h / 2) <= Math.max(min, r.h) / 2);
+  }
+
   function tick(now: number): void {
-    if (dead) return;
+    if (dead || asleep) return;
     handle = requestAnimationFrame(tick);
     if (!renderer || !life || !camera || !input || gl!.isContextLost()) return;
     const gap = (now - last) / 1000;
@@ -176,6 +185,10 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
       if (key !== look) { renderer.compose(next); look = key; }
       composed = input.levels;
     }
+    const { livery, style } = input, wear = `${livery} ${style}`;
+    if (decor && wear !== worn) { renderer.dress([...decor.livery[livery], ...decor.style[style]]); worn = wear; }
+    const view = camera.visible();
+    life.view = { ...view, h: Math.max(0, view.h - BUTTON * dpr / camera.scale) };
     renderer.frame({ x: camera.x, y: camera.y, scale: camera.scale, ambience: ambienceAt(clock) }, (out) => life!.draw(out));
     dirty = false;
   }
@@ -214,6 +227,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     camera?.pinchEnd();
     if (e.timeStamp - f.t > 90) camera?.hold(); // doigt immobile avant de lâcher : pas d'élan
     if (e.type !== 'pointerup' || fingers.size || travel > 7 * dpr) return;
+    if (eventAt(f.x, f.y)) return options.onEvent();
     const id = elementAt(f.x, f.y);
     if (id) options.onTap(id);
   };
@@ -244,12 +258,23 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
   return {
     update(next) {
-      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.alert !== input.alert;
+      dirty ||= !input || next.levels !== input.levels || next.reducedMotion !== input.reducedMotion || next.alert !== input.alert || next.livery !== input.livery || next.style !== input.style || next.event?.kind !== input.event?.kind;
       input = next;
       if (next.airport !== wanted) void enter(next.airport);
     },
     focus,
     setInsets(next) { insets = next; camera?.setInsets(device(next)); dirty = true; },
+    sleep(on) {
+      if (dead || on === asleep) return;
+      asleep = on;
+      cancelAnimationFrame(handle);
+      fingers.clear(); // un geste commencé avant n'a plus de sens après
+      if (on) return;
+      last = performance.now(); // le temps passé endormi ne compte pas
+      dirty = true;
+      paint();
+      handle = requestAnimationFrame(tick);
+    },
     destroy() {
       dead = true;
       cancelAnimationFrame(handle);

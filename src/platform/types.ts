@@ -8,6 +8,8 @@ export interface KeyValue {
 export interface Platform {
   storage: KeyValue;
   now(): number;
+  /** jour local, compté en jours entiers : change à minuit chez le joueur */
+  today(): number;
   language(): 'fr' | 'en';
   prefersReducedMotion(): boolean;
   /** appelle `fn` tout de suite si le jeu est déjà caché */
