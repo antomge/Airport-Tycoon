@@ -413,6 +413,23 @@ describe('une note de l’ancienne version', () => {
 });
 
 describe('dire ce qui s’est passé', () => {
+  test.each(['here', 'there'] as const)('pendant qu’on lit la question, l’autre appareil envoie son progrès : garder %s ne la repose pas', async (side) => {
+    const w = world(), a = await device(w, w.ana, { state: RICH });
+    await a.play(4);
+    await a.cloud.signIn();
+    const b = await device(w, w.ana, { state: { ...RICH, born: 22 } });
+    await b.cloud.signIn();
+    expect(b.status()).toBe('choose');
+    await a.run(30_000);
+    await a.cloud.sync();
+    const { playedSec } = w.game(w.ana)!;
+    expect(await b.cloud.choose(side)).toBe(true);
+    expect(b.cloud.get()).toMatchObject({ status: 'safe', there: null });
+    expect(b.tourism()).toBe(side === 'here' ? 1 : 5);
+    // et c'est bien la version la plus avancée qui arrive
+    if (side === 'there') expect(b.store.get().state.playedSec).toBeGreaterThanOrEqual(playedSec);
+  });
+
   test('reconnecté sans que l’échange passe : la date du dernier envoi reste affichée', async () => {
     const w = world(), a = await device(w, w.ana, { state: RICH });
     await a.cloud.signIn();

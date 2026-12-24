@@ -349,14 +349,15 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
           await round();
           return (view.status as CloudStatus) !== 'choose';
         }
-        const fresh = there.id === 'new', s = await connect();
-        if (!fresh && (await s.read())?.rev !== question?.rev) return await round() && (view.status as CloudStatus) === 'safe';
-        const file = await store.peek(), state = fresh ? createState(p.now()) : there.file.state;
+        const fresh = there.id === 'new', s = await connect(), remote = fresh ? null : await s.read(), now = remote && readable(remote);
+        // on a encore joué ailleurs : on repose la question. Si l'autre appareil est seulement resté ouvert, sa version du moment convient.
+        if (!fresh && !(now && matches(next, now.file.state))) return await round() && (view.status as CloudStatus) === 'safe';
+        const file = await store.peek(), state = now?.file.state ?? createState(p.now());
         // celle d'un autre compte ne part pas dans celui-ci : elle attend sur l'appareil, à son nom
         if (foreign) await setAside(file, link.owner);
         else if (!await s.shelve(encode(file), p.device())) await setAside(file, link.user);
         if (!await store.adopt(state)) return false;
-        await keep({ ...next, ...versionOf(state), swap: false, at: p.now() });
+        await keep({ ...next, ...versionOf(state), rev: remote?.rev ?? 0, swap: false, at: p.now() });
         show({ status: fresh ? 'busy' : 'safe', at: p.now(), there: null });
         if (fresh) await round();
         return true;
