@@ -7,6 +7,8 @@ import type { KeyValue } from './types.ts';
 /** voir android/app/src/main/java/com/pockettarmac/game/GooglePlugin.java */
 interface Google { signIn(o: { client: string; nonce: string }): Promise<{ token: string | null; why?: string }> }
 const Google = registerPlugin<Google>('Google');
+/** voir OpeningPlugin.java, à côté */
+const Opening = registerPlugin<{ done(): Promise<void> }>('Opening');
 
 /** Rangé par Android avec l'application : la mémoire d'une page, elle, peut disparaître quand le téléphone manque de place. */
 export const storage: KeyValue = {
@@ -22,6 +24,9 @@ export async function google(client: string, nonce: string): Promise<string | nu
   if (!token) console.warn('Connexion interrompue :', why);
   return token;
 }
+
+/** Le jeu est prêt : l'icône d'ouverture peut s'effacer, une fois l'image vraiment à l'écran. */
+export const opened = (): void => { requestAnimationFrame(() => requestAnimationFrame(() => void Opening.done().catch(() => {}))); };
 
 /** Le bouton retour : ferme la fenêtre ouverte, si elle se ferme. Sans fenêtre, le jeu passe derrière et reste ouvert. */
 export function onBack(): void {

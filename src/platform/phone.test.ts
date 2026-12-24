@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const app = vi.hoisted(() => ({ back: () => {}, minimized: 0, data: new Map<string, string>(), reply: { token: null } as { token: string | null; why?: string }, asked: [] as unknown[] }));
+const app = vi.hoisted(() => ({ back: () => {}, minimized: 0, data: new Map<string, string>(), reply: { token: null } as { token: string | null; why?: string }, asked: [] as unknown[], opened: 0 }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: async (_: string, fn: () => void) => { app.back = fn; }, minimizeApp: async () => { app.minimized++; } } }));
 vi.mock('@capacitor/preferences', () => ({ Preferences: {
   get: async ({ key }: { key: string }) => ({ value: app.data.get(key) ?? null }),
   set: async ({ key, value }: { key: string; value: string }) => { app.data.set(key, value); },
   remove: async ({ key }: { key: string }) => { app.data.delete(key); },
 } }));
-vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({ signIn: async (o: unknown) => { app.asked.push(o); return app.reply; } }) }));
-const { google, onBack, storage } = await import('./phone.ts');
+vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({ done: async () => { app.opened++; }, signIn: async (o: unknown) => { app.asked.push(o); return app.reply; } }) }));
+const { google, onBack, opened, storage } = await import('./phone.ts');
 const { webPlatform } = await import('./web.ts');
 
 beforeEach(() => { document.body.innerHTML = ''; app.data.clear(); app.minimized = 0; app.asked = []; });
@@ -40,6 +40,12 @@ test('la partie est rangée par le téléphone, pas par la page', async () => {
   await mine.remove('airport-tycoon:save');
   expect(await mine.get('airport-tycoon:save')).toBeNull();
   expect(localStorage.length).toBe(0);
+});
+
+test('l’icône d’ouverture s’efface une fois l’image à l’écran, pas avant', async () => {
+  opened();
+  expect(app.opened).toBe(0);
+  await expect.poll(() => app.opened).toBe(1);
 });
 
 test('Google : le jeton, ou rien et la raison dans la console', async () => {

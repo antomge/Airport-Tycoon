@@ -71,7 +71,7 @@ const note = document.createElement('p');
 note.className = 'no-scene';
 note.hidden = true;
 canvas.after(note);
-const ready = (ok: boolean) => { note.hidden = ok; canvas.hidden = !ok; };
+const ready = (ok: boolean) => { note.hidden = ok; canvas.hidden = !ok; phone?.opened(); };
 
 function show(): void {
   const { state, flow, alert, collected, settings } = store.get();

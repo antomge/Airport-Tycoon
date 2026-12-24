@@ -1,17 +1,15 @@
 /** Fabrique l'application Android d'essai : « npm run android », puis sortie/Pocket Tarmac.apk. */
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import path from 'node:path';
 import { androidIcon } from '../art/app-icon.ts';
+import { SDK } from './sdk.ts';
 
 const ROOT = path.join(import.meta.dirname, '..'), ANDROID = path.join(ROOT, 'android');
-/** les outils d'Android : là où on les a installés, ou là où ANDROID_HOME le dit */
-export const SDK = process.env.ANDROID_HOME ?? path.join(homedir(), 'Android', 'Sdk');
 
 function run(file: string, args: string[], cwd = ROOT): void {
   // un .bat ne se lance que par l'interpréteur de Windows ; tous les arguments sont écrits ici
-  const { status, error } = spawnSync(file, args, { cwd, stdio: 'inherit', shell: file.endsWith('.bat') });
+  const { status, error } = file.endsWith('.bat') ? spawnSync(`"${file}" ${args.join(' ')}`, { cwd, stdio: 'inherit', shell: true }) : spawnSync(file, args, { cwd, stdio: 'inherit' });
   if (error || status !== 0) { console.error(`${path.basename(file)} a échoué`, error ?? ''); process.exit(1); }
 }
 

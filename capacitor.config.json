@@ -4,6 +4,7 @@
   "webDir": "dist",
   "backgroundColor": "#2b3553",
   "zoomEnabled": false,
+  "loggingBehavior": "none",
   "android": { "minWebViewVersion": 117 },
   "plugins": {
     "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" }
