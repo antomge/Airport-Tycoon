@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { memory, V3 } from '../app/fake.ts';
 import { decode, encode } from '../app/save.ts';
 import { fakeAccounts } from './fake.ts';
 import { fakeSupabase } from './fake-supabase.ts';
+import { PROJECT } from './project.ts';
 import { SESSION_KEY, supabaseServer } from './supabase.ts';
 
 const URL_ = 'https://projet.example', KEY = 'cle-publique', HOME = 'https://jeu.example/?compte';
@@ -112,4 +114,9 @@ test('la base refuse ou tombe en panne : l’appel rejette au lieu d’inventer 
   await s.player();
   b.accounts.all.clear();
   await expect(s.shelve(file(1), 'PC')).rejects.toThrow('409');
+});
+
+test('en ligne, le navigateur laisse le jeu joindre son projet, et aucun autre serveur', () => {
+  const rules = readFileSync('public/_headers', 'utf8');
+  expect(rules.match(/connect-src ([^;]+)/)![1]).toBe(`'self' ${PROJECT.url}`);
 });

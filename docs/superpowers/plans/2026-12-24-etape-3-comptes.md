@@ -95,8 +95,9 @@ Store.peek(): SaveFile;  Store.adopt(f: SaveFile): Promise<void>
 
 ### Task 5: Assemblage (coordinateur)
 
-- [ ] Migration posée sur le vrai projet ; essai avec deux navigateurs séparés.
-- [ ] Adresse d'essai en https chez Cloudflare (Workers, fichiers statiques, reliée au dépôt), jouable au téléphone, avec le vrai bouton Google. Rien à changer sur le domaine personnel.
+- [x] Migration posée sur le vrai projet par le joueur, première vraie connexion Google réussie sur son PC (24/12/2026).
+- [ ] Adresse d'essai en https chez Cloudflare (Workers, fichiers statiques, reliée au dépôt), jouable au téléphone, avec le vrai bouton Google. Rien à changer sur le domaine personnel. Le dépôt est prêt (`wrangler.jsonc`, `.node-version`, `public/_headers`) et essayé avec le serveur local de Cloudflare ; il reste à le relier, sur `main`, une fois l'étape fusionnée.
+- Connu : une page restée ouverte pendant une mise en ligne ne trouve plus les images pas encore chargées, jusqu'au prochain rechargement. À traiter si le jeu sort un jour sur le web ; les versions des boutiques embarquent leurs images.
 - [ ] Tests navigateur avec un faux serveur ; copie neuve ; relecture par un agent neuf, avec la sécurité de la base au centre.
 
 ### Plus tard dans l'étape 3

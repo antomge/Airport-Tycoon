@@ -6,7 +6,7 @@ import { fakeSupabase } from '../src/cloud/fake-supabase.ts';
 import { buyButton, expect, noErrors, open, row, saved, test } from './kit.ts';
 
 // une coupure voulue s'écrit dans la console du navigateur : ce n'est pas un défaut du jeu
-noErrors(/ERR_INTERNET_DISCONNECTED/);
+noErrors(/ERR_INTERNET_DISCONNECTED|example\.org/);
 
 function online() {
   const accounts = fakeAccounts(), me = accounts.join('ana.martin@example.com'), base = fakeSupabase(accounts, { key: PROJECT.key });
@@ -89,6 +89,14 @@ test('compte : protéger sa partie, la retrouver sur un autre appareil, puis cho
   await expect(dialog(page).locator('[data-kept]')).toHaveCount(1);
   await shot(page, '5-ecartees');
   await other.close();
+});
+
+test('le navigateur applique au jeu les règles de sécurité de la mise en ligne', async ({ page }) => {
+  const rules = (await page.goto('/'))!.headers();
+  expect(rules['content-security-policy']).toContain("default-src 'none'");
+  expect(rules['content-security-policy']).toContain("frame-ancestors 'none'");
+  // une adresse étrangère est refusée par le navigateur lui-même
+  expect(await page.evaluate(() => new Promise((done) => { addEventListener('securitypolicyviolation', (e) => done(e.effectiveDirective)); fetch('https://example.org/').catch(() => {}); }))).toBe('connect-src');
 });
 
 test('compte : refuser sur la page de Google ramène au jeu, avec une phrase', async ({ page }) => {

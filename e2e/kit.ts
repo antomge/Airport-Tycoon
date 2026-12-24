@@ -15,6 +15,9 @@ export function watch(page: Page): void {
   page.on('pageerror', (e) => list.push(e.message));
 }
 export const buyButton = (page: Page, id: string) => page.locator(`[data-guide="buy-${id}"]`);
+/** change l'aspect de la page comme le ferait un script : une balise `style` ajoutée serait refusée par les règles de sécurité du jeu */
+export const restyle = (page: Page, css: string) =>
+  page.evaluate((text) => { const sheet = new CSSStyleSheet(); sheet.replaceSync(text); document.adoptedStyleSheets.push(sheet); }, css);
 export const row = (page: Page, id: string) => page.locator(`[data-row="${id}"]`);
 export async function open(page: Page): Promise<void> {
   await page.goto('/');

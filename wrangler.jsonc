@@ -1,0 +1,6 @@
+// La mise en ligne chez Cloudflare : le dossier construit, servi tel quel, sans programme côté serveur.
+{
+  "name": "airport-tycoon",
+  "compatibility_date": "2026-12-24",
+  "assets": { "directory": "./dist" }
+}
