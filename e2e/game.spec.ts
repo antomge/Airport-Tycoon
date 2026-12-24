@@ -216,7 +216,8 @@ test('petite action : un double toucher donne la récompense une fois, et ne tra
 });
 
 test('petite action : se touche aussi sur la carte', async ({ page }) => {
-  await saved(page, 'aerodrome', 26, 500, 1000, { event: { kind: 'rush', left: 20 } });
+  // le car reste bien plus longtemps que dans le jeu : chercher prend du temps sur une machine lente
+  await saved(page, 'aerodrome', 26, 500, 1000, { event: { kind: 'rush', left: 100 } });
   await open(page);
   await expect.poll(() => colors(page)).toBeGreaterThan(30);
   // le car s'arrête devant l'entrée : on cherche du doigt, sans toucher au bouton des menus

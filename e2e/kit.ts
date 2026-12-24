@@ -45,12 +45,25 @@ export async function saved(page: Page, airport: AirportId, level: number, cash:
 export const stored = (page: Page, raw: string) =>
   page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
 
-/** deux touchers rapprochés au même endroit, comme un doigt pressé */
+/**
+ * Deux touchers rapprochés au même endroit, comme un doigt pressé.
+ * On vise une fois la fenêtre posée, et on n'attend pas la page entre les deux : sinon, sur une machine lente, le second arrive une demi-seconde après.
+ */
 export async function twice(page: Page, selector: string): Promise<void> {
-  const { x, y, width, height } = (await page.locator(selector).boundingBox())!;
-  await page.mouse.click(x + width / 2, y + height / 2);
-  await page.waitForTimeout(90);
-  await page.mouse.click(x + width / 2, y + height / 2);
+  const target = page.locator(selector);
+  await target.click({ trial: true });
+  const { x, y, width, height } = (await target.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page), sent: Promise<unknown>[] = [];
+  const send = (type: 'mouseMoved' | 'mousePressed' | 'mouseReleased') =>
+    sent.push(cdp.send('Input.dispatchMouseEvent', { type, x: x + width / 2, y: y + height / 2, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }));
+  for (const wait of [90, 0]) {
+    send('mouseMoved');
+    send('mousePressed');
+    send('mouseReleased');
+    await new Promise((ok) => setTimeout(ok, wait));
+  }
+  await Promise.all(sent);
+  await cdp.detach();
 }
 
 /** textes dessinés hors de leur bouton, de leur fiche ou de leur pastille */

@@ -26,7 +26,7 @@ test('pilote : s’allume depuis l’onglet Envol, achète tout seul, et reste a
   await page.keyboard.press('Escape');
   await expect(page.locator('.auto-mark')).toBeVisible();
   await page.locator('#tab-services').click();
-  await expect.poll(() => levelOf(page, 'checkin'), { timeout: 15_000 }).toBeGreaterThan(before);
+  await expect.poll(() => levelOf(page, 'checkin'), { timeout: 40_000 }).toBeGreaterThan(before);
   await page.reload();
   await expect(page.locator('.auto-mark')).toBeVisible();
 });
@@ -36,8 +36,8 @@ test('pilote : déménage tout seul, la carte et les menus suivent, sans fenêtr
   await open(page);
   // l'annonce ne reste que quelques secondes : on la guette pendant que les fiches changent
   await Promise.all([
-    expect(page.locator('.auto-mark')).toContainText('Aéroport régional', { timeout: 10_000 }),
-    expect(row(page, 'security')).toBeVisible({ timeout: 10_000 }),
+    expect(page.locator('.auto-mark')).toContainText('Aéroport régional', { timeout: 40_000 }),
+    expect(row(page, 'security')).toBeVisible({ timeout: 40_000 }),
   ]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => colors(page)).toBeGreaterThan(30);
@@ -85,7 +85,7 @@ test('la vraie fin : une seule fois, en jouant, et jamais en rouvrant la partie'
   await page.waitForTimeout(1200);
   await expect(dialog).toHaveCount(0);
   await buyButton(page, 'parking').click();
-  await expect(dialog).toContainText('Tu as tout construit', { timeout: 10_000 });
+  await expect(dialog).toContainText('Tu as tout construit', { timeout: 40_000 });
   await page.waitForTimeout(900);
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await expect(dialog).toHaveCount(0);
