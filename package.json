@@ -13,6 +13,7 @@
     "desktop": "npm run build && electron ."
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
