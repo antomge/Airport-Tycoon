@@ -1,9 +1,11 @@
-// Version PC (essai). Sert le dossier dist par une adresse app:// : pas de serveur, sauvegarde locale conservée.
+// Version PC. Sert le dossier dist par une adresse app:// : pas de serveur, sauvegarde locale conservée.
 const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const DIST = path.join(__dirname, '..', 'dist');
+// Le dossier des parties ne dépend pas du nom affiché : si le nom change un jour, les parties restent. Un essai peut en choisir un autre.
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'airport-tycoon'));
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 /** @type {BrowserWindow | null} */

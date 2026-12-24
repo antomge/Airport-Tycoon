@@ -22,6 +22,8 @@ Il faut [Node.js](https://nodejs.org) 26 ou plus récent.
 | `npm run dev` | ouvre le jeu en mode développement |
 | `npm run build` | vérifie le code et prépare la version à distribuer dans `dist/` |
 | `npm run desktop` | essaie la version PC (Electron) |
+| `npm run windows` | fabrique le programme Windows dans `sortie/` |
+| `npm run windows:check` | joue tout seul à ce programme, dans un dossier de parties à part |
 | `npm test` | vérifie les règles, la sauvegarde, les images et les menus |
 | `npm run e2e` | joue tout seul dans un vrai navigateur, après `npm run build` |
 
