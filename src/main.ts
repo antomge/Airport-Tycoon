@@ -26,6 +26,12 @@ const here = new URL(location.href), back = here.searchParams.has('compte'), cod
 if (back) history.replaceState(null, '', here.pathname);
 const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || here.protocol === 'app:' ? null
   : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code }));
+let trouble: string | null = null;
+cloud?.subscribe(() => {
+  const now = cloud.get().trouble;
+  if (now && now !== trouble) console.warn('Compte en attente :', now);
+  trouble = now;
+});
 void cloud?.start(back ? code ? 'code' : 'refused' : undefined);
 
 let scene: SceneHandle | null = null;

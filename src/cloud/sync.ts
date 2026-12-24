@@ -63,6 +63,8 @@ export interface CloudView {
   from: string | null;
   /** on a déjà proposé au joueur de protéger sa partie : une fois suffit */
   asked: boolean;
+  /** pourquoi le dernier échange n'a pas abouti : pour la console, pas pour le joueur */
+  trouble: string | null;
 }
 export interface Cloud {
   get(): CloudView;
@@ -86,7 +88,7 @@ export interface Cloud {
 const isLink = (x: unknown): x is Link => typeof x === 'object' && x !== null && typeof (x as Link).user === 'string';
 
 export function createCloud(p: Platform, store: Store, open: () => Promise<Server>, uuid = () => crypto.randomUUID() as string): Cloud {
-  let view: CloudView = { status: 'off', player: null, at: null, there: null, foreign: false, news: null, from: null, asked: false };
+  let view: CloudView = { status: 'off', player: null, at: null, there: null, foreign: false, news: null, from: null, asked: false, trouble: null };
   const listeners = new Set<() => void>();
   const show = (next: Partial<CloudView>) => { view = { ...view, ...next }; for (const fn of [...listeners]) fn(); };
 
@@ -113,7 +115,8 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
   async function readLink(): Promise<Link | null> {
     try {
       const link: unknown = JSON.parse(await p.storage.get(LINK_KEY) ?? 'null');
-      return isLink(link) ? { ...{ game: 0, acts: 0, lastAct: 0, owner: null }, ...link } : null;
+      // les premiers essais gardaient un simple texte dans `stamp` : le renvoyer tel quel échouerait à chaque fois
+      return isLink(link) ? { ...{ game: 0, acts: 0, lastAct: 0, owner: null }, ...link, stamp: typeof link.stamp?.id === 'string' ? link.stamp : null } : null;
     } catch (e) {
       if (e instanceof SyntaxError) return null;
       throw e;
@@ -236,12 +239,12 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
       const next = await exchange();
       failures = 0;
       due = p.now() + SEND_MS;
-      show(next);
+      show({ ...next, trouble: null });
       return true;
-    } catch {
+    } catch (e) {
       due = p.now() + Math.min(SEND_MS, RETRY_MS * 2 ** failures++);
       // une question déjà posée reste posée
-      if (view.status !== 'choose') show({ status: 'waiting' });
+      show({ trouble: String(e), ...(view.status !== 'choose' && { status: 'waiting' }) });
       return false;
     }
   }
@@ -262,8 +265,9 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
       const player = await (await connect()).player();
       if (!player) return show({ status: 'out', news: back ? 'failed' : null });
       await p.storage.remove(LEAVING_KEY);
-      await keep(meet(await readLink(), player));
-      show({ status: 'busy', player, news: null });
+      const link = meet(await readLink(), player);
+      await keep(link);
+      show({ status: 'busy', player, at: link.at, news: null });
     } catch {
       return show({ status: 'out', news: 'failed' });
     }

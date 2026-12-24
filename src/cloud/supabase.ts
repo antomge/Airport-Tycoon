@@ -59,8 +59,8 @@ export function supabaseServer({ url, key, storage, home, code, go = (to) => loc
       keepalive: true,
       headers: { apikey: key, Authorization: `Bearer ${now.access_token}`, 'Content-Type': 'application/json' },
     });
-    if (!answer.ok) throw new Error(`${name} : ${answer.status}`);
     const text = await answer.text();
+    if (!answer.ok) throw new Error(`${name} : ${answer.status} ${text.slice(0, 300)}`);
     return (text ? JSON.parse(text) : null) as T;
   }
   const put = (name: string) => (save: string, base: number, device: string, stamp: string) =>

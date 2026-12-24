@@ -9,7 +9,7 @@ export interface DemoCloud extends Cloud {
   answer: { ok: boolean; list: Kept[] | null; wait: Promise<void> | null };
 }
 export function demoCloud(first: Partial<CloudView> = {}): DemoCloud {
-  let view: CloudView = { status: 'out', player: null, at: null, there: null, foreign: false, news: null, from: null, asked: true, ...first };
+  let view: CloudView = { status: 'out', player: null, at: null, there: null, foreign: false, news: null, from: null, asked: true, trouble: null, ...first };
   const fns = new Set<() => void>(), asked: string[] = [], answer: DemoCloud['answer'] = { ok: true, list: [], wait: null };
   const show = (next: Partial<CloudView>) => { view = { ...view, ...next }; for (const fn of [...fns]) fn(); };
   const did = async (what: string) => { asked.push(what); await answer.wait; return answer.ok; };

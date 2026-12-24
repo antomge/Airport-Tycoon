@@ -398,7 +398,32 @@ describe('deux appareils ouverts en même temps', () => {
   });
 });
 
+describe('une note de l’ancienne version', () => {
+  test.each([['jamais échangé', { rev: 0, at: null }], ['déjà échangé', { rev: 1, at: T0 }]])('%s, un envoi en suspens : l’échange repart', async (_, seen) => {
+    const w = world(), a = await device(w, w.ana, { state: RICH });
+    if (seen.rev) await a.cloud.signIn();
+    await a.stop();
+    a.mem.data.set(LINK_KEY, JSON.stringify({ user: w.ana.id, on: true, dirty: true, earned: 0, swap: false, stamp: '00000000-0000-4000-8000-000000000001', ...seen }));
+    const again = await device(w, w.ana, { mem: a.mem });
+    expect(again.cloud.get()).toMatchObject({ status: 'safe', trouble: null });
+    await again.play(1);
+    await again.cloud.sync();
+    expect(w.game(w.ana)!.levels['tourism']).toBe(2);
+  });
+});
+
 describe('dire ce qui s’est passé', () => {
+  test('reconnecté sans que l’échange passe : la date du dernier envoi reste affichée', async () => {
+    const w = world(), a = await device(w, w.ana, { state: RICH });
+    await a.cloud.signIn();
+    const { at } = a.cloud.get();
+    await a.cloud.signOut();
+    a.net.down = true;
+    await a.as(w.ana);
+    expect(at).not.toBeNull();
+    expect(a.cloud.get()).toMatchObject({ status: 'waiting', at });
+  });
+
   test('« Garder » sur cet appareil sans réseau : le choix est pris, et part plus tard', async () => {
     const w = world(), a = await device(w, w.ana, { state: RICH });
     await a.play(4);

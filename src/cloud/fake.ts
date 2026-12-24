@@ -33,6 +33,8 @@ export function fakeAccounts(now: () => number = Date.now) {
       return answer;
     }
     const put = (swap: boolean) => (save: string, base: number, name: string, stamp: string) => call<Written>((a) => {
+      // un paramètre absent n'est pas envoyé, et Supabase ne trouve alors aucune fonction de ce nom
+      if ([save, base, name, stamp].includes(undefined as never)) throw new Error('404 PGRST202');
       if (a?.remote?.stamp === stamp) return { ok: true, rev: a.remote.rev };
       const why = refusal(save), rev = a?.remote?.rev ?? 0;
       if (why) return { ok: false, why };
