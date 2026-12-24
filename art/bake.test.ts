@@ -59,7 +59,7 @@ describe.each(Object.keys(AIRPORTS) as AirportId[])('%s', (id) => {
 
 describe('les icônes', () => {
   const icons = iconFiles();
-  const wanted = [...new Set(Object.values(AIRPORTS).flatMap((a) => a.elements.map((e) => e.id))), 'coin', 'wing', 'pax', 'services', 'shops', 'planes', 'team', 'flight', 'settings', 'lock', 'alert', 'team-services', 'team-shops', 'team-runway', 'event-vip', 'event-rush', 'event-bag', 'miles', 'missions', 'awards', 'market', 'star', 'star-empty', 'boost-double', 'boost-warp', 'boost-vip', 'gift', 'autopilot', 'auto-build', 'auto-grow', 'auto-chores', 'auto-move', 'auto-fly', 'music', 'sound', 'complete',
+  const wanted = [...new Set(Object.values(AIRPORTS).flatMap((a) => a.elements.map((e) => e.id))), 'coin', 'wing', 'pax', 'services', 'shops', 'planes', 'team', 'flight', 'settings', 'account', 'lock', 'alert', 'team-services', 'team-shops', 'team-runway', 'event-vip', 'event-rush', 'event-bag', 'miles', 'missions', 'awards', 'market', 'star', 'star-empty', 'boost-double', 'boost-warp', 'boost-vip', 'gift', 'autopilot', 'auto-build', 'auto-grow', 'auto-chores', 'auto-move', 'auto-fly', 'music', 'sound', 'complete',
     ...[...Object.keys(STYLES), 'original', ...Object.keys(LIVERIES), 'house'].map((id) => `decor-${id}`)];
   it.each(wanted)('%s : 32 × 32, remplie et sans pixels noirs', (name) => {
     const { w, h, px } = decode(icons[name]!);

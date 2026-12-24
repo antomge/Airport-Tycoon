@@ -260,6 +260,7 @@ La partie écartée est gardée 30 jours, et se reprend depuis les réglages. C'
 - Le serveur refuse une partie illisible, trop lourde (plus de 64 Ko) ou datée du futur (plus de 24 h d'avance : c'est l'astuce classique de l'horloge avancée). C'est tout : sans classement, un joueur qui triche ne vole personne, et un contrôle trop malin finirait par refuser une partie honnête.
 - Supprimer le compte efface la partie, les parties écartées et l'adresse, tout de suite. La partie de l'appareil reste.
 - Hébergé en Europe.
+- Google transmet aussi le nom et la photo : Supabase les range avec le compte, le jeu ne les lit pas, et ils partent avec lui. À écrire dans la politique de confidentialité (étape 4).
 
 ### 4.5 Vie privée
 

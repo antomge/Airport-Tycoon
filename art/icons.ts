@@ -101,6 +101,8 @@ const BITMAPS: Record<string, string[]> = {
   coin: ['...ooooo...', '..oyyyyyo..', '.oywwyyyyo.', 'oywyyoyyyyo', 'oywyoooyyyo', 'oyyyoyyyyyo', 'oyyyoooyyyo', 'oyyyyyoyydo', 'oyyyoooydyo', '.oyyyoyydo.', '..oydddyo..', '...ooooo...'],
   wing: ['...........', '.......ttt.', '.....tttWt.', '...ttttWtt.', '.tttttWttt.', 'ttttttttt..', '.Tttttttt..', '..TTttttt..', '....TTtt...', '......TT...', '...........'],
   settings: ['....sss....', '.ss.sss.ss.', '.sssssssss.', '..sssssss..', 'ssss...ssss', 'ssss...ssss', 'SSSS...SSSS', '..SSSSSSS..', '.SSSSSSSSS.', '.SS.SSS.SS.', '....SSS....'],
+  // un nuage coché : la partie est à l'abri
+  account: ['....BBBBB.....', '...BWWWWWB....', '..BWWWWWWWBB..', '..BWWWWWWtWWB.', '.BBWWWWWtTWWB.', 'BWWtWWWtTWWWWB', 'BWWTtWtTWWWWWB', 'BWWWTtTWWWWWGB', 'BGWWWTWWWWWGGB', '.BGGGGGGGGGGB.', '..BBBBBBBBBB..'],
   lock: ['...iiiii...', '..ii...ii..', '..ii...ii..', '..ii...ii..', '.yyyyyyyyy.', '.yyyyyyyyy.', '.yyyyiyyyy.', '.yyyyiyyyy.', '.yyyyiyyyy.', '.ddddddddd.', '...........'],
   // jeton hexagonal violet, avec un avion : ni la pièce d'or, ni l'Aile
   miles: ['....VVVVV....', '..VVlllvvVV..', 'VVllvvWvvvvVV', 'VllvvvWvvvvvV', 'VlvvvWWWvvvvV', 'VlvWWWWWWWvvV', 'VvWWWWWWWWWvV', 'VvvvvWWWvvvDV', 'VvvvvvWvvvvDV', 'VvvvWWWWWvvDV', 'VVvvvvvvvDDVV', '..VVvvvDDVV..', '....VVVVV....'],

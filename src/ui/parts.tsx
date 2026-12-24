@@ -1,7 +1,11 @@
 /** Petites pièces communes : icône, bouton, interrupteur, compteur. */
 import type { ComponentChildren } from 'preact';
+import type { AirportId, PlaneId } from '../sim/types.ts';
 import { useEnv, useShown } from './env.ts';
 import { counter, percent } from './format.ts';
+
+/** le plus bel avion de chaque aéroport, pour le décor des fenêtres */
+export const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody', hub: 'superjumbo', megahub: 'supersonic' };
 
 /** L'image peut manquer ou arriver tard : sa place est réservée et rien ne bouge. */
 export function Icon({ name, size = 32 }: { name: string; size?: 32 | 48 | 96 }) {

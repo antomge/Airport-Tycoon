@@ -5,14 +5,16 @@ import './goals.css';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Store } from '../app/types.ts';
+import type { Cloud } from '../cloud/sync.ts';
 import type { SoundId } from '../audio/types.ts';
 import { elementName, shortName, t, tn, type Key } from '../content/i18n.ts';
 import type { Insets } from '../scene/types.ts';
 import { airportOf, autoOn, completion, milestone, takeOffAdvised } from '../sim/index.ts';
 import type { ElementId, GameState } from '../sim/types.ts';
+import { AccountNews, AccountScreen, ChoiceScreen } from './Account.tsx';
 import { Action } from './Action.tsx';
 import { EndScreen, FullScreen } from './End.tsx';
-import { EnvContext, useShown, type Env } from './env.ts';
+import { EnvContext, useCloud, useShown, type Env } from './env.ts';
 import { FlownScreen, FlyScreen } from './Flight.tsx';
 import { count, money, rate } from './format.ts';
 import { isFinished } from './goal.ts';
@@ -39,6 +41,10 @@ interface UIOptions {
   /** place couverte par les menus */
   onInsets(insets: Insets): void;
   onSound?(id: SoundId): void;
+  /** les comptes, si cette version du jeu en a */
+  cloud?: Cloud | null;
+  /** on revient de la page de connexion : montrer où on en est */
+  back?: boolean;
 }
 interface Remote {
   select(id: ElementId): void;
@@ -65,11 +71,11 @@ const PARTY_MS = 900;
 /** au-delà, en secondes de jeu, ce n'est plus la même partie qui avance : on vient d'en charger une autre */
 const LEAP_SEC = 60;
 /** `goal` est ouvert par le joueur ; `goals` : missions, succès et Boutique ; `fly` demande de confirmer l'Envol */
-type Screen = 'settings' | 'goal' | 'moved' | 'goals' | 'fly' | 'flown' | 'pilot';
+type Screen = 'settings' | 'account' | 'goal' | 'moved' | 'goals' | 'fly' | 'flown' | 'pilot';
 /** ce que ces fenêtres proposent n'a plus de sens dès que l'aéroport change */
 const STALE: readonly (Screen | null)[] = ['goal', 'moved', 'fly'];
 
-function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { store: Store; remote: Remote }) {
+function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, back = false }: UIOptions & { store: Store; remote: Remote }) {
   // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
   const view = useShown(store, (v) => ({
     airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v), savedStep: v.state.tutorialStep,
@@ -79,7 +85,10 @@ function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { 
   const calm = view.settings.reducedMotion; // au premier lancement, ce réglage suit celui de l'appareil
   const [tab, setTab] = useState<TabId>('services');
   const [pick, setPick] = useState<Picked | null>(null);
-  const [screen, setScreen] = useState<Screen | null>(null);
+  const [screen, setScreen] = useState<Screen | null>(back ? 'account' : null);
+  const account = useCloud(cloud).view;
+  /** « Décider plus tard » : la question revient à la prochaine ouverture du jeu */
+  const [postponed, setPostponed] = useState(false);
   const [warned, setWarned] = useState(false);
   /** Ailes du dernier Envol, pour l'arrivée */
   const [gained, setGained] = useState(0);
@@ -97,14 +106,14 @@ function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { 
 
   const env = useMemo<Env>(() => ({
     sound: (id) => { heard.current = true; onSound?.(id); },
-    store, lang, airport,
+    store, cloud, lang, airport,
     say: (text) => { if (news.current) news.current.textContent = text; },
     tr: (key: Key, vars) => t(lang, key, vars),
     trn: (key, n, vars) => tn(lang, key, n, { n: count(Math.floor(n), lang), ...vars }),
     nameOf: (id) => elementName(lang, airport, id),
     shortOf: (id) => shortName(lang, airport, id),
     icon: (name) => `${base}art/icons/${name}.png`,
-  }), [store, lang, airport, base]);
+  }), [store, cloud, lang, airport, base]);
 
   const show = (id: ElementId, fromMap: boolean) => {
     const def = airportOf(store.get().state).elements.find((e) => e.id === id);
@@ -270,19 +279,30 @@ function App({ store, remote, base, onFocus, onInsets, onSound }: UIOptions & { 
     setPilotNews(null);
     if (step === GUIDE.auto) store.setTutorialStep(GUIDE.end);
   };
+  const signIn = () => { cloud?.clearNews(); setScreen('account'); };
+  /** le premier déménagement montre qu'on tient à sa partie : c'est le moment de proposer, une seule fois */
+  const moved = () => {
+    const ask = !!cloud && account?.status === 'out' && !account.asked;
+    if (ask) cloud.ask();
+    setScreen(ask ? 'account' : null);
+  };
+  const heardOf = account?.news && account.news !== 'failed' ? account.news : null;
   const modal = view.save === 'other-tab' ? <OtherTabScreen key="other" />
     : view.save === 'newer' ? <NewerScreen key="newer" />
-    : view.offline ? <OfflineScreen key="offline" report={view.offline} />
+    : account?.status === 'choose' && account.there && !postponed && (!screen || screen === 'account') ? <ChoiceScreen key={`choice${account.there.at}`} there={account.there} onLater={() => { setPostponed(true); close(); }} />
+    : view.offline ? <OfflineScreen key="offline" report={view.offline} from={heardOf === 'taken' ? account!.from : null} onSeen={() => { if (heardOf === 'taken') cloud!.clearNews(); }} />
     : view.save === 'unavailable' && !warned ? <NoSaveScreen key="nosave" onClose={() => setWarned(true)} />
+    : heardOf && (!screen || screen === 'account') ? <AccountNews key={heardOf} news={heardOf} from={account!.from} onClose={() => cloud!.clearNews()} onSignIn={signIn} />
     : ended && !screen ? <EndScreen key="end" sudden onClose={() => setEnded(false)} onFlight={() => { setEnded(false); toFlight(); }} />
     : full && (!screen || screen === 'goals') ? <FullScreen key="full" onClose={() => setFull(false)} />
-    : screen === 'settings' ? <SettingsScreen key="settings" onClose={close} onReset={() => { close(); openTab('services'); }} />
+    : screen === 'settings' ? <SettingsScreen key="settings" onClose={close} onReset={() => { close(); openTab('services'); }} onAccount={() => setScreen('account')} />
+    : screen === 'account' ? <AccountScreen key="account" onClose={close} onChoose={() => setPostponed(false)} />
     : screen === 'goal' ? (finished ? <EndScreen key="end" sudden={false} onClose={close} onFlight={toFlight} /> : <GoalScreen key="goal" onClose={close} onMove={moveOn} onFlight={toFlight} />)
     : screen === 'pilot' ? <PilotScreen key="pilot" onClose={close} />
     : screen === 'goals' ? <GoalsScreen key="goals" onClose={close} />
     : screen === 'fly' ? <FlyScreen key="fly" onClose={close} onTakeOff={flyOff} />
     : screen === 'flown' ? <FlownScreen key="flown" gain={gained} onClose={close} />
-    : screen === 'moved' ? <MovedScreen key="moved" onClose={close} />
+    : screen === 'moved' ? <MovedScreen key="moved" onClose={moved} />
     : null;
 
   // Le focus revient là où il était, une fois les menus de nouveau actifs, même après plusieurs fenêtres d'affilée.

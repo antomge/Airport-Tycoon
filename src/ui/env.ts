@@ -1,6 +1,7 @@
 import { createContext } from 'preact';
 import { useContext, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import type { Store, View } from '../app/types.ts';
+import type { Cloud, CloudView } from '../cloud/sync.ts';
 import type { SoundId } from '../audio/types.ts';
 import type { Key, Lang } from '../content/i18n.ts';
 import type { AirportId, ElementId } from '../sim/types.ts';
@@ -8,6 +9,8 @@ import type { AirportId, ElementId } from '../sim/types.ts';
 /** Ce que tous les menus partagent. Ne change ni avec l'argent ni avec le temps : voir useShown. */
 export interface Env {
   store: Store;
+  /** null quand cette version du jeu n'a pas de comptes */
+  cloud: Cloud | null;
   lang: Lang;
   airport: AirportId;
   tr(key: Key, vars?: Record<string, string | number>): string;
@@ -29,6 +32,13 @@ export function useEnv(): Env {
   const env = useContext(EnvContext);
   if (!env) throw new Error('EnvContext manquant');
   return env;
+}
+
+/** Le compte, et ce qu'il y a à en dire. Il change rarement : on redessine à chaque fois. */
+export function useCloud(cloud: Cloud | null = useEnv().cloud): { cloud: Cloud | null; view: CloudView | null } {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => cloud?.subscribe(() => redraw(undefined)), [cloud]);
+  return { cloud, view: cloud?.get() ?? null };
 }
 
 type Shown = Record<string, unknown>;

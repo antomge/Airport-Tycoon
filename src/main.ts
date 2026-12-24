@@ -47,6 +47,8 @@ const ui = mountUI(root, store, {
   onFocus: (id) => scene?.focus(id),
   onInsets: (insets) => { place = insets; scene?.setInsets(insets); },
   onSound: (id) => audio.play(id),
+  cloud,
+  back,
 });
 
 /** message à la place de la carte ; le jeu reste jouable avec les menus */

@@ -1,6 +1,7 @@
 /** Outils communs aux tests navigateur. Tout test échoue si une erreur apparaît dans la page. */
 import { expect, test, type Page } from '@playwright/test';
 import { encode, MAIN_KEY, VERSION } from '../src/app/save.ts';
+import { ASKED_KEY } from '../src/cloud/sync.ts';
 import { AIRPORTS } from '../src/content/airports.ts';
 import { createState } from '../src/sim/index.ts';
 import type { AirportId, GameState } from '../src/sim/types.ts';
@@ -31,9 +32,10 @@ export const glance = (page: Page) => page.evaluate(() => new Promise<number>((o
   ok(seen.size);
 })));
 /** à appeler une fois par fichier : aucune erreur ne doit apparaître pendant un test */
-export function noErrors(): void {
+/** `except` : une erreur que le test provoque exprès */
+export function noErrors(except?: RegExp): void {
   test.beforeEach(({ page }) => watch(page));
-  test.afterEach(({ page }) => expect(problems.get(page)).toEqual([]));
+  test.afterEach(({ page }) => expect(problems.get(page)!.filter((text) => !except?.test(text))).toEqual([]));
 }
 
 /** place une sauvegarde avant l'ouverture */
@@ -42,8 +44,9 @@ export async function saved(page: Page, airport: AirportId, level: number, cash:
   const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false, music: 0.5, sound: 0.7 }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99, ...more } });
   await stored(page, raw);
 }
-export const stored = (page: Page, raw: string) =>
-  page.addInitScript(([key, value]) => { if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw]);
+/** `asked` : le compte a déjà été proposé, sinon il le serait au premier déménagement */
+export const stored = (page: Page, raw: string, asked = true) =>
+  page.addInitScript(([key, value, seen]) => { if (seen) localStorage.setItem(seen, '1'); if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw, asked ? ASKED_KEY : ''] as const);
 
 /**
  * Deux touchers rapprochés au même endroit, comme un doigt pressé.

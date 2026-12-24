@@ -17,6 +17,8 @@ export const LINK_KEY = 'airport-tycoon:account';
 /** la partie de l'appareil remplacée d'office par celle du compte : on peut la reprendre pendant 30 jours */
 export const ASIDE_KEY = 'airport-tycoon:aside';
 
+export const ASKED_KEY = 'airport-tycoon:asked';
+
 /** Ce que cet appareil sait de son compte, gardé à côté de la sauvegarde. */
 interface Link {
   user: string;
@@ -52,6 +54,10 @@ export interface CloudView {
    * 'lost' : connexion expirée, il faut se reconnecter ; 'failed' : la connexion n'a pas abouti
    */
   news: 'taken' | 'gone' | 'lost' | 'failed' | null;
+  /** l'appareil d'où vient la partie reprise */
+  from: string | null;
+  /** on a déjà proposé au joueur de protéger sa partie : une fois suffit */
+  asked: boolean;
 }
 export interface Cloud {
   get(): CloudView;
@@ -68,12 +74,14 @@ export interface Cloud {
   remove(): Promise<boolean>;
   shelved(): Promise<Kept[] | null>;
   clearNews(): void;
+  /** on vient de le lui proposer */
+  ask(): void;
 }
 
 const isLink = (x: unknown): x is Link => typeof x === 'object' && x !== null && typeof (x as Link).user === 'string';
 
 export function createCloud(p: Platform, store: Store, open: () => Promise<Server>, uuid = () => crypto.randomUUID() as string): Cloud {
-  let view: CloudView = { status: 'off', player: null, at: null, there: null, news: null };
+  let view: CloudView = { status: 'off', player: null, at: null, there: null, news: null, from: null, asked: false };
   const listeners = new Set<() => void>();
   const show = (next: Partial<CloudView>) => { view = { ...view, ...next }; for (const fn of [...listeners]) fn(); };
 
@@ -180,7 +188,7 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
         if (!await store.adopt(there!.file.state, played)) { if (!playing()) return {}; continue; }
         link = { ...link, rev: remote!.rev, dirty: false, earned: there!.file.state.earnedTotal, swap: false, at: p.now() };
         await keep(link);
-        return { status: 'safe', player, at: link.at, there: null, news: 'taken' };
+        return { status: 'safe', player, at: link.at, there: null, news: 'taken', from: remote!.device };
       }
       link = { ...link, rev: remote?.rev ?? 0, swap: false };
     }
@@ -254,7 +262,8 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
         p.onPause(() => { if (!idle()) void sync(); hidden = true; }),
         p.onResume(() => { hidden = false; if (!idle()) void sync(); }),
       ];
-      const link = await readLink().catch(() => null);
+      const link = await readLink().catch(() => null), asked = !!link || !!await p.storage.get(ASKED_KEY).catch(() => null);
+      if (asked) show({ asked });
       if (back) return arrive(true);
       show({ status: link?.on ? 'busy' : 'out', at: link?.at ?? null });
       if (link?.on) await sync();
@@ -351,5 +360,9 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
       }
     }),
     clearNews: () => show({ news: null }),
+    ask() {
+      show({ asked: true });
+      void p.storage.set(ASKED_KEY, '1').catch(() => {});
+    },
   };
 }

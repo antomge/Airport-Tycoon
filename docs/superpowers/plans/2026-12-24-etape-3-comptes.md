@@ -78,19 +78,20 @@ Store.peek(): SaveFile;  Store.adopt(f: SaveFile): Promise<void>
 
 **Files:** `src/cloud/supabase.ts`, `src/main.ts`, `src/platform/web.ts`
 
-- [ ] Client chargé à la demande, PKCE, session dans une clé à part. Vérifier avec `vite build` que le fichier principal ne grossit pas de plus de 3 Ko compressés.
-- [ ] Au retour : code échangé, adresse de la page nettoyée, fenêtre du compte rouverte sur le résultat.
-- [ ] Sans adresse de projet dans la construction (`VITE_SUPABASE_URL`), le bouton n'existe pas : les pages d'essai de claude.ai restent comme avant.
+- [x] Client chargé à la demande, PKCE, session dans une clé à part. Vérifier avec `vite build` que le fichier principal ne grossit pas de plus de 3 Ko compressés.
+- [x] Au retour : code échangé, adresse de la page nettoyée, fenêtre du compte rouverte sur le résultat.
+- [x] `VITE_ACCOUNTS=off` à la construction : le bouton n'existe pas, les pages d'essai de claude.ai restent comme avant. Absent aussi des départs au choix et de la version PC, où Google refuse de s'ouvrir dans la fenêtre du jeu (à traiter à l'étape 4).
+- Mesuré : la bibliothèque de connexion (24 Ko compressés) ne se charge que pour un joueur qui se connecte. Le fichier principal prend 8 Ko, écrans et textes compris.
 
 ### Task 4: Les écrans
 
 **Files:** `src/ui/Account.tsx`, `src/ui/screens.tsx`, `src/content/i18n.ts`, `src/ui/account.test.tsx`
 
-- [ ] Compte dans les réglages : déconnecté, connecté, en attente de réseau, horloge fausse, version trop ancienne.
-- [ ] « Deux parties » : les deux côte à côte, chacune avec son bouton ; aucune n'est présélectionnée, et la fenêtre ne se ferme pas sans choisir ou remettre à plus tard.
-- [ ] Parties écartées : liste, reprendre.
-- [ ] Supprimer le compte : deux étapes, comme « Recommencer à zéro ».
-- [ ] Une seule invitation, après le premier déménagement.
+- [x] Compte dans les réglages : déconnecté, connecté, en attente de réseau, horloge fausse, version trop ancienne.
+- [x] « Deux parties » : les deux côte à côte, chacune avec son bouton ; aucune n'est présélectionnée, et la fenêtre ne se ferme pas sans choisir ou remettre à plus tard.
+- [x] Parties écartées : liste, reprendre.
+- [x] Supprimer le compte : deux étapes, comme « Recommencer à zéro ».
+- [x] Une seule invitation, après le premier déménagement.
 
 ### Task 5: Assemblage (coordinateur)
 
