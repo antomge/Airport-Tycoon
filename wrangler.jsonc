@@ -2,5 +2,7 @@
 {
   "name": "airport-tycoon",
   "compatibility_date": "2026-12-24",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  // sans ce bloc, même vide, Cloudflare refuse de construire une branche pour l'essayer avant de la fusionner
+  "previews": {}
 }
