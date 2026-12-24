@@ -24,6 +24,7 @@
 - **Android** : un petit module à nous, `AdsPlugin.java`, sur les deux bibliothèques officielles de Google (pubs 1.7.0, accord européen 4.0.0). Le module tout fait le plus connu a été écarté : il embarque une bibliothèque tierce dont la version n'est pas fixée.
 - **Web** : le système de Google pour les jeux web. La page n'a de pubs que si elle porte une balise `pubs`, posée à la construction (`pubs-page.ts`) :
   - `essai` sur les adresses d'essai de Cloudflare, donc toutes les branches sauf `main` ;
+  - pas de compte à ces adresses : la connexion Google ne sait revenir qu'au jeu en ligne, et y emmenait le joueur. Une version d'essai n'a pas non plus à écrire dans une vraie partie ;
   - rien sur `main` tant que Google n'a pas accepté le site : les règles de sécurité y restent aussi strictes qu'avant.
 - **Sécurité de la page avec pubs** : `script-src` par empreinte et `strict-dynamic`. Seul notre programme démarre, et lui seul peut appeler celui de Google. Essayé avec les pubs d'essai : même résultat que sans règle.
 

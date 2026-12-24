@@ -27,10 +27,13 @@ const platform = webPlatform(start && `essai-${start}`, phone?.storage);
 const store = createStore(platform, start && ((now) => arrival(start, now)));
 await store.start();
 
-// Le compte : pas dans les versions d'essai. Sur Android, Google répond dans l'application. Sur PC, la page de Google s'ouvre dans le navigateur du joueur (electron/loopback.cjs).
+// Pubs du jeu en ligne : posée par pubs-page.ts, « essai » sur les adresses d'essai des branches.
+const web = document.querySelector<HTMLMetaElement>('meta[name=pubs]')?.content;
+
+// Le compte : pas dans les versions d'essai, ni à leurs adresses : Google ramènerait le joueur au vrai jeu. Sur Android, Google répond dans l'application. Sur PC, la page de Google s'ouvre dans le navigateur du joueur (electron/loopback.cjs).
 const here = new URL(location.href), back = here.searchParams.has('compte'), code = here.searchParams.get('code');
 if (back) history.replaceState(null, '', here.pathname);
-const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || (here.protocol === 'app:' && !desktop) ? null
+const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || web === 'essai' || (here.protocol === 'app:' && !desktop) ? null
   : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code, google: phone && ((nonce) => phone.google(GOOGLE_CLIENT, nonce)), desktop, words: () => {
     const { lang } = store.get().settings;
     return { lang, done: [t(lang, 'browser.done'), t(lang, 'browser.doneText')], refused: [t(lang, 'browser.refused'), t(lang, 'browser.refusedText')] };
@@ -63,7 +66,6 @@ document.addEventListener('visibilitychange', rest);
 addEventListener('app-reduced', (e) => { reduced = (e as CustomEvent<boolean>).detail; rest(); });
 
 // Des pubs choisies par le joueur : dans l'application pour téléphone, et en ligne quand la page porte la balise de pubs-page.ts.
-const web = document.querySelector<HTMLMetaElement>('meta[name=pubs]')?.content;
 const shower = phone ? phone.ads : web ? (await import('./platform/web-ads.ts')).webAds(web) : null;
 const ads = shower && createAds(shower, store, (on) => { covered = on; rest(); });
 

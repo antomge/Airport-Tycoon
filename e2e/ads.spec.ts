@@ -75,3 +75,12 @@ test('le jeu en ligne sans pubs : aucun bouton', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Te revoilà');
   await expect(page.locator('[data-ad]')).toHaveCount(0);
 });
+
+test('adresse d’essai : pas de compte, Google ramènerait le joueur au vrai jeu', async ({ page }) => {
+  await stored(page, game('national', 12));
+  await trial(page, 'pub');
+  await open(page);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Mes choix pour les pubs');
+  await expect(page.locator('.account')).toHaveCount(0);
+});
