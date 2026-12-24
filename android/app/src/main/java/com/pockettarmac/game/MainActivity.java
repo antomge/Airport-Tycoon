@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         long limit = SystemClock.uptimeMillis() + PATIENCE_MS;
         SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(() -> !OpeningPlugin.done && SystemClock.uptimeMillis() < limit);
         registerPlugin(GooglePlugin.class);
+        registerPlugin(HapticPlugin.class);
         registerPlugin(OpeningPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);

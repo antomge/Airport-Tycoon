@@ -1,4 +1,5 @@
 import { createStore } from './app/store.ts';
+import { createPocket } from './app/pocket.ts';
 import { arrival } from './app/trial.ts';
 import { createAudio } from './audio/index.ts';
 import { GOOGLE_CLIENT, PROJECT } from './cloud/project.ts';
@@ -10,7 +11,7 @@ import { webPlatform } from './platform/web.ts';
 import { createScene } from './scene/index.ts';
 import type { Insets, SceneHandle } from './scene/types.ts';
 import { mountUI } from './ui/App.tsx';
-import { brief } from './ui/format.ts';
+import { brief, money } from './ui/format.ts';
 
 const base = new URL('./', document.baseURI).href;
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = document.querySelector<HTMLElement>('#ui')!;
@@ -42,6 +43,8 @@ cloud?.subscribe(() => {
 void cloud?.start(back ? code ? 'code' : 'refused' : undefined);
 
 phone?.onBack();
+const pocket = phone && createPocket(platform, store, phone.hands, money);
+void pocket?.start();
 
 let scene: SceneHandle | null = null;
 const audio = createAudio();
@@ -61,8 +64,9 @@ const ui = mountUI(root, store, {
   base,
   onFocus: (id) => scene?.focus(id),
   onInsets: (insets) => { place = insets; scene?.setInsets(insets); },
-  onSound: (id) => audio.play(id),
+  onSound: (id) => { audio.play(id); pocket?.feel(id); },
   cloud,
+  pocket,
   back: back && !!cloud,
 });
 

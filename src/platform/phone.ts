@@ -1,7 +1,9 @@
 /** L'application pour téléphone : ce qu'elle offre en plus d'un navigateur. Chargé seulement quand le jeu tourne dedans. */
 import { App } from '@capacitor/app';
 import { registerPlugin } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
+import type { Hands } from '../app/pocket.ts';
 import type { KeyValue } from './types.ts';
 
 /** voir android/app/src/main/java/com/pockettarmac/game/GooglePlugin.java */
@@ -9,6 +11,26 @@ interface Google { signIn(o: { client: string; nonce: string }): Promise<{ token
 const Google = registerPlugin<Google>('Google');
 /** voir OpeningPlugin.java, à côté */
 const Opening = registerPlugin<{ done(): Promise<void> }>('Opening');
+
+/** voir HapticPlugin.java, à côté */
+const Haptic = registerPlugin<{ play(o: { force: string }): Promise<void> }>('Haptic');
+
+/** un seul message, toujours le même numéro : le suivant remplace le précédent */
+const MESSAGE = { id: 1 }, CHANNEL = 'caisse';
+export const hands: Hands = {
+  buzz(force) { void Haptic.play({ force }).catch(() => {}); },
+  async ring(at, title, text, topic) {
+    // Android range les messages par sujet, et le joueur peut couper chacun dans ses réglages
+    await LocalNotifications.createChannel({ id: CHANNEL, name: topic, importance: 3 });
+    await LocalNotifications.schedule({ notifications: [{ ...MESSAGE, title, body: text, channelId: CHANNEL, isExactNotification: false, schedule: { at: new Date(at), allowWhileIdle: true } }] });
+  },
+  async hush() {
+    await LocalNotifications.cancel({ notifications: [MESSAGE] });
+    await LocalNotifications.removeAllDeliveredNotifications();
+  },
+  allowed: async () => (await LocalNotifications.checkPermissions()).display === 'granted',
+  ask: async () => (await LocalNotifications.requestPermissions()).display === 'granted',
+};
 
 /** Rangé par Android avec l'application : la mémoire d'une page, elle, peut disparaître quand le téléphone manque de place. */
 export const storage: KeyValue = {

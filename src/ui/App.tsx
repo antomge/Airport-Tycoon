@@ -4,6 +4,7 @@ import './styles.css';
 import './goals.css';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Pocket } from '../app/pocket.ts';
 import type { Store } from '../app/types.ts';
 import type { Cloud } from '../cloud/sync.ts';
 import type { SoundId } from '../audio/types.ts';
@@ -43,6 +44,8 @@ interface UIOptions {
   onSound?(id: SoundId): void;
   /** les comptes, si cette version du jeu en a */
   cloud?: Cloud | null;
+  /** l'application pour téléphone : vibrations et messages */
+  pocket?: Pocket | null;
   /** on revient de la page de connexion : montrer où on en est */
   back?: boolean;
 }
@@ -75,7 +78,7 @@ type Screen = 'settings' | 'account' | 'goal' | 'moved' | 'goals' | 'fly' | 'flo
 /** ce que ces fenêtres proposent n'a plus de sens dès que l'aéroport change */
 const STALE: readonly (Screen | null)[] = ['goal', 'moved', 'fly'];
 
-function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, back = false }: UIOptions & { store: Store; remote: Remote }) {
+function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, pocket = null, back = false }: UIOptions & { store: Store; remote: Remote }) {
   // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
   const view = useShown(store, (v) => ({
     airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v), savedStep: v.state.tutorialStep,
@@ -106,7 +109,7 @@ function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, ba
 
   const env = useMemo<Env>(() => ({
     sound: (id) => { heard.current = true; onSound?.(id); },
-    store, cloud, lang, airport,
+    store, cloud, pocket, lang, airport,
     say: (text) => { if (news.current) news.current.textContent = text; },
     tr: (key: Key, vars) => t(lang, key, vars),
     trn: (key, n, vars) => tn(lang, key, n, { n: count(Math.floor(n), lang), ...vars }),
