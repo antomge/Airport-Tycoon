@@ -286,10 +286,10 @@ function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, ba
     if (ask) cloud.ask();
     setScreen(ask ? 'account' : null);
   };
-  const heardOf = account?.news && account.news !== 'failed' ? account.news : null;
+  const heardOf = account?.news && account.news !== 'failed' && account.news !== 'unsent' ? account.news : null;
   const modal = view.save === 'other-tab' ? <OtherTabScreen key="other" />
     : view.save === 'newer' ? <NewerScreen key="newer" />
-    : account?.status === 'choose' && account.there && !postponed && (!screen || screen === 'account') ? <ChoiceScreen key={`choice${account.there.at}`} there={account.there} onLater={() => { setPostponed(true); close(); }} />
+    : account?.status === 'choose' && account.there && !postponed && (!screen || screen === 'account') ? <ChoiceScreen key={`choice${account.there.at}`} there={account.there} foreign={account.foreign} onLater={() => { setPostponed(true); close(); }} />
     : view.offline ? <OfflineScreen key="offline" report={view.offline} from={heardOf === 'taken' ? account!.from : null} onSeen={() => { if (heardOf === 'taken') cloud!.clearNews(); }} />
     : view.save === 'unavailable' && !warned ? <NoSaveScreen key="nosave" onClose={() => setWarned(true)} />
     : heardOf && (!screen || screen === 'account') ? <AccountNews key={heardOf} news={heardOf} from={account!.from} onClose={() => cloud!.clearNews()} onSignIn={signIn} />

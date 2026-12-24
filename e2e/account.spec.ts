@@ -38,6 +38,8 @@ async function signIn(page: Page) {
 const shot = async (page: Page, name: string) => { if (process.env.VUES) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.VUES}/${name}-${page.viewportSize()!.width}.png` }); } };
 
 test('compte : protéger sa partie, la retrouver sur un autre appareil, puis choisir', async ({ page, browser }, info) => {
+  // sept ouvertures du jeu, sur deux appareils
+  test.setTimeout(process.env.CI ? 120_000 : 40_000);
   const world = online();
   await world.plug(page.context());
   await saved(page, 'regional', 12, 1e12, 1e12, { wings: 34, playedSec: 43_000 });
@@ -89,6 +91,26 @@ test('compte : protéger sa partie, la retrouver sur un autre appareil, puis cho
   await expect(dialog(page).locator('[data-kept]')).toHaveCount(1);
   await shot(page, '5-ecartees');
   await other.close();
+});
+
+test('compte : une autre personne se connecte sur le même appareil, sa partie ne se mélange pas à la première', async ({ page }) => {
+  const world = online(), bob = world.accounts.join('bob@example.com');
+  await world.plug(page.context());
+  await saved(page, 'regional', 12, 1e12, 1e12, { wings: 34 });
+  await open(page);
+  await signIn(page);
+  await dialog(page).getByRole('button', { name: 'Se déconnecter' }).click();
+  world.base.google.who = bob;
+  await dialog(page).locator('.google').click();
+  await expect(dialog(page)).toContainText('vient d’un autre compte');
+  await shot(page, '8-autre-compte');
+  expect(world.accounts.all.get(bob.id)!.remote).toBeNull();
+  await page.waitForTimeout(500);
+  await dialog(page).locator('[data-side="there"] button').click();
+  await expect.poll(() => world.accounts.all.get(bob.id)!.remote?.rev).toBe(1);
+  await expect(page.locator('.purse').first()).not.toContainText('T$');
+  expect(world.accounts.all.get(world.me.id)!.remote!.save).toContain('"wings":34');
+  expect(world.accounts.all.get(bob.id)!.remote!.save).toContain('"wings":0');
 });
 
 test('le navigateur applique au jeu les règles de sécurité de la mise en ligne', async ({ page }) => {

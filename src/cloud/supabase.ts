@@ -1,9 +1,9 @@
 /** Le vrai serveur des comptes. Chargé seulement quand on se connecte ou qu'on l'est déjà : voir main.ts. */
 import { AuthClient, isAuthRetryableFetchError } from '@supabase/auth-js';
 import type { KeyValue } from '../platform/types.ts';
+import { SESSION_KEY } from './project.ts';
 import type { Remote, Server, Shelved, Written } from './types.ts';
 
-export const SESSION_KEY = 'airport-tycoon:session';
 const PATIENCE_MS = 15_000;
 /** le temps que la page de Google remplace le jeu */
 const LEAVE_MS = 5_000;

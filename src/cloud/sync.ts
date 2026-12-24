@@ -3,38 +3,40 @@
  * l'envoyer, ou la remplacer quand le compte a avancé ailleurs. Rien n'est jamais perdu sans être mis de côté.
  */
 import type { Platform } from '../platform/types.ts';
-import { decode, encode, isNewer, type SaveFile } from '../app/save.ts';
+import { decode, encode, isIntact, isNewer, type SaveFile } from '../app/save.ts';
 import type { Store } from '../app/types.ts';
-import { decide, untouched } from './decide.ts';
-import type { Player, Remote, Server } from './types.ts';
+import { createState } from '../sim/index.ts';
+import type { GameState } from '../sim/types.ts';
+import { decide, matches, since, untouched, versionOf, type Known } from './decide.ts';
+import { SESSION_KEY } from './project.ts';
+import type { Player, Remote, Server, Written } from './types.ts';
 
 const TICK_MS = 5_000;
 export const SEND_MS = 5 * 60_000;
 const RETRY_MS = 15_000;
 const KEEP_MS = 30 * 86_400_000;
+/** parties mises de côté sur l'appareil, tous comptes confondus */
+const ASIDES = 20;
 
 export const LINK_KEY = 'airport-tycoon:account';
-/** la partie de l'appareil remplacée d'office par celle du compte : on peut la reprendre pendant 30 jours */
+/** présent : déconnexion demandée. Si la page se ferme avant la fin, elle se termine à l'ouverture suivante. */
+export const LEAVING_KEY = 'airport-tycoon:leaving';
+/** les parties de l'appareil qui ont cédé la place : on peut les reprendre pendant 30 jours */
 export const ASIDE_KEY = 'airport-tycoon:aside';
-
 export const ASKED_KEY = 'airport-tycoon:asked';
 
-/** Ce que cet appareil sait de son compte, gardé à côté de la sauvegarde. */
-interface Link {
+/** Ce que cet appareil sait de son compte, gardé à côté de la sauvegarde. Reste après une déconnexion. */
+interface Link extends Known {
   user: string;
   on: boolean;
-  /** numéro de la partie du compte envoyée ou reçue en dernier ; null : aucune */
-  rev: number | null;
-  /** le joueur a joué ici depuis */
-  dirty: boolean;
-  /** revenus cumulés lors de cet échange : en avoir moins veut dire que la partie n'est plus la même */
-  earned: number;
-  /** la prochaine écriture range d'abord la partie du compte parmi les écartées */
-  swap: boolean;
-  /** une écriture dont on n'a pas eu la réponse : on la renvoie sous le même nom, elle ne comptera qu'une fois */
-  stamp: string | null;
+  /** le compte d'où vient la partie de l'appareil, tant qu'elle n'a pas été échangée avec celui de `user` */
+  owner: string | null;
+  /** une écriture dont on n'a pas eu la réponse, et la partie qu'elle portait : on la renvoie sous le même nom, elle ne comptera qu'une fois */
+  stamp: { id: string } & Pick<Known, 'game' | 'acts' | 'lastAct'> | null;
   at: number | null;
 }
+/** `user` : le compte à qui elle est, null si elle n'en avait pas. `auto` : le joueur n'a rien demandé, elle est aussi dans ce compte. */
+interface Aside { at: number; save: string; user: string | null; auto?: boolean }
 
 /**
  * 'off' : pas encore démarré ; 'out' : pas de compte ici ; 'busy' : échange en cours pour la première fois ; 'safe' : partie protégée ;
@@ -47,13 +49,16 @@ export interface CloudView {
   player: Player | null;
   /** dernier envoi réussi */
   at: number | null;
-  /** la partie du compte, quand il faut choisir */
+  /** la partie du compte, quand il faut choisir ; une partie neuve, d'identifiant 'new', s'il n'en a pas */
   there: Kept | null;
+  /** celle de l'appareil vient d'un autre compte */
+  foreign: boolean;
   /**
    * À dire une fois au joueur. 'taken' : partie reprise du compte ; 'gone' : compte supprimé ailleurs ;
-   * 'lost' : connexion expirée, il faut se reconnecter ; 'failed' : la connexion n'a pas abouti
+   * 'lost' : connexion expirée, il faut se reconnecter ; 'failed' : la connexion n'a pas abouti ;
+   * 'unsent' : déconnecté sans réseau, les derniers gestes ne sont que sur l'appareil
    */
-  news: 'taken' | 'gone' | 'lost' | 'failed' | null;
+  news: 'taken' | 'gone' | 'lost' | 'failed' | 'unsent' | null;
   /** l'appareil d'où vient la partie reprise */
   from: string | null;
   /** on a déjà proposé au joueur de protéger sa partie : une fois suffit */
@@ -62,13 +67,13 @@ export interface CloudView {
 export interface Cloud {
   get(): CloudView;
   subscribe(fn: () => void): () => void;
-  /** `back` : on revient de la page de connexion */
-  start(back?: boolean): Promise<void>;
+  /** `back` : on revient de la page de connexion, avec un code ou sans */
+  start(back?: 'code' | 'refused'): Promise<void>;
   stop(): void;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
   sync(): Promise<void>;
-  /** les quatre suivantes rendent faux si le réseau n'a pas suivi : rien n'a changé */
+  /** les quatre suivantes rendent faux si le réseau n'a pas suivi. Garder la partie d'ici est toujours possible : elle partira plus tard. */
   choose(side: 'here' | 'there'): Promise<boolean>;
   restore(item: Kept): Promise<boolean>;
   remove(): Promise<boolean>;
@@ -81,7 +86,7 @@ export interface Cloud {
 const isLink = (x: unknown): x is Link => typeof x === 'object' && x !== null && typeof (x as Link).user === 'string';
 
 export function createCloud(p: Platform, store: Store, open: () => Promise<Server>, uuid = () => crypto.randomUUID() as string): Cloud {
-  let view: CloudView = { status: 'off', player: null, at: null, there: null, news: null, from: null, asked: false };
+  let view: CloudView = { status: 'off', player: null, at: null, there: null, foreign: false, news: null, from: null, asked: false };
   const listeners = new Set<() => void>();
   const show = (next: Partial<CloudView>) => { view = { ...view, ...next }; for (const fn of [...listeners]) fn(); };
 
@@ -93,6 +98,8 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
   let hidden = false;
   let due = 0, failures = 0;
   let seen = store.get();
+  /** le joueur sait déjà que cet appareil suit un autre : inutile de le redire à chaque échange */
+  let told = false;
 
   /** Tout passe à la file : un échange ne croise jamais un geste du joueur ni un autre échange. */
   let tail: Promise<unknown> = Promise.resolve();
@@ -106,7 +113,7 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
   async function readLink(): Promise<Link | null> {
     try {
       const link: unknown = JSON.parse(await p.storage.get(LINK_KEY) ?? 'null');
-      return isLink(link) ? link : null;
+      return isLink(link) ? { ...{ game: 0, acts: 0, lastAct: 0, owner: null }, ...link } : null;
     } catch (e) {
       if (e instanceof SyntaxError) return null;
       throw e;
@@ -116,10 +123,40 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
   /** seul l'onglet qui joue échange */
   const playing = () => ['ok', 'unavailable'].includes(store.get().save);
 
+  /** la partie du compte que le joueur est en train de comparer ; null : il n'en a pas */
+  let question: Remote | null = null;
   const readable = (r: Remote): Kept | null => { const file = decode(r.save); return file && { id: 'account', file, device: r.device, at: r.at }; };
 
-  async function setAside(file: SaveFile) {
-    if (!untouched(file.state)) await p.storage.set(ASIDE_KEY, JSON.stringify({ at: p.now(), save: encode(file) }));
+  async function readAside(): Promise<Aside[]> {
+    try {
+      const box: unknown = JSON.parse(await p.storage.get(ASIDE_KEY) ?? '[]');
+      return (Array.isArray(box) ? box : [{ user: null, ...box as object }]).filter((x: Aside) => typeof x?.save === 'string' && typeof x.at === 'number') as Aside[];
+    } catch (e) {
+      if (e instanceof SyntaxError) return [];
+      throw e;
+    }
+  }
+  async function setAside(file: SaveFile, user: string | null, auto = false) {
+    if (untouched(file.state)) return;
+    // d'office, une seule par partie : changer souvent de compte ne chasse pas celles que le joueur a écartées
+    const others = (await readAside()).filter((x) => !(auto && x.auto && x.user === user && decode(x.save)?.state.born === file.state.born));
+    await p.storage.set(ASIDE_KEY, JSON.stringify([{ at: p.now(), save: encode(file), user, auto }, ...others].slice(0, ASIDES)));
+  }
+  /** à qui est la partie de l'appareil : une partie recommencée depuis n'est plus à personne */
+  const ownerOf = (link: Link | null, { born }: GameState) => (link && link.game === born ? link.owner ?? link.user : null);
+  /** La connexion s'arrête : la partie de l'appareil reste celle de ce compte, même recommencée et jamais envoyée. */
+  function parted(link: Link): Link {
+    const { state } = store.get();
+    return { ...link, on: false, ...(link.game !== state.born && { rev: null, ...versionOf(state), acts: -1, swap: false, stamp: null }) };
+  }
+
+  /** Ce qu'on sait du compte qui vient de se connecter. */
+  function meet(old: Link | null, { id: user }: Player): Link {
+    const { state } = store.get(), link = old?.on && old.user !== user ? parted(old) : old;
+    // recommencée pendant la déconnexion : deux parties différentes, au joueur de dire
+    if (link?.user === user) return { ...link, on: true, ...(link.game !== state.born && { rev: null, stamp: null }) };
+    // ce que l'ancien compte connaît de cette partie dit si elle est toute à l'abri chez lui
+    return { user, on: true, rev: null, game: link?.game ?? 0, acts: link?.swap ? -1 : link?.acts ?? 0, lastAct: link?.lastAct ?? 0, owner: ownerOf(link, state), swap: false, stamp: null, at: null };
   }
 
   /** Un échange complet. Rend où on en est ; rejette si le réseau ou le stockage manque. */
@@ -128,34 +165,26 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
     if (!link?.on) return { status: 'out', player: null, at: null, there: null };
     const s = await connect(), player = await s.player();
     if (!player) {
-      await keep({ ...link, on: false });
+      await keep(parted(link));
       return { status: 'out', player: null, at: null, there: null, news: 'lost' };
     }
-    if (link.user !== player.id) link = newLink(player.id);
+    if (link.user !== player.id) link = meet(link, player);
 
-    const { played: start } = store.get();
     for (let tries = 0; tries < 6; tries++) {
-      const { played } = store.get(), file = await store.peek();
-      // un geste fait pendant un tour précédent n'est pas encore noté : la note attend la fin de l'échange
-      if (played !== start) link.dirty = true;
-      if (link.rev !== null) {
-        const again = link.stamp !== null;
-        link.stamp ??= uuid();
+      const { state, ...file } = await store.peek(), save = encode({ ...file, state });
+      // une version ancienne ou vierge, sans que le joueur l'ait voulu, ne remplace pas la partie du compte
+      const lost = link.rev !== null && since(link, state) === 'lost';
+      if (link.rev !== null && !lost) {
+        const again: boolean = link.stamp !== null, stamp: NonNullable<Link['stamp']> = link.stamp ?? { id: uuid(), ...versionOf(state) };
+        link = { ...link, stamp };
         await keep(link);
-        const swap = link.swap || file.state.earnedTotal < link.earned;
-        const done = await (swap ? s.replace : s.write)(encode(file), link.rev, p.device(), link.stamp);
-        link.stamp = null;
+        const done: Written = await (link.swap || state.born !== link.game ? s.replace : s.write)(save, link.rev!, p.device(), stamp.id);
+        link = { ...link, stamp: null };
         if (done.ok) {
-          link.rev = done.rev;
-          link.swap = false;
-          // la réponse perdue concernait une partie plus ancienne que celle-ci : on envoie celle-ci maintenant
-          if (!again) {
-            link.earned = file.state.earnedTotal;
-            link.at = p.now();
-            // un geste fait pendant l'envoi attend son tour à la file, et le remettra à vrai
-            link.dirty = false;
-          }
+          const { id: _, ...sent } = stamp;
+          link = { ...link, ...sent, rev: done.rev, swap: false, owner: null, at: p.now() };
           await keep(link);
+          // la réponse perdue concernait peut-être une partie plus ancienne que celle-ci : on envoie celle-ci maintenant
           if (again) continue;
           return { status: 'safe', player, at: link.at, there: null };
         }
@@ -169,28 +198,33 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
         if (done.why === 'invalid') throw new Error('partie refusée');
       }
 
-      const remote = await s.read();
-      if (remote && isNewer(remote.save)) return { status: 'newer', player };
-      const there = remote && readable(remote);
+      const remote = await s.read(), there = remote && readable(remote);
+      if (remote && (isNewer(remote.save) || (!there && isIntact(remote.save)))) return { status: 'newer', player };
       if (remote && !there) {
-        // la partie du compte ne se lit pas : on la met de côté au lieu de l'écraser
+        // la partie du compte est abîmée : on la met de côté au lieu de l'écraser
         link = { ...link, rev: remote.rev, swap: true };
         continue;
       }
-      const verdict = decide({ state: file.state, dirty: link.dirty, known: link.rev }, remote);
+      const foreign = link.owner !== null && link.owner !== player.id;
+      const verdict = decide(state, link, { owner: link.owner, foreign }, there && there.file.state);
       if (verdict === 'choose') {
         await keep(link);
-        return { status: 'choose', player, there };
+        question = remote;
+        return { status: 'choose', player, foreign, there: there ?? { id: 'new', file: { ...file, state: createState(p.now()) }, device: '', at: p.now() } };
       }
       if (verdict === 'take') {
-        await setAside(file);
+        const next = there!.file.state, quiet = told || (link.rev !== null && matches(link, next)), hush = quiet && !store.get().offline;
+        if (next.born !== state.born) await setAside({ ...file, state }, link.owner ?? link.user, true);
         // refusée si le joueur vient de faire un geste ici : on recommence en le comptant
-        if (!await store.adopt(there!.file.state, played)) { if (!playing()) return {}; continue; }
-        link = { ...link, rev: remote!.rev, dirty: false, earned: there!.file.state.earnedTotal, swap: false, at: p.now() };
+        if (!await store.adopt(next, state)) { if (!playing()) return {}; continue; }
+        link = { ...link, ...versionOf(next), rev: remote!.rev, owner: null, swap: false, stamp: null, at: p.now() };
         await keep(link);
-        return { status: 'safe', player, at: link.at, there: null, news: 'taken', from: remote!.device };
+        told = true;
+        if (hush) store.closeOffline();
+        return { status: 'safe', player, at: link.at, there: null, ...(!quiet && { news: 'taken' as const, from: remote!.device }) };
       }
-      link = { ...link, rev: remote?.rev ?? 0, swap: false };
+      // dès maintenant, elle est à ce compte. Et s'il n'en avait pas, il n'y a rien à remplacer.
+      link = { ...link, owner: null, rev: remote?.rev ?? 0, ...(!remote && { ...versionOf(state), swap: false }) };
     }
     throw new Error('le compte change sans arrêt');
   }
@@ -213,8 +247,13 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
   }
   const sync = () => job(async () => { await round(); });
 
-  function newLink(user: string): Link {
-    return { user, on: true, rev: null, dirty: true, earned: 0, swap: false, stamp: null, at: null };
+  /** Oublie la connexion, même sans réseau. */
+  async function leave() {
+    const link = await readLink().catch(() => null);
+    if (link?.on) await keep(parted(link)).catch(() => {});
+    await connect().then((s) => s.signOut()).catch(() => {});
+    // au cas où le module des comptes ne se serait pas chargé
+    await p.storage.remove(SESSION_KEY).then(() => p.storage.remove(LEAVING_KEY)).catch(() => {});
   }
 
   /** Après une connexion : le compte est-il celui qu'on connaissait déjà ? */
@@ -222,8 +261,8 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
     try {
       const player = await (await connect()).player();
       if (!player) return show({ status: 'out', news: back ? 'failed' : null });
-      const link = await readLink();
-      await keep(link?.user === player.id ? { ...link, on: true } : newLink(player.id));
+      await p.storage.remove(LEAVING_KEY);
+      await keep(meet(await readLink(), player));
       show({ status: 'busy', player, news: null });
     } catch {
       return show({ status: 'out', news: 'failed' });
@@ -234,12 +273,7 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
   function watch() {
     const now = store.get(), old = seen;
     seen = now;
-    if (now.played !== old.played) {
-      void job(async () => {
-        const link = await readLink();
-        if (link && !link.dirty) await keep({ ...link, dirty: true });
-      }).catch(() => {});
-    }
+    if (now.state.acts !== old.state.acts) told = false;
     // un déménagement, un Envol, ou cet onglet reprend la partie : ça mérite d'être à l'abri tout de suite
     if (now.state.airport !== old.state.airport || now.state.stats.takeoffs !== old.state.stats.takeoffs || (now.save === 'ok' && old.save === 'other-tab')) due = 0;
   }
@@ -260,13 +294,15 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
       detach = [
         store.subscribe(watch), p.every(TICK_MS, tick),
         p.onPause(() => { if (!idle()) void sync(); hidden = true; }),
-        p.onResume(() => { hidden = false; if (!idle()) void sync(); }),
+        p.onResume(() => { hidden = false; told = false; if (!idle()) void sync(); }),
       ];
       const link = await readLink().catch(() => null), asked = !!link || !!await p.storage.get(ASKED_KEY).catch(() => null);
       if (asked) show({ asked });
-      if (back) return arrive(true);
-      show({ status: link?.on ? 'busy' : 'out', at: link?.at ?? null });
-      if (link?.on) await sync();
+      const leaving = await p.storage.get(LEAVING_KEY).catch(() => null) !== null, on = !!link?.on && !leaving;
+      if (back !== 'code') show({ status: on ? 'busy' : 'out', at: link?.at ?? null, ...(back && !on && { news: 'failed' }) });
+      if (leaving) await job(leave);
+      if (back === 'code') return arrive(true);
+      if (on) await sync();
     },
     stop() {
       for (const off of detach) off();
@@ -282,33 +318,43 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
       }
       await arrive(false);
     },
-    signOut: () => job(async () => {
-      // ce qui n'est pas encore parti d'abord, si le réseau le permet
-      await round();
-      const link = await readLink().catch(() => null);
-      if (link) await keep({ ...link, on: false }).catch(() => {});
-      await connect().then((s) => s.signOut()).catch(() => {});
-      show({ status: 'out', player: null, at: null, there: null });
-    }),
+    signOut() {
+      show({ status: 'busy' });
+      void p.storage.set(LEAVING_KEY, '1').catch(() => {});
+      return job(async () => {
+        // ce qui n'est pas encore parti d'abord, si le réseau le permet
+        await round();
+        const link = await readLink().catch(() => null), unsent = !!link && since(link, store.get().state) === 'played';
+        show({ status: 'busy' });
+        await leave();
+        show({ status: 'out', player: null, at: null, there: null, ...(unsent && { news: 'unsent' }) });
+      });
+    },
     sync,
     choose: (side) => job(async () => {
-      const { there } = view;
+      const { there, foreign } = view;
       if (view.status !== 'choose' || !there) return false;
       try {
-        const link = await readLink(), s = await connect(), remote = await s.read();
-        if (!link) return false;
-        // le compte a encore changé pendant que le joueur réfléchissait : on lui montre la nouvelle partie
-        if (!remote || remote.at !== there.at) return await round() && (view.status as CloudStatus) === 'safe';
+        const link = await readLink();
+        if (!link?.on) return false;
+        const next: Link = { ...link, ...versionOf(there.file.state), rev: question?.rev ?? 0, stamp: null, owner: null };
         if (side === 'here') {
-          await keep({ ...link, rev: remote.rev, swap: true, stamp: null, dirty: true });
-          return await round() && (view.status as CloudStatus) === 'safe';
+          // si on a encore joué ailleurs entre-temps, l'échange le verra et reposera la question
+          await keep({ ...next, swap: true });
+          show({ status: 'busy', there: null });
+          await round();
+          return (view.status as CloudStatus) !== 'choose';
         }
-        const file = await store.peek();
-        await setAside(file);
-        await s.shelve(encode(file), p.device());
-        if (!await store.adopt(there.file.state)) return false;
-        await keep({ ...link, rev: remote.rev, dirty: false, earned: there.file.state.earnedTotal, swap: false, stamp: null, at: p.now() });
-        show({ status: 'safe', at: p.now(), there: null });
+        const fresh = there.id === 'new', s = await connect();
+        if (!fresh && (await s.read())?.rev !== question?.rev) return await round() && (view.status as CloudStatus) === 'safe';
+        const file = await store.peek(), state = fresh ? createState(p.now()) : there.file.state;
+        // celle d'un autre compte ne part pas dans celui-ci : elle attend sur l'appareil, à son nom
+        if (foreign) await setAside(file, link.owner);
+        else if (!await s.shelve(encode(file), p.device())) await setAside(file, link.user);
+        if (!await store.adopt(state)) return false;
+        await keep({ ...next, ...versionOf(state), swap: false, at: p.now() });
+        show({ status: fresh ? 'busy' : 'safe', at: p.now(), there: null });
+        if (fresh) await round();
         return true;
       } catch {
         return false;
@@ -320,8 +366,8 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
         // la partie en cours part d'abord au compte : c'est elle qui sera mise de côté
         if (on && !(await round() && view.status === 'safe')) return false;
         const link = await readLink();
-        if (link) await keep({ ...link, swap: true, dirty: true });
-        if (!on) await setAside(await store.peek());
+        if (link) await keep({ ...link, swap: true });
+        if (!on) { const file = await store.peek(); await setAside(file, ownerOf(link, file.state)); }
         if (!await store.adopt(item.file.state)) return false;
         if (on) await round();
         return true;
@@ -331,10 +377,12 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
     }),
     remove: () => job(async () => {
       try {
-        const s = await connect();
+        const s = await connect(), link = await readLink();
         await s.remove();
         await s.signOut().catch(() => {});
+        await p.storage.remove(SESSION_KEY);
         await p.storage.remove(LINK_KEY);
+        await p.storage.set(ASIDE_KEY, JSON.stringify((await readAside()).filter((x) => x.user !== link?.user)));
         show({ status: 'out', player: null, at: null, there: null });
         return true;
       } catch {
@@ -343,15 +391,16 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
     }),
     shelved: () => job(async () => {
       try {
-        const list: Kept[] = [];
-        const box = JSON.parse(await p.storage.get(ASIDE_KEY) ?? 'null') as { at: number; save: string } | null, own = box && decode(box.save);
-        if (own && p.now() - box.at < KEEP_MS) list.push({ id: 'aside', file: own, device: p.device(), at: box.at });
-        else if (box) await p.storage.remove(ASIDE_KEY);
-        if ((await readLink())?.on) {
+        const link = await readLink(), list: Kept[] = [];
+        // trop vieilles, elles ne se montrent plus ; mais une horloge fausse ne doit pas les effacer
+        (await readAside()).forEach(({ at, save, user }, i) => {
+          const file = p.now() - at < KEEP_MS && (user === null || user === link?.user) ? decode(save) : null;
+          if (file) list.push({ id: `ici-${i}`, file, device: p.device(), at });
+        });
+        if (link?.on) {
           for (const { save, ...rest } of await (await connect()).shelved()) {
             const file = decode(save);
-            // celle que cet appareil garde aussi n'apparaît qu'une fois
-            if (file && save !== box?.save) list.push({ ...rest, file });
+            if (file) list.push({ ...rest, file });
           }
         }
         return list.sort((a, b) => b.at - a.at);

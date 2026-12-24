@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createState } from '../sim/index.ts';
 import { V1, V2, V3, memory } from './fake.ts';
-import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, VERSION, decode, encode, isNewer, load, type SaveFile, write } from './save.ts';
+import { BACKUP_KEY, DAMAGED_KEY, MAIN_KEY, VERSION, decode, encode, isIntact, isNewer, load, type SaveFile, write } from './save.ts';
 
 const file = (earned = 0, savedAt = 1000): SaveFile => ({
   v: VERSION, savedAt,
@@ -174,4 +174,22 @@ describe('load et write', () => {
     mem.fail.get = false;
     expect((await load(mem.kv)).file?.state.earnedTotal).toBe(1);
   });
+});
+
+it('une partie d’avant n’a ni date de création ni gestes comptés : zéro partout, et elle reste la même', () => {
+  for (const raw of [V1, V2, V3]) expect(decode(raw)!.state).toMatchObject({ born: 0, acts: 0, lastAct: 0 });
+  const file = decode(V3)!, next = { ...file, state: { ...file.state, born: 5, acts: 6, lastAct: 7 } };
+  expect(decode(encode(next))).toEqual(next);
+});
+
+it('une date impossible est refusée : elle ferait calculer une absence sans fin', () => {
+  const file = decode(V3)!;
+  for (const lastSeen of [-1, -8e307]) expect(decode(encode({ ...file, state: { ...file.state, lastSeen } }))).toBeNull();
+});
+
+it('un texte intact mais incompris se distingue d’un texte abîmé', () => {
+  const file = decode(V3)!, strange = encode({ ...file, state: { ...file.state, decor: { ...file.state.decor, owned: ['fusee'] } } } as unknown as typeof file);
+  expect([decode(strange), isIntact(strange)]).toEqual([null, true]);
+  expect(isIntact(strange.replace('fusee', 'fusse'))).toBe(false);
+  expect(isIntact('{')).toBe(false);
 });

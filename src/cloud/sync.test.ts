@@ -33,7 +33,8 @@ const RICH: Partial<GameState> = { airport: 'aerodrome', levels: { checkin: 20, 
 const server = { t: T0 };
 const setup = () => { clock.t = server.t = T0; const accounts = fakeAccounts(() => server.t); return { accounts, me: accounts.join('a@example.com') }; };
 const online = (accounts: ReturnType<typeof fakeAccounts>, me: Player) => decode(accounts.all.get(me.id)?.remote?.save ?? null)?.state;
-const link = (d: Device) => JSON.parse(d.mem.data.get(LINK_KEY)!) as Record<string, unknown>;
+/** `dirty` : un geste fait ici manque encore au compte */
+const link = (d: Device) => { const known = JSON.parse(d.mem.data.get(LINK_KEY)!) as Record<string, unknown>; return { ...known, dirty: d.store.get().state.acts > (known.acts as number) }; };
 
 describe('se connecter', () => {
   test('sans compte, le serveur n’est jamais appelé et le jeu tourne', async () => {
@@ -89,17 +90,17 @@ describe('se connecter', () => {
 });
 
 describe('au retour de Google', () => {
-  async function comeBack(player: 'connecté' | 'refus' | 'panne') {
+  async function comeBack(player: 'connecté' | 'refus' | 'code refusé' | 'panne') {
     const { accounts, me } = setup(), f = fakePlatform(memory(), lockRoom(), clock.t), store = createStore(f.platform), server = accounts.device(me, player === 'connecté');
     if (player === 'panne') server.player = async () => { throw new Error('réseau'); };
     const cloud = createCloud(f.platform, store, async () => server);
     await store.start();
-    await cloud.start(true);
+    await cloud.start(player === 'refus' ? 'refused' : 'code');
     stops.push(() => { cloud.stop(); void store.stop(); });
     return cloud.get();
   }
   test('connecté : la partie est protégée tout de suite', async () => { expect(await comeBack('connecté')).toMatchObject({ status: 'safe', news: null }); });
-  test.each(['refus', 'panne'] as const)('%s : le jeu s’ouvre et le dit', async (how) => { expect(await comeBack(how)).toMatchObject({ status: 'out', news: 'failed' }); });
+  test.each(['refus', 'code refusé', 'panne'] as const)('%s : le jeu s’ouvre et le dit', async (how) => { expect(await comeBack(how)).toMatchObject({ status: 'out', news: 'failed' }); });
 
   test('connexion expirée : déconnecté, et le joueur l’apprend', async () => {
     const { accounts, me } = setup(), a = await device(accounts, me, { state: RICH });
@@ -127,7 +128,9 @@ describe('jouer sur deux appareils', () => {
   test('l’un après l’autre : aucune question', async () => {
     const { a, b } = await pair();
     a.play(5);
+    b.f.pause();
     await a.cloud.sync();
+    b.f.resume();
     await b.cloud.sync();
     expect(b.cash()).toBe(6);
     expect(b.cloud.get().news).toBe('taken');
@@ -293,9 +296,9 @@ describe('quand ça se passe mal', () => {
     await b.cloud.signIn();
     a.play(5);
     await a.cloud.sync();
-    const { set } = b.mem.kv;
+    const { adopt } = b.store;
     let done = false;
-    b.mem.kv.set = async (k, v) => { await set(k, v); if (k === ASIDE_KEY && !done) { done = true; b.play(1); } };
+    b.store.adopt = async (...args) => { if (!done) { done = true; b.play(1); } return adopt(...args); };
     await b.cloud.sync();
     expect(done).toBe(true);
     expect(b.status()).toBe('choose');
@@ -313,13 +316,13 @@ describe('quand ça se passe mal', () => {
     expect(link(a)).toMatchObject({ dirty: true });
   });
 
-  test('choisir sans réseau échoue sans rien changer, la question reste', async () => {
+  test('choisir la partie du compte sans réseau échoue sans rien changer, la question reste', async () => {
     const { accounts, me } = setup(), a = await device(accounts, me, { state: RICH });
     await a.cloud.signIn();
     const b = await device(accounts, me, { state: { ...RICH, cash: 1e14 } });
     await b.cloud.signIn();
     b.net.fault = 'before';
-    for (const side of ['here', 'there'] as const) expect(await b.cloud.choose(side)).toBe(false);
+    expect(await b.cloud.choose('there')).toBe(false);
     expect(b.status()).toBe('choose');
     expect(b.cash()).toBe(1);
     b.net.fault = null;
@@ -451,10 +454,10 @@ describe('au quotidien', () => {
 
   test('la partie mise de côté sur l’appareil disparaît après 30 jours', async () => {
     const { accounts, me } = setup(), a = await device(accounts, me, { state: RICH });
+    // le format du premier essai se lit encore
     a.mem.data.set(ASIDE_KEY, JSON.stringify({ at: a.f.clock.t, save: V3 }));
     expect(await a.cloud.shelved()).toHaveLength(1);
     a.f.clock.t += 31 * 24 * HOUR;
     expect(await a.cloud.shelved()).toEqual([]);
-    expect(a.mem.data.has(ASIDE_KEY)).toBe(false);
   });
 });

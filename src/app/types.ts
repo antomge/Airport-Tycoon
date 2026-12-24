@@ -25,8 +25,6 @@ export interface View {
   today: number;
   /** petites actions réussies depuis l'ouverture du jeu : quand il augmente, le joueur vient d'en faire une */
   collected: number;
-  /** gestes du joueur depuis l'ouverture du jeu ; ni le temps qui passe, ni les achats du pilote n'en sont */
-  played: number;
   save: SaveStatus;
 }
 
@@ -65,7 +63,7 @@ export interface Store {
   peek(): Promise<SaveFile>;
   /**
    * Remplace la partie de cet appareil par une autre, et crédite l'absence depuis sa dernière date. Les réglages ne bougent pas.
-   * Faux, et rien ne change, si le jeu ne tourne pas ici ou si le joueur a rejoué depuis `played`.
+   * Faux, et rien ne change, si le jeu ne tourne pas ici ou si le joueur a rejoué depuis `from`.
    */
-  adopt(next: GameState, played?: number): Promise<boolean>;
+  adopt(next: GameState, from?: GameState): Promise<boolean>;
 }

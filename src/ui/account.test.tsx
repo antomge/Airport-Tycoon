@@ -5,6 +5,7 @@ import { V3 } from '../app/fake.ts';
 import { decode } from '../app/save.ts';
 import type { CloudStatus, CloudView, Kept } from '../cloud/sync.ts';
 import { AIRPORTS } from '../content/airports.ts';
+import { createState } from '../sim/index.ts';
 import type { OfflineReport } from '../sim/types.ts';
 import { masked } from './Account.tsx';
 import { demoCloud } from './demoCloud.ts';
@@ -141,6 +142,32 @@ describe('deux parties', () => {
     expect(dialog()).toBeNull();
   });
 
+  test('la partie d’ici vient d’un autre compte : on le dit, et on propose d’en commencer une', async () => {
+    const start = kept('new');
+    const cloud = demoCloud({ ...CHOOSE, foreign: true, there: { ...start, device: '', file: { ...start.file, state: createState(0) } } });
+    mount({ cloud, state: { wings: 34 } });
+    expect(text()).toContain('vient d’un autre compte');
+    expect($('[data-side="there"]').textContent).toContain('Une nouvelle partie');
+    expect(text()).toContain('l’autre compte retrouvera sa partie');
+    expect(text()).not.toContain('()');
+    wait(600);
+    click($('[data-side="there"] .btn'));
+    await settle();
+    expect(cloud.asked).toEqual(['choose there']);
+  });
+
+  test('tant que la question attend, on ne propose pas d’en reprendre une troisième', () => {
+    const cloud = demoCloud(CHOOSE);
+    mount({ cloud });
+    wait(600);
+    click(button('Décider plus tard'));
+    click($('[aria-label="Réglages"]'));
+    wait(600);
+    click($('.account'));
+    expect(button('Comparer')).toBeDefined();
+    expect(button('Parties mises de côté')).toBeUndefined();
+  });
+
   test('sans réseau, on le dit et la question reste', async () => {
     const cloud = demoCloud(CHOOSE);
     cloud.answer.ok = false;
@@ -256,11 +283,19 @@ describe('reprendre, se déconnecter, supprimer', () => {
     cloud.answer.ok = false;
     click(button('Supprimer'));
     await settle();
-    expect(text()).toContain('rien n’a changé');
+    expect(text()).toContain('Pas de réponse');
     cloud.answer.ok = true;
     click(button('Supprimer'));
     await settle();
     expect(text()).toContain('Protéger ma progression');
+  });
+
+  test('se déconnecter sans réseau prévient que les derniers progrès restent ici', async () => {
+    const { cloud } = open(demoCloud(SAFE));
+    act(() => cloud.show({ status: 'out', player: null, news: 'unsent' }));
+    await settle();
+    expect($('[role=alert]').textContent).toContain('restent sur cet appareil');
+    expect($('.google')).not.toBeNull();
   });
 
   test('se déconnecter', async () => {

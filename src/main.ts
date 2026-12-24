@@ -2,7 +2,7 @@ import { createStore } from './app/store.ts';
 import { arrival } from './app/trial.ts';
 import { createAudio } from './audio/index.ts';
 import { PROJECT } from './cloud/project.ts';
-import { createCloud } from './cloud/sync.ts';
+import { createCloud, type Cloud } from './cloud/sync.ts';
 import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
 import { webPlatform } from './platform/web.ts';
@@ -24,9 +24,9 @@ await store.start();
 // Le compte : ni dans les versions d'essai, ni sur PC, où la page de Google ne s'ouvre pas dans la fenêtre du jeu.
 const here = new URL(location.href), back = here.searchParams.has('compte'), code = here.searchParams.get('code');
 if (back) history.replaceState(null, '', here.pathname);
-const cloud = import.meta.env.VITE_ACCOUNTS === 'off' || start || here.protocol === 'app:' ? null
+const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || here.protocol === 'app:' ? null
   : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code }));
-void cloud?.start(back);
+void cloud?.start(back ? code ? 'code' : 'refused' : undefined);
 
 let scene: SceneHandle | null = null;
 const audio = createAudio();
@@ -48,7 +48,7 @@ const ui = mountUI(root, store, {
   onInsets: (insets) => { place = insets; scene?.setInsets(insets); },
   onSound: (id) => audio.play(id),
   cloud,
-  back,
+  back: back && !!cloud,
 });
 
 /** message à la place de la carte ; le jeu reste jouable avec les menus */

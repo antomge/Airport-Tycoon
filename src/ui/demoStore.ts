@@ -36,7 +36,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
       if (view) return view;
       const flow = computeFlow(state);
       alert = autoOn(state, 'build') ? null : alertOf(state, flow, alert);
-      return (view = { state, flow, alert, settings, qty, offline, today, collected, played: 0, save });
+      return (view = { state, flow, alert, settings, qty, offline, today, collected, save });
     },
     subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },
     async start() { timer ??= setInterval(() => swap(live(state, 0.1)), 100); },

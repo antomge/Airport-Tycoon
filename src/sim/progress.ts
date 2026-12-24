@@ -21,7 +21,7 @@ export const rankOf = (id: AirportId): number => Object.keys(AIRPORTS).indexOf(i
 
 export function createState(now: number): GameState {
   return {
-    airport: 'aerodrome', cash: AIRPORTS.aerodrome.startCash, levels: startLevels('aerodrome'),
+    born: Math.max(0, now), acts: 0, lastAct: 0, airport: 'aerodrome', cash: AIRPORTS.aerodrome.startCash, levels: startLevels('aerodrome'),
     earnedHere: 0, earnedTotal: 0, pax: 0, flights: 0, playedSec: 0, lastSeen: now, tutorialStep: 0,
     team: { services: 0, shops: 0, runway: 0 }, event: null, nextEvent: FIRST_EVENT, rush: 0, seed: 1 + Math.abs(Math.floor(now)) % 2_147_483_646,
     wings: 0, miles: 0, boost: 0, earnedRun: 0, missions: [], daily: { day: 0, count: 0 }, decor: { owned: [], livery: 'house', style: 'original' },

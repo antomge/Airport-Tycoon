@@ -5,8 +5,8 @@ import { memory, V3 } from '../app/fake.ts';
 import { decode, encode } from '../app/save.ts';
 import { fakeAccounts } from './fake.ts';
 import { fakeSupabase } from './fake-supabase.ts';
-import { PROJECT } from './project.ts';
-import { SESSION_KEY, supabaseServer } from './supabase.ts';
+import { PROJECT, SESSION_KEY } from './project.ts';
+import { supabaseServer } from './supabase.ts';
 
 const URL_ = 'https://projet.example', KEY = 'cle-publique', HOME = 'https://jeu.example/?compte';
 const file = (cash: number) => { const f = decode(V3)!; return encode({ ...f, savedAt: Date.now(), state: { ...f.state, cash, lastSeen: Date.now() } }); };

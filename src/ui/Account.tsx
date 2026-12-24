@@ -135,7 +135,7 @@ export function AccountScreen({ onClose, onChoose }: { onClose(): void; onChoose
         <Button tone="plain" onClick={() => go('home')}>{tr('delete.keep')}</Button>
       </>}>
         <p>{tr('delete.text2')}</p>
-        {net.failed && <Alert>{tr('account.failed')}</Alert>}
+        {net.failed && <Alert>{tr('delete.failed')}</Alert>}
       </Dialog>
     );
   }
@@ -146,7 +146,7 @@ export function AccountScreen({ onClose, onChoose }: { onClose(): void; onChoose
   if (status === 'out' || busy) {
     return (
       <Dialog key="out" title={tr('account.protect')} onClose={onClose} cross art={<Art sky="day" icon="account" />}>
-        {news === 'failed' && <Alert>{tr('account.notDone')}</Alert>}
+        {(news === 'failed' || news === 'unsent') && <Alert>{tr(news === 'failed' ? 'account.notDone' : 'account.unsent')}</Alert>}
         <p>{tr('account.why')}</p>
         <GoogleButton busy={busy} onClick={() => { if (!busy) void cloud.signIn(); }} />
         <p class="aside">{tr('account.privacy')}</p>
@@ -166,7 +166,7 @@ export function AccountScreen({ onClose, onChoose }: { onClose(): void; onChoose
       {status === 'newer' && <><p>{tr('newer.text')}</p><Button onClick={() => window.location.reload()}>{tr('newer.go')}</Button></>}
       {status === 'choose' && <Button onClick={onChoose}>{tr('account.compare')}</Button>}
       <div class="links">
-        {shelf}
+        {status !== 'choose' && shelf}
         <button type="button" class="link" onClick={() => net.run(async () => { await cloud.signOut(); return true; })}>{tr('account.signOut')}</button>
         <button type="button" class="link" onClick={() => go('delete')}>{tr('delete.open')}</button>
       </div>
@@ -201,8 +201,8 @@ function Shelf({ onBack, onPick }: { onBack(): void; onPick(item: Kept): void })
   );
 }
 
-/** Le joueur a joué de deux côtés : lui seul sait laquelle garder. Aucune n'est mise en avant. */
-export function ChoiceScreen({ there, onLater }: { there: Kept; onLater(): void }) {
+/** Deux parties pour un compte : le joueur seul sait laquelle garder. Aucune n'est mise en avant. `foreign` : celle d'ici vient d'un autre compte. */
+export function ChoiceScreen({ there, foreign, onLater }: { there: Kept; foreign: boolean; onLater(): void }) {
   const { store, tr, sound } = useEnv(), { cloud } = useCloud(), ago = useAgo(), net = useNetwork();
   // la partie d'ici avance pendant qu'on lit : on la montre telle qu'elle était à l'ouverture
   const [here] = useState(() => store.get().state);
@@ -217,13 +217,13 @@ export function ChoiceScreen({ there, onLater }: { there: Kept; onLater(): void 
   );
   return (
     <Dialog title={tr('two.title')} onClose={onLater} shield={400}>
-      <p>{tr('two.text')}</p>
+      <p>{tr(foreign ? 'two.textOther' : 'two.text')}</p>
       <ul class="two">
         {card('here', here, tr('two.here'), tr('two.now'))}
-        {card('there', there.file.state, tr('two.there', { device: there.device }), ago(there.at))}
+        {there.id === 'new' ? card('there', there.file.state, tr('two.new'), tr('two.newText')) : card('there', there.file.state, tr('two.there', { device: there.device }), ago(there.at))}
       </ul>
       {net.failed && <Alert>{tr('account.failed')}</Alert>}
-      <p class="aside">{tr('two.safe')}</p>
+      <p class="aside">{tr(foreign ? 'two.safeOther' : 'two.safe')}</p>
       <button type="button" class="link" onClick={onLater}>{tr('two.later')}</button>
     </Dialog>
   );

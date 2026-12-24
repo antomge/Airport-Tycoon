@@ -28,7 +28,6 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
   let qty: Qty = 1;
   let report: OfflineReport | null = null;
   let collected = 0;
-  let played = 0;
   let status: SaveStatus = 'ok';
 
   let claim: Claim | null = null;
@@ -54,7 +53,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     const flow = computeFlow(state);
     // le pilote s'occupe déjà des services : rien à signaler au joueur
     alert = autoOn(state, 'build') ? null : alertOf(state, flow, alert);
-    return (view = { state, flow, alert, settings, qty, offline: report, today: p.today(), collected, played, save: status });
+    return (view = { state, flow, alert, settings, qty, offline: report, today: p.today(), collected, save: status });
   };
   const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
   const setStatus = (next: SaveStatus) => { if (status !== next) { status = next; emit(); } };
@@ -90,6 +89,8 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     }
   }
 
+  const acted = (s: GameState): GameState => ({ ...s, acts: s.acts + 1, lastAct: Math.max(0, p.now()) });
+
   /**
    * Joue un coup : fait avancer la partie, applique `act`, prévient les menus. Null si le coup est refusé.
    * Refusé aussi quand le pilote vient de déménager ou de s'envoler pendant cette avance : le joueur visait l'ancien aéroport.
@@ -99,7 +100,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     const { airport, stats: { takeoffs } } = state;
     advance();
     const done = state.airport === airport && state.stats.takeoffs === takeoffs ? act(state) : null;
-    if (done) { state = done.state; played++; }
+    if (done) state = acted(done.state);
     emit();
     return done;
   }
@@ -271,10 +272,10 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     }),
     reset: () => life(async () => {
       if (!running) return;
-      state = fresh(p.now());
+      // un geste voulu : une partie vierge sans lui serait celle d'un appareil qui a perdu sa sauvegarde
+      state = acted(fresh(p.now()));
       alert = null;
       report = null;
-      played++;
       emit();
       await overwrite();
     }),
@@ -283,10 +284,10 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       await save();
       return file;
     },
-    async adopt(next, at) {
+    async adopt(next, from) {
       let done = false;
       await life(async () => {
-        if (!running || (at !== undefined && at !== played)) return;
+        if (!running || (from && (from.born !== state.born || from.acts !== state.acts))) return;
         state = next;
         alert = null;
         report = null;
@@ -304,9 +305,8 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       // Sans avancer d'abord : l'action que le joueur voit encore est la sienne.
       const done = running ? collect(state) : null;
       if (!done) return null;
-      state = done.state;
+      state = acted(done.state);
       collected++;
-      played++;
       emit();
       return { kind: done.kind, cash: done.cash };
     },
