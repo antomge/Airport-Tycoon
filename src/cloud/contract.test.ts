@@ -35,6 +35,9 @@ test('mêmes réponses, appel après appel', async () => {
     for (let i = 0; i < 60; i++) {
       const [a, b] = [await one(fake).catch(() => 'échec'), await two(pg).catch(() => 'échec')];
       expect(a, `graine ${seed}, appel ${i}`).toEqual(b);
+      // la base des tests compte en millisecondes, la vraie en microsecondes : dans la même, l'ordre des écartées serait tiré au sort
+      const now = Date.now();
+      while (Date.now() === now) await null;
       kinds.add(JSON.stringify(a).match(/"why":"\w+"|"ok":true|échec/)?.[0] ?? 'autre');
     }
   }
