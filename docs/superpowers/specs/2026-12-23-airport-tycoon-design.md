@@ -1,4 +1,4 @@
-# Conception du jeu (nom de projet : Airport-Tycoon)
+# Conception de Pocket Tarmac (nom de projet : Airport-Tycoon)
 
 Date : 23 décembre 2026. Statut : **validé par Antoine le 23 décembre 2026**.
 
@@ -315,11 +315,14 @@ Un essai technique très court sur un vrai téléphone et dans Electron a lieu p
 | Installer l'outil GitHub et te connecter | Dès que possible |
 | Tester chaque étape sur ton téléphone | Fin de chaque étape |
 | Créer le compte Supabase | Avant l'étape 3 |
-| Choisir le nom définitif | Avant l'étape 4 |
+| Choisir le nom définitif | Fait : Pocket Tarmac |
+| Faire vérifier le nom auprès de l'INPI ou d'un professionnel | Avant de créer la fiche des boutiques |
 | Créer les comptes Apple, Google et Steam, et payer les frais | Début de l'étape 4 |
 | Trouver au moins 12 testeurs Android | Début de l'étape 4 |
 
-Le nom doit changer avant la sortie : plusieurs jeux très proches existent déjà, dont « Idle Airport Tycoon » sur l'App Store et « Pixel Airport Tycoon » sur Steam.
+**Le nom : Pocket Tarmac [Toi, le 24/12/2026].** « Airport Tycoon » était déjà trop utilisé, dont « Idle Airport Tycoon » sur l'App Store et « Pixel Airport Tycoon » sur Steam.
+
+Vérifié le 24/12/2026 : aucun jeu ni aucune application de ce nom sur l'App Store (France, États-Unis), Google Play et Steam, et aucune marque « Pocket Tarmac » dans [TMview](https://www.tmdn.org/tmview/). Mais « TARMAC » seul est déposé par plusieurs sociétés dans les catégories des logiciels et des loisirs (9, 28 et 41) : en France, une société de simulation de vol (dépôt 4918745, 2022) et « MINITARMAC » (dépôt 5309743, octobre 2026) ; en Europe et au Benelux, une marque de vélos et une radio-télévision. Le contenu exact de ces dépôts n'a pas été lu. À faire vérifier par un professionnel ou l'INPI avant de payer une sortie sous ce nom ; d'ici là, l'identifiant définitif de l'application n'est pas créé.
 
 ## 8. Laissé à la réalisation
 
