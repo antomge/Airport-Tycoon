@@ -1,0 +1,11 @@
+{
+  "appId": "com.pockettarmac.game",
+  "appName": "Pocket Tarmac",
+  "webDir": "dist",
+  "backgroundColor": "#2b3553",
+  "zoomEnabled": false,
+  "android": { "minWebViewVersion": 117 },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" }
+  }
+}

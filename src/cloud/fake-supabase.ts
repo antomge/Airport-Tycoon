@@ -20,6 +20,9 @@ export function fakeSupabase(accounts: ReturnType<typeof fakeAccounts>, o: { key
     return { access_token, refresh_token, token_type: 'bearer', expires_in: seconds, expires_at: at, user: { id: who.id, aud: 'authenticated', email: who.email, app_metadata: {}, user_metadata: { full_name: 'Nom Privé' }, created_at: '' } };
   }
 
+  /** le jeton que l'application Android reçoit de Google, marqué de l'empreinte demandée */
+  const idToken = (who: Player, nonce: string) => `google.${btoa(JSON.stringify({ id: who.id, nonce }))}`;
+
   async function handle(method: string, address: string, headers: Record<string, string>, raw: string | null): Promise<Answer> {
     const url = new URL(address), path = url.pathname, q = url.searchParams, body = (raw ? JSON.parse(raw) : {}) as Record<string, never>;
     log.push(`${method} ${path}`);
@@ -37,6 +40,11 @@ export function fakeSupabase(accounts: ReturnType<typeof fakeAccounts>, o: { key
       codes.delete(body['auth_code']!);
       if (!known || text(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body['code_verifier']))) !== known.challenge) return { status: 400, body: { code: 'bad_code_verifier', message: 'code refusé' } };
       return { status: 200, body: session(known.who) };
+    }
+    if (path === '/auth/v1/token' && q.get('grant_type') === 'id_token') {
+      const token = JSON.parse(atob(String(body['id_token']).replace('google.', ''))) as { id: string; nonce: string }, who = google.who?.id === token.id ? google.who : null;
+      const print = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body['nonce'])))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      return who && body['provider'] === 'google' && print === token.nonce ? { status: 200, body: session(who) } : { status: 400, body: { code: 'bad_jwt', message: 'Nonces mismatch' } };
     }
     if (path === '/auth/v1/token') {
       const who = refresh.get(body['refresh_token']!);
@@ -59,5 +67,5 @@ export function fakeSupabase(accounts: ReturnType<typeof fakeAccounts>, o: { key
     } catch { return { status: 409, body: { message: 'refus de la base' } }; }
     return { status: 404, body: { message: 'inconnu' } };
   }
-  return { handle, log, google };
+  return { handle, log, google, idToken };
 }

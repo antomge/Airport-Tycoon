@@ -1,7 +1,7 @@
 import { createStore } from './app/store.ts';
 import { arrival } from './app/trial.ts';
 import { createAudio } from './audio/index.ts';
-import { PROJECT } from './cloud/project.ts';
+import { GOOGLE_CLIENT, PROJECT } from './cloud/project.ts';
 import { createCloud, type Cloud } from './cloud/sync.ts';
 import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
@@ -15,18 +15,21 @@ import { brief } from './ui/format.ts';
 const base = new URL('./', document.baseURI).href;
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = document.querySelector<HTMLElement>('#ui')!;
 
+// Dans l'application pour téléphone, Android a posé cet objet avant l'ouverture de la page.
+const phone = 'Capacitor' in globalThis ? await import('./platform/phone.ts') : null;
+
 // Une version d'essai commence plus loin, dans une partie à part : la vraie sauvegarde n'est ni lue ni touchée.
 const asked: unknown = import.meta.env.VITE_START, lang = webPlatform().language();
 const start = asked === 'choix' ? await (await import('./app/trial-menu.ts')).choose(base, lang) : Object.values(AIRPORTS).find((a) => a.id === asked)?.id;
-const platform = webPlatform(start && `essai-${start}`);
+const platform = webPlatform(start && `essai-${start}`, phone?.storage);
 const store = createStore(platform, start && ((now) => arrival(start, now)));
 await store.start();
 
-// Le compte : pas dans les versions d'essai. Sur PC, la page de Google s'ouvre dans le navigateur du joueur (electron/loopback.cjs).
+// Le compte : pas dans les versions d'essai. Sur Android, Google répond dans l'application. Sur PC, la page de Google s'ouvre dans le navigateur du joueur (electron/loopback.cjs).
 const here = new URL(location.href), back = here.searchParams.has('compte'), code = here.searchParams.get('code');
 if (back) history.replaceState(null, '', here.pathname);
 const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || (here.protocol === 'app:' && !desktop) ? null
-  : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code, desktop, words: () => {
+  : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code, google: phone && ((nonce) => phone.google(GOOGLE_CLIENT, nonce)), desktop, words: () => {
     const { lang } = store.get().settings;
     return { lang, done: [t(lang, 'browser.done'), t(lang, 'browser.doneText')], refused: [t(lang, 'browser.refused'), t(lang, 'browser.refusedText')] };
   } }));
@@ -37,6 +40,8 @@ cloud?.subscribe(() => {
   trouble = now;
 });
 void cloud?.start(back ? code ? 'code' : 'refused' : undefined);
+
+phone?.onBack();
 
 let scene: SceneHandle | null = null;
 const audio = createAudio();

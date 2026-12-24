@@ -7,6 +7,8 @@ import { C, mod, r } from './props.ts';
 export const GRID = 64;
 /** le même dessin avec de la marge : Android découpe l'icône en rond et n'en garde que le milieu */
 export const WIDE = 88;
+/** l'icône d'une application Android : le téléphone la découpe à sa façon et ne garantit que le rond du milieu, 66 points sur 108 */
+export const ADAPTIVE = 110;
 const SUN = [0xff, 0xc9, 0x3a], HALO = [0xff, 0xdd, 0x7d];
 
 const zoom = (k: number): Cam => ({ d: ISO.d, o: (x, y) => ISO.o(x / k, y / k), p: (x, y, z) => { const [a, b] = ISO.p(x, y, z); return [a * k, b * k]; } });
@@ -87,6 +89,9 @@ export function ico(images: { size: number; data: Buffer }[]): Buffer {
   });
   return Buffer.concat([head, ...images.map((i) => i.data)]);
 }
+
+/** quatre pixels par carré : la finesse des meilleurs écrans */
+export const androidIcon = (): Buffer => png(resize(appIcon(ADAPTIVE), ADAPTIVE, ADAPTIVE * 4, 3), ADAPTIVE * 4, ADAPTIVE * 4, 3);
 
 /** tous les fichiers de l'icône ; leurs noms sont repris dans index.html, le manifeste du site et la version Windows */
 export function appFiles(): Record<string, Buffer> {

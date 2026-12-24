@@ -10,3 +10,4 @@ public/art/
 sortie/
 test-results/
 playwright-report/
+android/app/src/main/res/drawable-xxxhdpi/icon.png
