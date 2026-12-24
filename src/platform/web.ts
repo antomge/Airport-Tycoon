@@ -83,6 +83,12 @@ export function webPlatform(game = 'airport-tycoon'): Platform {
     now: () => Date.now(),
     today: () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000),
     language: () => (globalThis.navigator?.language?.toLowerCase().startsWith('fr') ? 'fr' : 'en'),
+    device() {
+      const { userAgent = '', maxTouchPoints = 0 } = globalThis.navigator ?? {};
+      // un iPad se présente comme un Mac, mais son écran se touche
+      if (/iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) return 'iPad';
+      return /iPhone/.test(userAgent) ? 'iPhone' : /Android/.test(userAgent) ? 'Android' : /Macintosh/.test(userAgent) ? 'Mac' : 'PC';
+    },
     prefersReducedMotion: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
     onPause(fn) {
       const hidden = () => { if (document.visibilityState === 'hidden') fn(); };

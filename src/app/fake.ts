@@ -66,6 +66,7 @@ export function fakePlatform(mem = memory(), room = lockRoom(), start = 1_000_00
     now: () => clock.t,
     today: () => Math.floor(clock.t / 86_400_000),
     language: () => 'fr',
+    device: () => 'PC',
     prefersReducedMotion: () => true,
     onPause: (fn) => listen(pause, fn),
     onResume: (fn) => listen(resume, fn),

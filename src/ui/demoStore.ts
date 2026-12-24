@@ -1,4 +1,5 @@
 /** Un faux Store en mémoire, avec les vraies règles : sert à la démo et aux tests des menus. */
+import { VERSION } from '../app/save.ts';
 import type { SaveStatus, Settings, Store, View } from '../app/types.ts';
 import { alertOf, autoOn, buy, buyDecor, claimDaily, claimMission, claimStar, collect, computeFlow, countFor, createState, hire, live, move, refill, setAuto, takeOff, useBoost, wear } from '../sim/index.ts';
 import type { GameState, OfflineReport, Qty } from '../sim/types.ts';
@@ -35,7 +36,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
       if (view) return view;
       const flow = computeFlow(state);
       alert = autoOn(state, 'build') ? null : alertOf(state, flow, alert);
-      return (view = { state, flow, alert, settings, qty, offline, today, collected, save });
+      return (view = { state, flow, alert, settings, qty, offline, today, collected, played: 0, save });
     },
     subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },
     async start() { timer ??= setInterval(() => swap(live(state, 0.1)), 100); },
@@ -73,6 +74,8 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
     setSettings(p) { settings = { ...settings, ...p }; emit(); },
     setTutorialStep(n) { swap({ ...state, tutorialStep: n }); },
     async takeOver() { save = 'ok'; emit(); },
+    async peek() { return { v: VERSION, savedAt: state.lastSeen, state, settings }; },
+    async adopt(next) { return swap(next); },
     async reset() { alert = null; swap(createState(0)); },
     patch(p) { swap({ ...state, ...p }); },
   };

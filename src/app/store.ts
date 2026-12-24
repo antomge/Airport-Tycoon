@@ -28,6 +28,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
   let qty: Qty = 1;
   let report: OfflineReport | null = null;
   let collected = 0;
+  let played = 0;
   let status: SaveStatus = 'ok';
 
   let claim: Claim | null = null;
@@ -53,7 +54,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     const flow = computeFlow(state);
     // le pilote s'occupe déjà des services : rien à signaler au joueur
     alert = autoOn(state, 'build') ? null : alertOf(state, flow, alert);
-    return (view = { state, flow, alert, settings, qty, offline: report, today: p.today(), collected, save: status });
+    return (view = { state, flow, alert, settings, qty, offline: report, today: p.today(), collected, played, save: status });
   };
   const emit = () => { view = null; for (const fn of [...listeners]) fn(); };
   const setStatus = (next: SaveStatus) => { if (status !== next) { status = next; emit(); } };
@@ -98,7 +99,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     const { airport, stats: { takeoffs } } = state;
     advance();
     const done = state.airport === airport && state.stats.takeoffs === takeoffs ? act(state) : null;
-    if (done) state = done.state;
+    if (done) { state = done.state; played++; }
     emit();
     return done;
   }
@@ -212,6 +213,25 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
 
   const onLost = () => lose(true);
 
+  /** Écrit une partie qui n'est pas la suite de la précédente. La secours aussi, sinon l'ancienne pourrait revenir. */
+  function overwrite(): Promise<void> {
+    const file = snapshot();
+    return writes(async () => {
+      const raw = encode(file);
+      try {
+        await p.storage.set(MAIN_KEY, raw);
+        known = raw;
+        blind = false;
+        await p.storage.set(BACKUP_KEY, raw).catch(() => p.storage.remove(BACKUP_KEY));
+        unsaved = false;
+        setStatus('ok');
+      } catch {
+        unsaved = true;
+        setStatus('unavailable');
+      }
+    });
+  }
+
   return {
     get: current,
     subscribe(fn) {
@@ -254,24 +274,30 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       state = fresh(p.now());
       alert = null;
       report = null;
+      played++;
       emit();
-      const file = snapshot();
-      await writes(async () => {
-        const raw = encode(file);
-        try {
-          await p.storage.set(MAIN_KEY, raw);
-          known = raw;
-          blind = false;
-          // La secours aussi, sinon l'ancienne partie pourrait revenir.
-          await p.storage.set(BACKUP_KEY, raw).catch(() => p.storage.remove(BACKUP_KEY));
-          unsaved = false;
-          setStatus('ok');
-        } catch {
-          unsaved = true;
-          setStatus('unavailable');
-        }
-      });
+      await overwrite();
     }),
+    async peek() {
+      const file = snapshot();
+      await save();
+      return file;
+    },
+    async adopt(next, at) {
+      let done = false;
+      await life(async () => {
+        if (!running || (at !== undefined && at !== played)) return;
+        state = next;
+        alert = null;
+        report = null;
+        // caché, le jeu créditera l'absence à son retour
+        if (!paused) advance(true);
+        emit();
+        await overwrite();
+        done = true;
+      });
+      return done;
+    },
     buy: (id) => simple((s) => buy(s, id, countFor(s, id, qty))),
     hire: (id) => simple((s) => hire(s, id)),
     collect() {
@@ -280,6 +306,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       if (!done) return null;
       state = done.state;
       collected++;
+      played++;
       emit();
       return { kind: done.kind, cash: done.cash };
     },
