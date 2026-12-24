@@ -26,9 +26,11 @@
 
     </application>
 
-    <!-- pour le compte, et rien d'autre -->
+    <!-- pour le compte ; le module des notifications ajoute les siennes : les afficher, et les remettre après un redémarrage -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- la bibliothèque de Google les demande pour les clés d'accès, dont le jeu ne se sert pas -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
+    <!-- à une minute près, la caisse pleine peut attendre -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

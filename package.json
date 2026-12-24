@@ -33,6 +33,7 @@
   "dependencies": {
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",
+    "@capacitor/local-notifications": "9.0.1",
     "@capacitor/preferences": "9.0.3",
     "@fontsource-variable/lexend": "^5.3.1",
     "@supabase/auth-js": "2.121.0",

@@ -6,11 +6,19 @@ import { autoOn, move, perk, takeOffOpen } from '../sim/index.ts';
 import type { OfflineReport } from '../sim/types.ts';
 import { AccountEntry } from './Account.tsx';
 import { Art, Dialog } from './Dialog.tsx';
-import { useCloud, useEnv, useShown } from './env.ts';
+import { useCloud, useEnv, usePocket, useShown } from './env.ts';
 import { count, duration, money, tally } from './format.ts';
 import { goalOf } from './goal.ts';
 import { Button, Icon, PLANE_OF, Prize, Switch, Volume } from './parts.tsx';
 
+
+/** L'aéroport s'est arrêté faute de joueur : c'est le bon moment pour proposer d'être prévenu, une seule fois. */
+function Reminder() {
+  const { tr } = useEnv(), { pocket, habits } = usePocket(), [said, setSaid] = useState<'offline.rung' | 'settings.ringNo' | null>(null);
+  if (!pocket || (habits!.ring && !said)) return null;
+  if (said) return <p class="aside" role="status">{tr(said)}</p>;
+  return <button type="button" class="link" onClick={() => void pocket.setRing(true).then((ok) => setSaid(ok ? 'offline.rung' : 'settings.ringNo'))}>{tr('offline.ring')}</button>;
+}
 
 /** `from` : la partie vient d'être reprise d'un autre appareil */
 export function OfflineScreen({ report, from, onSeen }: { report: OfflineReport; from: string | null; onSeen(): void }) {
@@ -22,6 +30,7 @@ export function OfflineScreen({ report, from, onSeen }: { report: OfflineReport;
       actions={<Button onClick={close}>{tr('offline.go')}</Button>}>
       {from && <p>{tr('offline.from', { device: from })}</p>}
       <p>{report.capped ? tr('offline.capped', { away: duration(report.awaySec, lang), time }) : tr('offline.text', { time })}</p>
+      {report.capped && <Reminder />}
       <Prize label={tr('offline.cash')} value={`+${money(report.cash, lang)}`} />
       <div class="facts">
         <ul>
@@ -172,7 +181,7 @@ export function NoSaveScreen({ onClose }: { onClose(): void }) {
 export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): void; onReset(): void; onAccount(): void }) {
   const { store, tr, sound } = useEnv(), online = useCloud().view?.status === 'safe';
   const { settings, unsaved } = useShown(store, (v) => ({ settings: v.settings, unsaved: v.save === 'unavailable' }))!;
-  const [asked, setAsked] = useState(0);
+  const [asked, setAsked] = useState(0), { pocket, habits } = usePocket(), [blocked, setBlocked] = useState(false);
 
   if (asked === 1) {
     return (
@@ -211,6 +220,11 @@ export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): voi
       <Volume icon="music" label={tr('settings.music')} value={settings.music} onChange={(music) => store.setSettings({ music })} />
       {/* un achat, au nouveau volume : le bruit qu'on entendra le plus */}
       <Volume icon="sound" label={tr('settings.sound')} value={settings.sound} onChange={(v) => { store.setSettings({ sound: v }); sound('buy'); }} />
+      {habits && <>
+        <Switch on={habits.buzz} label={tr('settings.buzz')} text={tr('settings.buzzText')} onPress={() => { pocket!.setBuzz(!habits.buzz); sound('switch'); }} />
+        <Switch on={habits.ring} label={tr('settings.ring')} text={tr('settings.ringText')} onPress={() => { sound('switch'); void pocket!.setRing(!habits.ring).then((ok) => setBlocked(!ok)); }} />
+        {blocked && <p class="aside" data-alert role="alert">{tr('settings.ringNo')}</p>}
+      </>}
       <Switch on={settings.reducedMotion} label={tr('settings.motion')} text={tr('settings.motionText')}
         onPress={() => { store.setSettings({ reducedMotion: !settings.reducedMotion }); sound('switch'); }} />
       <Switch on={settings.eco} label={tr('settings.eco')} text={tr('settings.ecoText')}

@@ -41,12 +41,14 @@ export function noErrors(except?: RegExp): void {
   test.afterEach(({ page }) => expect(problems.get(page)!.filter((text) => !except?.test(text))).toEqual([]));
 }
 
-/** place une sauvegarde avant l'ouverture */
-export async function saved(page: Page, airport: AirportId, level: number, cash: number, earnedHere: number, more: Partial<GameState> = {}): Promise<void> {
+/** une sauvegarde écrite comme par le jeu */
+export function game(airport: AirportId, level: number, more: Partial<GameState> = {}): string {
   const now = Date.now(), levels = Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level]));
-  const raw = encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false, music: 0.5, sound: 0.7 }, state: { ...createState(now), airport, cash, levels, earnedHere, earnedTotal: earnedHere, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99, ...more } });
-  await stored(page, raw);
+  return encode({ v: VERSION, savedAt: now, settings: { lang: 'fr', reducedMotion: false, eco: false, music: 0.5, sound: 0.7 }, state: { ...createState(now), airport, levels, pax: 9e6, flights: 9000, playedSec: 9000, lastSeen: now, tutorialStep: 99, ...more } });
 }
+/** place une sauvegarde avant l'ouverture */
+export const saved = (page: Page, airport: AirportId, level: number, cash: number, earnedHere: number, more: Partial<GameState> = {}) =>
+  stored(page, game(airport, level, { cash, earnedHere, earnedTotal: earnedHere, ...more }));
 /** `asked` : le compte a déjà été proposé, sinon il le serait au premier déménagement */
 export const stored = (page: Page, raw: string, asked = true) =>
   page.addInitScript(([key, value, seen]) => { if (seen) localStorage.setItem(seen, '1'); if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!); }, [MAIN_KEY, raw, asked ? ASKED_KEY : ''] as const);

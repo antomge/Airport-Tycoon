@@ -50,10 +50,12 @@ await wait(1500);
 await shot('debut');
 must(await page.js(`(() => { const r = document.querySelector(${JSON.stringify(SETTINGS)}).getBoundingClientRect(), bar = document.querySelector('.nav').getBoundingClientRect(); return r.top >= 24 && Math.floor(bar.bottom) <= innerHeight && parseFloat(getComputedStyle(document.querySelector('.ui')).getPropertyValue('--sab')) > 0; })()`), 'rien n’est caché par la caméra ni par la barre du bas');
 const before = await page.js<number>(LEVEL);
+const felt = sh('dumpsys vibrator_manager').split('\n').filter((l) => l.includes(APP) && l.includes('usage: TOUCH')).length;
 await page.tap('[data-guide="buy-checkin"]');
 const kept = async () => await page.js(LEVEL) === before + 1, seen = (state: string) => async () => await page.js('document.visibilityState') === state;
 const open = () => page.js<boolean>(`!!document.querySelector('${DIALOG}')`);
 await soon(`vend une amélioration (niveau ${before} → ${before + 1})`, kept);
+await soon('l’achat se sent sous le doigt', () => sh('dumpsys vibrator_manager').split('\n').filter((l) => l.includes(APP) && l.includes('usage: TOUCH')).length > felt);
 await soon('joue sa musique', heard);
 
 await page.tap(SETTINGS);
@@ -66,6 +68,31 @@ await soon('sans fenêtre, le bouton retour range le jeu', () => !front());
 await soon('rangé, il se met en pause et se tait', seen('hidden'), () => !heard());
 show();
 await soon('il revient là où il était, avec sa musique', seen('visible'), kept, heard);
+
+// le message « caisse pleine » : la vraie demande d'Android, puis l'heure prévue, puis le message lui-même
+interface Planned { notifications: { title: string; body: string; schedule?: { at: string } }[] }
+const planned = async () => (await page.js<Planned>(`Capacitor.nativePromise('LocalNotifications', 'getPending', {})`)).notifications;
+const shown = () => sh('dumpsys notification --noredact').split('\n').some((l) => l.includes('NotificationRecord') && l.includes(APP));
+const RING = `[...document.querySelectorAll('[role=switch]')].find((b) => b.innerText.includes('Me prévenir'))`;
+await page.tap(SETTINGS);
+await page.js(`${RING}.id = 'ring'; document.querySelector('#ring').scrollIntoView({ block: 'center' })`);
+await page.tap('#ring');
+let allow: RegExpExecArray | null = null;
+for (let i = 0; i < 10 && !allow; i++) { sh('uiautomator dump /sdcard/ui.xml'); allow = /permission_allow_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(sh('cat /sdcard/ui.xml')); }
+if (allow) sh(`input tap ${(Number(allow[1]) + Number(allow[3])) / 2} ${(Number(allow[2]) + Number(allow[4])) / 2}`);
+await soon('demande à Android le droit de prévenir, et l’obtient', () => !!allow, () => page.js(`${RING}?.getAttribute('aria-checked') === 'true'`));
+sh('input keyevent HOME');
+await soon('rangé, prévoit un seul message, jamais la nuit', async () => (await planned()).length === 1, () => sh('dumpsys alarm').includes(`${APP}/com.capacitorjs.plugins.localnotifications`) || sh('dumpsys alarm').includes(APP));
+const [next] = await planned(), when = new Date(next?.schedule?.at ?? 0);
+must(when.getTime() > Date.now() + 7.9 * 3_600_000 && when.getHours() >= 9 && when.getHours() < 22, `le message partira ${when.toLocaleString('fr-FR')} : « ${next?.title} ${next?.body} »`);
+// on n'attend pas jusque-là : le même, tout de suite
+await page.js(`Capacitor.nativePromise('LocalNotifications', 'schedule', { notifications: [{ id: 1, channelId: 'caisse', title: ${JSON.stringify(next?.title)}, body: ${JSON.stringify(next?.body)}, isExactNotification: false }] })`);
+await soon('le message s’affiche', shown);
+if (shots) { sh('cmd statusbar expand-notifications'); await wait(1200); await shot('message'); sh('cmd statusbar collapse'); await wait(500); }
+show();
+await soon('de retour dans le jeu, il disparaît et plus rien n’est prévu', () => !shown(), async () => !(await planned()).length, seen('visible'));
+sh('input keyevent BACK');
+await soon('la fenêtre se ferme', async () => !await open());
 
 // la feuille de Google appartient au téléphone : on répond à sa place, avec un jeton que le faux Supabase vérifie
 await page.js(`(() => { const bridge = Capacitor, real = bridge.nativePromise.bind(bridge); bridge.nativePromise = (plugin, method, o) => plugin === 'Google' ? Promise.resolve({ token: 'google.' + btoa(JSON.stringify({ id: ${JSON.stringify(me.id)}, nonce: o.nonce })) }) : real(plugin, method, o); })()`);

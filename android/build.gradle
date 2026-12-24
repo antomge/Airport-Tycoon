@@ -20,3 +20,11 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// Le module des notifications réclame Java 21 lui-même. Un Java plus récent sait fabriquer pour le 21 : on prend celui de la machine.
+subprojects {
+    afterEvaluate {
+        def java = extensions.findByType(JavaPluginExtension)
+        if (java?.toolchain?.languageVersion?.present) java.toolchain.languageVersion.set(JavaLanguageVersion.of(JavaVersion.current().majorVersion))
+    }
+}

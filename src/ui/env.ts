@@ -1,5 +1,6 @@
 import { createContext } from 'preact';
 import { useContext, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
+import type { Habits, Pocket } from '../app/pocket.ts';
 import type { Store, View } from '../app/types.ts';
 import type { Cloud, CloudView } from '../cloud/sync.ts';
 import type { SoundId } from '../audio/types.ts';
@@ -20,6 +21,8 @@ export interface Env {
   /** le même en un mot */
   shortOf(id: ElementId): string;
   icon(name: string): string;
+  /** ce que le jeu fait en plus dans l'application pour téléphone ; null ailleurs */
+  pocket: Pocket | null;
   /** joue l'effet qui répond à un geste */
   sound(id: SoundId): void;
   /** annonce au lecteur d'écran */
@@ -39,6 +42,12 @@ export function useCloud(cloud: Cloud | null = useEnv().cloud): { cloud: Cloud |
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => cloud?.subscribe(() => redraw(undefined)), [cloud]);
   return { cloud, view: cloud?.get() ?? null };
+}
+
+export function usePocket(): { pocket: Pocket | null; habits: Habits | null } {
+  const { pocket } = useEnv(), [, redraw] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => pocket?.subscribe(() => redraw(undefined)), [pocket]);
+  return { pocket, habits: pocket?.get() ?? null };
 }
 
 type Shown = Record<string, unknown>;
