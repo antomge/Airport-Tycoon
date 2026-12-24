@@ -78,8 +78,8 @@ const isDecor = (id: unknown, slot?: string): boolean =>
 function isState(s: unknown): boolean {
   return isObject(s)
     && typeof s.airport === 'string' && Object.hasOwn(AIRPORTS, s.airport)
-    && ['cash', 'earnedHere', 'earnedTotal', 'pax', 'flights', 'playedSec', 'tutorialStep', 'nextEvent', 'rush', 'seed', 'wings', 'miles', 'boost', 'earnedRun'].every((k) => isAmount(s[k]))
-    && Number.isFinite(s.lastSeen) && isTeam(s.team) && isEvent(s.event)
+    && ['born', 'acts', 'lastAct', 'cash', 'earnedHere', 'earnedTotal', 'pax', 'flights', 'playedSec', 'tutorialStep', 'nextEvent', 'rush', 'seed', 'wings', 'miles', 'boost', 'earnedRun'].every((k) => isAmount(s[k]))
+    && isAmount(s.lastSeen) && isTeam(s.team) && isEvent(s.event)
     && isObject(s.levels) && Object.values(s.levels).every(isAmount)
     && isObject(s.auto) && AUTOS.every((id) => typeof (s.auto as Record<string, unknown>)[id] === 'boolean')
     && all(s.stats, createState(0).stats) && all(s.stars, AWARDS) && Array.isArray(s.missions) && s.missions.every(isMission)
@@ -99,10 +99,21 @@ export function decode(raw: string | null): SaveFile | null {
     const box: unknown = JSON.parse(raw);
     if (!isObject(box) || box.sum !== checksum(JSON.stringify(box.data))) return null;
     const f = isObject(box.data) ? upgrade(box.data) : null;
+    if (f && isObject(f.state)) f.state = { born: 0, acts: 0, lastAct: 0, ...f.state };
     if (!f || f.v !== VERSION || !Number.isFinite(f.savedAt) || !isState(f.state) || !isSettings(f.settings)) return null;
     return f as unknown as SaveFile;
   } catch {
     return null;
+  }
+}
+
+/** Vrai si le texte est exactement celui qu'un jeu a écrit, même si ce jeu-ci ne sait pas le lire. */
+export function isIntact(raw: string): boolean {
+  try {
+    const { sum, data } = JSON.parse(raw) as { sum: unknown; data: unknown };
+    return sum === checksum(JSON.stringify(data));
+  } catch {
+    return false;
   }
 }
 

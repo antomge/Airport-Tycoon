@@ -3,23 +3,24 @@ import { useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
 import { TEXTS } from '../content/i18n.ts';
 import { autoOn, move, perk, takeOffOpen } from '../sim/index.ts';
-import type { AirportId, OfflineReport, PlaneId } from '../sim/types.ts';
+import type { OfflineReport } from '../sim/types.ts';
+import { AccountEntry } from './Account.tsx';
 import { Art, Dialog } from './Dialog.tsx';
-import { useEnv, useShown } from './env.ts';
+import { useCloud, useEnv, useShown } from './env.ts';
 import { count, duration, money, tally } from './format.ts';
 import { goalOf } from './goal.ts';
-import { Button, Icon, Prize, Switch, Volume } from './parts.tsx';
+import { Button, Icon, PLANE_OF, Prize, Switch, Volume } from './parts.tsx';
 
-/** le plus bel avion de chaque aéroport, pour le décor des fenêtres */
-const PLANE_OF: Record<AirportId, PlaneId> = { aerodrome: 'tourism', regional: 'turboprop', national: 'jet', international: 'widebody', hub: 'superjumbo', megahub: 'supersonic' };
 
-export function OfflineScreen({ report }: { report: OfflineReport }) {
+/** `from` : la partie vient d'être reprise d'un autre appareil */
+export function OfflineScreen({ report, from, onSeen }: { report: OfflineReport; from: string | null; onSeen(): void }) {
   const { store, airport, lang, tr, trn, sound } = useEnv(), { bought, moves, wings, miles } = report;
   // au toucher plutôt qu'à l'ouverture : avant un premier geste, aucun son n'est permis
-  const time = duration(report.countedSec, lang), close = () => { store.closeOffline(); sound('welcome'); };
+  const time = duration(report.countedSec, lang), close = () => { store.closeOffline(); onSeen(); sound('welcome'); };
   return (
     <Dialog title={tr('offline.title')} onClose={close} art={<Art sky="night" icon={PLANE_OF[airport]} />}
       actions={<Button onClick={close}>{tr('offline.go')}</Button>}>
+      {from && <p>{tr('offline.from', { device: from })}</p>}
       <p>{report.capped ? tr('offline.capped', { away: duration(report.awaySec, lang), time }) : tr('offline.text', { time })}</p>
       <Prize label={tr('offline.cash')} value={`+${money(report.cash, lang)}`} />
       <div class="facts">
@@ -168,8 +169,8 @@ export function NoSaveScreen({ onClose }: { onClose(): void }) {
 }
 
 /** Réglages, et la remise à zéro qui demande deux confirmations. */
-export function SettingsScreen({ onClose, onReset }: { onClose(): void; onReset(): void }) {
-  const { store, tr, sound } = useEnv();
+export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): void; onReset(): void; onAccount(): void }) {
+  const { store, tr, sound } = useEnv(), online = useCloud().view?.status === 'safe';
   const { settings, unsaved } = useShown(store, (v) => ({ settings: v.settings, unsaved: v.save === 'unavailable' }))!;
   const [asked, setAsked] = useState(0);
 
@@ -190,12 +191,13 @@ export function SettingsScreen({ onClose, onReset }: { onClose(): void; onReset(
         <Button tone="danger" onClick={() => { void store.reset(); onReset(); }}>{tr('reset.go')}</Button>
         <Button tone="plain" onClick={() => setAsked(0)}>{tr('reset.keep')}</Button>
       </>}>
-        <p>{tr('reset.text2')}</p>
+        <p>{tr(online ? 'reset.text2Safe' : 'reset.text2')}</p>
       </Dialog>
     );
   }
   return (
     <Dialog key="0" title={tr('settings.title')} onClose={onClose} cross>
+      <AccountEntry onOpen={onAccount} />
       <div class="field">
         <b id="lang-label">{tr('settings.lang')}</b>
         <div class="qty px" role="group" aria-labelledby="lang-label">
@@ -213,7 +215,7 @@ export function SettingsScreen({ onClose, onReset }: { onClose(): void; onReset(
         onPress={() => { store.setSettings({ reducedMotion: !settings.reducedMotion }); sound('switch'); }} />
       <Switch on={settings.eco} label={tr('settings.eco')} text={tr('settings.ecoText')}
         onPress={() => { store.setSettings({ eco: !settings.eco }); sound('switch'); }} />
-      <p class="aside" data-alert={unsaved || undefined}>{tr(unsaved ? 'settings.unsaved' : 'settings.saved')}</p>
+      <p class="aside" data-alert={unsaved || undefined}>{tr(unsaved ? 'settings.unsaved' : online ? 'settings.savedBoth' : 'settings.saved')}</p>
       <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>
     </Dialog>
   );

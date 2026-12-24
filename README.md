@@ -35,6 +35,9 @@ Il faut [Node.js](https://nodejs.org) 26 ou plus récent.
 | les décors | [art/maps/](art/maps/) |
 | les menus et leur style | [src/ui/](src/ui/) |
 | la musique et les effets | [src/audio/](src/audio/) |
+| le compte du joueur | [src/cloud/](src/cloud/) |
+| la base de données des comptes | [supabase/migrations/](supabase/migrations/) |
+| ce que le navigateur autorise au jeu en ligne | [public/_headers](public/_headers) |
 
 Les parties du code ne se mélangent pas :
 
@@ -42,6 +45,7 @@ Les parties du code ne se mélangent pas :
 - `src/app` fait tourner la partie et l'enregistre, avec une copie de secours.
 - `src/scene` dessine l'aéroport avec la carte graphique et ne modifie jamais la partie.
 - `src/ui` affiche les menus.
+- `src/cloud` échange la partie avec le compte ; le jeu marche pareil sans lui.
 - `src/audio` fabrique la musique et les effets en code, sans aucun fichier son.
 - `art` fabrique toutes les images à partir de modèles en trois dimensions : aucune image n'est dessinée à la main.
 
@@ -51,3 +55,11 @@ et deux pour le mégahub.
 
 Pour essayer un aéroport sans l'attendre : `VITE_START=choix npm run build` fabrique une version d'essai où
 l'on choisit son départ, dans une partie à part.
+
+## Mettre en ligne
+
+Cloudflare suit la branche `main` : chaque envoi reconstruit le jeu avec `npm run build` et le met à la même adresse,
+selon [wrangler.jsonc](wrangler.jsonc). La version de Node.js vient de [.node-version](.node-version).
+
+Un fichier de `supabase/migrations` déjà installé ne se modifie plus : un changement passe par un nouveau fichier, à lancer
+une fois dans l'éditeur SQL de Supabase.

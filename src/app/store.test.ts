@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
 import { WING_UNIT } from '../content/envol.ts';
-import { alertOf, computeFlow, countFor, createState, takeOff } from '../sim/index.ts';
+import { alertOf, computeFlow, countFor, createState, startLevels, takeOff } from '../sim/index.ts';
 import type { GameState } from '../sim/types.ts';
 import { fakePlatform, flush, lockRoom, memory } from './fake.ts';
 import { BACKUP_KEY, MAIN_KEY, VERSION, decode, encode } from './save.ts';
@@ -380,5 +380,31 @@ describe('reset', () => {
     const b = await started(undefined, mem, room);
     await b.store.reset();
     expect(saved(mem).state.cash).toBe(5000);
+  });
+});
+
+describe('ce qui reconnaît une partie', () => {
+  const RICH: Partial<GameState> = { cash: 1e9, event: null };
+  it('compte les gestes du joueur, pas le temps ni les achats du pilote', async () => {
+    const { store, run } = await started({ ...RICH, wings: 1e6, auto: { build: true, grow: true, chores: false, move: false, fly: false } });
+    await run(5000);
+    expect(store.get().state.stats.bought).toBeGreaterThan(0);
+    expect(store.get().state).toMatchObject({ born: T0, acts: 0, lastAct: 0 });
+    store.setSettings({ music: 0 });
+    store.setQty(10);
+    expect(store.get().state.acts).toBe(0);
+    expect(store.setAuto('build', false)).toBe(true);
+    expect(store.get().state).toMatchObject({ born: T0, acts: 1, lastAct: T0 + 5000 });
+    expect(store.buy('press')).toBe(false);
+    expect(store.get().state.acts).toBe(1);
+  });
+  it('un déménagement et un Envol gardent la même partie, recommencer en commence une autre', async () => {
+    const { store, clock } = await started({ ...RICH, earnedTotal: 1e30, earnedRun: 1e30, airport: 'hub', levels: startLevels('hub'), stats: { ...createState(0).stats, airports: 5 } });
+    expect(store.takeOff()).not.toBeNull();
+    expect(store.get().state).toMatchObject({ airport: 'aerodrome', born: T0, acts: 1 });
+    clock.t += 9000;
+    await store.reset();
+    // un geste compté : sans lui, la partie passerait pour celle d'un appareil qui a perdu sa sauvegarde
+    expect(store.get().state).toMatchObject({ born: T0 + 9000, acts: 1, lastAct: T0 + 9000 });
   });
 });

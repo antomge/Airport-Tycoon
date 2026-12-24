@@ -1,6 +1,8 @@
 import { createStore } from './app/store.ts';
 import { arrival } from './app/trial.ts';
 import { createAudio } from './audio/index.ts';
+import { PROJECT } from './cloud/project.ts';
+import { createCloud, type Cloud } from './cloud/sync.ts';
 import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
 import { webPlatform } from './platform/web.ts';
@@ -15,8 +17,22 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = docu
 // Une version d'essai commence plus loin, dans une partie à part : la vraie sauvegarde n'est ni lue ni touchée.
 const asked: unknown = import.meta.env.VITE_START, lang = webPlatform().language();
 const start = asked === 'choix' ? await (await import('./app/trial-menu.ts')).choose(base, lang) : Object.values(AIRPORTS).find((a) => a.id === asked)?.id;
-const store = createStore(webPlatform(start && `essai-${start}`), start && ((now) => arrival(start, now)));
+const platform = webPlatform(start && `essai-${start}`);
+const store = createStore(platform, start && ((now) => arrival(start, now)));
 await store.start();
+
+// Le compte : ni dans les versions d'essai, ni sur PC, où la page de Google ne s'ouvre pas dans la fenêtre du jeu.
+const here = new URL(location.href), back = here.searchParams.has('compte'), code = here.searchParams.get('code');
+if (back) history.replaceState(null, '', here.pathname);
+const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || here.protocol === 'app:' ? null
+  : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code }));
+let trouble: string | null = null;
+cloud?.subscribe(() => {
+  const now = cloud.get().trouble;
+  if (now && now !== trouble) console.warn('Compte en attente :', now);
+  trouble = now;
+});
+void cloud?.start(back ? code ? 'code' : 'refused' : undefined);
 
 let scene: SceneHandle | null = null;
 const audio = createAudio();
@@ -37,6 +53,8 @@ const ui = mountUI(root, store, {
   onFocus: (id) => scene?.focus(id),
   onInsets: (insets) => { place = insets; scene?.setInsets(insets); },
   onSound: (id) => audio.play(id),
+  cloud,
+  back: back && !!cloud,
 });
 
 /** message à la place de la carte ; le jeu reste jouable avec les menus */

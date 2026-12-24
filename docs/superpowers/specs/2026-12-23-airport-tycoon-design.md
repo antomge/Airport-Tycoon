@@ -225,7 +225,52 @@ Objectifs : 60 images par seconde sur un téléphone de milieu de gamme de 2021,
 - Le compte se supprime depuis le jeu.
 - Sur Steam, connexion par e-mail ou Google. La progression est partagée avec le mobile, solde de Miles compris. Le pack « Soutien » et le jeu Steam restent, eux, liés à la boutique où ils ont été payés.
 - Service prévu : **Supabase**. L'offre gratuite suffit pour développer, mais met le projet en pause après une semaine sans activité. Il faudra l'offre à 25 $ par mois pour la sortie.
+- **Vérifié le 24/12/2026 dans la documentation de Supabase** : l'envoi d'e-mails inclus ne va qu'aux membres de l'équipe, deux par heure, et un nouveau projet gratuit ne peut pas y mettre un code à la place du lien. Le code par e-mail demande donc un service d'envoi et un nom de domaine à nous, c'est-à-dire le nom définitif du jeu. La connexion Apple demande le compte développeur Apple (étape 4).
+- Les pages d'essai de claude.ai bloquent tout serveur extérieur : les comptes s'essaient sur le PC, puis au téléphone à une adresse d'essai gratuite chez Cloudflare (`….workers.dev`). Elle ne touche ni ton domaine ni ton cloud privé, et se met à jour à chaque envoi sur GitHub.
 - Le serveur refuse une sauvegarde impossible (progression trop rapide pour le temps écoulé). Sans classement, un contrôle plus lourd est inutile.
+
+#### Comment ça marche, décidé le 24/12/2026
+
+**Ordre des connexions [Toi : Google en premier]** : Google d'abord. Puis un code par e-mail, quand le nom définitif du jeu et son domaine seront choisis. **[Moi]** Ton domaine personnel sert à ton cloud privé : il n'a pas à s'afficher chez les joueurs. Apple à l'étape 4, avec le compte développeur.
+
+**Ce que voit le joueur [Moi]**
+
+- Réglages, « Protéger ma progression » : une fenêtre, un bouton « Continuer avec Google ». Le jeu ne le demande jamais de lui-même avant le premier déménagement, puis une seule fois.
+- Connecté : « Partie protégée, il y a 2 min », l'adresse à moitié cachée, « Se déconnecter » et « Supprimer mon compte ».
+- Sans réseau : rien ne bloque et rien n'alerte. La partie part au serveur dès que le réseau revient.
+
+**Quelle partie gagne [Moi]**
+
+| Situation | Ce que fait le jeu |
+|---|---|
+| Le compte n'a pas encore de partie | Envoie celle de l'appareil |
+| L'appareil n'a qu'une partie neuve, sans aucun achat | Prend celle du compte |
+| L'appareil n'a pas été joué depuis son dernier envoi, et le compte a avancé ailleurs | Prend celle du compte, et le dit |
+| Le compte n'a pas bougé | Envoie celle de l'appareil |
+| Les deux ont été joués chacun de leur côté | **Montre les deux et laisse choisir** : appareil, date, aéroport, argent gagné, Ailes, temps de jeu |
+| Joué ici, et l'autre appareil est seulement resté ouvert | Envoie celle d'ici. Au-delà de dix minutes d'avance de l'autre, il demande |
+| Partie recommencée à zéro ici, connecté | Remplace celle du compte, qui est mise de côté |
+| Partie recommencée à zéro pendant une déconnexion | **Demande** à la connexion suivante |
+| Sauvegarde de l'appareil abîmée : partie vierge ou plus ancienne, sans que le joueur l'ait voulu | Prend celle du compte |
+| La partie de l'appareil vient d'un autre compte, où elle est toute à l'abri | Prend celle du nouveau compte. S'il n'en a pas : **demande**, garder celle-ci ou en commencer une |
+| La partie de l'appareil vient d'un autre compte, et il lui manque des gestes | **Demande** |
+
+« Joué » veut dire **un geste du joueur** : achat, embauche, récompense, déménagement, Envol, pilote réglé. L'argent gagné tout seul et les achats du pilote ne comptent pas. Sinon, ouvrir un second appareil suffirait à créer deux parties différentes, et le jeu demanderait de choisir à chaque fois.
+
+Pour le savoir sans deviner, chaque partie porte sa date de création, le nombre de gestes du joueur et l'heure du dernier. L'appareil retient ceux de la partie échangée en dernier, et de quel compte elle vient.
+
+La partie écartée est gardée 30 jours (les dix dernières), et se reprend depuis les réglages. Celle d'un autre compte reste sur l'appareil, à son nom : ni montrée au joueur suivant, ni envoyée chez lui.
+
+**Se déconnecter** efface la connexion même sans réseau, et même si la page se ferme pendant ce temps. Si des progrès n'ont pas pu partir, le jeu le dit.
+
+**Côté serveur [Moi]**
+
+- Une partie par compte, avec un numéro qui augmente à chaque écriture. Une écriture qui part d'un numéro dépassé est refusée : c'est ce qui rend impossible d'écraser une partie sans le savoir.
+- Un joueur ne lit et n'écrit que sa partie. La règle est posée dans la base elle-même, pas seulement dans le jeu.
+- Le serveur refuse une partie illisible, trop lourde (plus de 64 Ko) ou datée du futur (plus de 24 h d'avance : c'est l'astuce classique de l'horloge avancée). C'est tout : sans classement, un joueur qui triche ne vole personne, et un contrôle trop malin finirait par refuser une partie honnête.
+- Supprimer le compte efface la partie, les parties écartées et l'adresse, tout de suite. La partie de l'appareil reste.
+- Hébergé en Europe.
+- Google transmet aussi le nom et la photo : Supabase les range avec le compte, le jeu ne les lit pas, et ils partent avec lui. À écrire dans la politique de confidentialité (étape 4).
 
 ### 4.5 Vie privée
 

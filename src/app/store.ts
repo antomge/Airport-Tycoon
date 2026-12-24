@@ -89,6 +89,8 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     }
   }
 
+  const acted = (s: GameState): GameState => ({ ...s, acts: s.acts + 1, lastAct: Math.max(0, p.now()) });
+
   /**
    * Joue un coup : fait avancer la partie, applique `act`, prévient les menus. Null si le coup est refusé.
    * Refusé aussi quand le pilote vient de déménager ou de s'envoler pendant cette avance : le joueur visait l'ancien aéroport.
@@ -98,7 +100,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     const { airport, stats: { takeoffs } } = state;
     advance();
     const done = state.airport === airport && state.stats.takeoffs === takeoffs ? act(state) : null;
-    if (done) state = done.state;
+    if (done) state = acted(done.state);
     emit();
     return done;
   }
@@ -212,6 +214,25 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
 
   const onLost = () => lose(true);
 
+  /** Écrit une partie qui n'est pas la suite de la précédente. La secours aussi, sinon l'ancienne pourrait revenir. */
+  function overwrite(): Promise<void> {
+    const file = snapshot();
+    return writes(async () => {
+      const raw = encode(file);
+      try {
+        await p.storage.set(MAIN_KEY, raw);
+        known = raw;
+        blind = false;
+        await p.storage.set(BACKUP_KEY, raw).catch(() => p.storage.remove(BACKUP_KEY));
+        unsaved = false;
+        setStatus('ok');
+      } catch {
+        unsaved = true;
+        setStatus('unavailable');
+      }
+    });
+  }
+
   return {
     get: current,
     subscribe(fn) {
@@ -251,34 +272,40 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     }),
     reset: () => life(async () => {
       if (!running) return;
-      state = fresh(p.now());
+      // un geste voulu : une partie vierge sans lui serait celle d'un appareil qui a perdu sa sauvegarde
+      state = acted(fresh(p.now()));
       alert = null;
       report = null;
       emit();
-      const file = snapshot();
-      await writes(async () => {
-        const raw = encode(file);
-        try {
-          await p.storage.set(MAIN_KEY, raw);
-          known = raw;
-          blind = false;
-          // La secours aussi, sinon l'ancienne partie pourrait revenir.
-          await p.storage.set(BACKUP_KEY, raw).catch(() => p.storage.remove(BACKUP_KEY));
-          unsaved = false;
-          setStatus('ok');
-        } catch {
-          unsaved = true;
-          setStatus('unavailable');
-        }
-      });
+      await overwrite();
     }),
+    async peek() {
+      const file = snapshot();
+      await save();
+      return file;
+    },
+    async adopt(next, from) {
+      let done = false;
+      await life(async () => {
+        if (!running || (from && (from.born !== state.born || from.acts !== state.acts))) return;
+        state = next;
+        alert = null;
+        report = null;
+        // caché, le jeu créditera l'absence à son retour
+        if (!paused) advance(true);
+        emit();
+        await overwrite();
+        done = true;
+      });
+      return done;
+    },
     buy: (id) => simple((s) => buy(s, id, countFor(s, id, qty))),
     hire: (id) => simple((s) => hire(s, id)),
     collect() {
       // Sans avancer d'abord : l'action que le joueur voit encore est la sienne.
       const done = running ? collect(state) : null;
       if (!done) return null;
-      state = done.state;
+      state = acted(done.state);
       collected++;
       emit();
       return { kind: done.kind, cash: done.cash };

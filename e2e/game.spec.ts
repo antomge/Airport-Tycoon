@@ -3,7 +3,7 @@ import { V1, V2 } from '../src/app/fake.ts';
 import { AIRPORTS } from '../src/content/airports.ts';
 import { WING_UNIT } from '../src/content/envol.ts';
 import { DECORS } from '../src/content/market.ts';
-import { buyButton, colors, expect, noErrors, open, problems, row, saved, spilled, stored, test, twice, watch } from './kit.ts';
+import { buyButton, colors, expect, noErrors, open, problems, restyle, row, saved, spilled, stored, test, twice, watch } from './kit.ts';
 
 noErrors();
 
@@ -221,7 +221,7 @@ test('petite action : se touche aussi sur la carte', async ({ page }) => {
   await open(page);
   await expect.poll(() => colors(page)).toBeGreaterThan(30);
   // le car s'arrête devant l'entrée : on cherche du doigt, sans toucher au bouton des menus
-  await page.addStyleTag({ content: 'button.act { visibility: hidden; }' });
+  await restyle(page, 'button.act { visibility: hidden; }');
   const box = await free(page), won = page.locator('.act.won');
   await page.waitForTimeout(3000);
   for (let y = box.y1 - 24; y > box.y0; y -= 40) for (let x = box.x0 + 24; x < box.x1; x += 40) {
@@ -277,9 +277,9 @@ test('tient à l’écran avec les plus grands nombres du jeu', async ({ page })
   await page.keyboard.press('Escape');
   await page.locator('#tab-services').click();
   // le contrôle voit bien un débordement quand il y en a un
-  await page.addStyleTag({ content: '.purse b, .info .name, .buy b { font-size: 60px !important; }' });
+  await restyle(page, '.purse b, .info .name, .buy b { font-size: 60px !important; }');
   expect((await spilled(page)).length).toBeGreaterThan(0);
-  await page.addStyleTag({ content: '.purse b, .info .name, .buy b { font-size: inherit !important; }' });
+  await restyle(page, '.purse b, .info .name, .buy b { font-size: inherit !important; }');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 

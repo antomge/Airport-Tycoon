@@ -6,6 +6,7 @@ import { AIRPORTS } from '../content/airports.ts';
 import type { SoundId } from '../audio/types.ts';
 import type { AirportId, ElementId, GameState } from '../sim/types.ts';
 import { mountUI } from './App.tsx';
+import type { DemoCloud } from './demoCloud.ts';
 import { demoStore, type DemoOptions, type DemoStore } from './demoStore.ts';
 import { GUIDE_END } from './guide.ts';
 
@@ -33,11 +34,11 @@ export function setup() {
     $, all, unmount,
     /** ce que contient toute la page */
     page: () => root,
-    mount(o: DemoOptions = {}) {
+    mount(o: DemoOptions & { cloud?: DemoCloud; back?: boolean } = {}) {
       const store = demoStore({ ...o, state: { tutorialStep: GUIDE_END, ...o.state } });
       const onFocus = vi.fn<(id: ElementId) => void>(), onInsets = vi.fn(), onSound = vi.fn<(id: SoundId) => void>();
       let ui = { select: (_: ElementId) => {}, collect: () => {} };
-      act(() => { ui = mountUI(root, store, { base: './', onFocus, onInsets, onSound }); });
+      act(() => { ui = mountUI(root, store, { base: './', onFocus, onInsets, onSound, cloud: o.cloud ?? null, back: o.back ?? false }); });
       return {
         store, onFocus, onInsets, ui,
         /** les effets demandés depuis la dernière lecture */
@@ -61,6 +62,8 @@ export function setup() {
       act(() => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, pointerId: 1 })); }),
     key: (el: Element, k: string, more: KeyboardEventInit = {}) =>
       act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more })); }),
+    /** laisse répondre ce qui passe par le réseau */
+    settle: () => act(async () => { for (let i = 0; i < 10; i++) await null; }),
     wait: (ms: number) => act(() => { vi.advanceTimersByTime(ms); }),
     patch: (store: DemoStore, p: Partial<GameState>) => act(() => store.patch(p)),
   };

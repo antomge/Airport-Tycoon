@@ -1,3 +1,4 @@
+import type { SaveFile } from './save.ts';
 import type { AutoId, AwardId, BoostId, DecorId, ElementId, EventKind, Flow, GameState, OfflineReport, Qty, TeamId } from '../sim/types.ts';
 
 export interface Settings {
@@ -58,4 +59,11 @@ export interface Store {
   /** reprend la partie dans cet onglet */
   takeOver(): Promise<void>;
   reset(): Promise<void>;
+  /** enregistre la partie, et la rend */
+  peek(): Promise<SaveFile>;
+  /**
+   * Remplace la partie de cet appareil par une autre, et crédite l'absence depuis sa dernière date. Les réglages ne bougent pas.
+   * Faux, et rien ne change, si le jeu ne tourne pas ici ou si le joueur a rejoué depuis `from`.
+   */
+  adopt(next: GameState, from?: GameState): Promise<boolean>;
 }

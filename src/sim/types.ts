@@ -141,6 +141,12 @@ export type DecorId = LiveryId | StyleId;
 export type DecorDef = { miles: number } & ({ slot: 'livery'; id: LiveryId } | { slot: 'style'; id: StyleId });
 
 export interface GameState {
+  /** date de création, en millisecondes : reconnaît une même partie d'un appareil à l'autre. 0 : commencée avant que le jeu la note */
+  born: number;
+  /** gestes du joueur dans cette partie ; ni le temps qui passe, ni les achats du pilote n'en sont */
+  acts: number;
+  /** heure du dernier ; avec leur nombre, distingue deux suites différentes de la même partie */
+  lastAct: number;
   airport: AirportId;
   cash: number;
   levels: Partial<Record<ElementId, number>>;

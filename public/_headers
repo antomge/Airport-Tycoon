@@ -1,0 +1,12 @@
+# Ce que le navigateur a le droit de faire avec le jeu en ligne. Les tests navigateur jouent sous les mêmes règles (vite.config.ts).
+# Rien ne vient d'ailleurs, rien ne part ailleurs que vers le compte du joueur, et aucun autre site ne peut afficher le jeu dans le sien.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://fbzyikmdcvqhjinopbwm.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex
+
+# Leur nom change avec leur contenu : inutile de redemander.
+/assets/*
+  Cache-Control: public, max-age=31556952, immutable
