@@ -63,6 +63,8 @@ export interface CloudView {
   from: string | null;
   /** on a déjà proposé au joueur de protéger sa partie : une fois suffit */
   asked: boolean;
+  /** version PC : la page de Google est ouverte dans le navigateur, on attend le joueur */
+  outside: boolean;
   /** pourquoi le dernier échange n'a pas abouti : pour la console, pas pour le joueur */
   trouble: string | null;
 }
@@ -73,6 +75,8 @@ export interface Cloud {
   start(back?: 'code' | 'refused'): Promise<void>;
   stop(): void;
   signIn(): Promise<void>;
+  /** renonce à la connexion ouverte dans le navigateur */
+  cancel(): void;
   signOut(): Promise<void>;
   sync(): Promise<void>;
   /** les quatre suivantes rendent faux si le réseau n'a pas suivi. Garder la partie d'ici est toujours possible : elle partira plus tard. */
@@ -88,7 +92,7 @@ export interface Cloud {
 const isLink = (x: unknown): x is Link => typeof x === 'object' && x !== null && typeof (x as Link).user === 'string';
 
 export function createCloud(p: Platform, store: Store, open: () => Promise<Server>, uuid = () => crypto.randomUUID() as string): Cloud {
-  let view: CloudView = { status: 'off', player: null, at: null, there: null, foreign: false, news: null, from: null, asked: false, trouble: null };
+  let view: CloudView = { status: 'off', player: null, at: null, there: null, foreign: false, news: null, from: null, asked: false, outside: false, trouble: null };
   const listeners = new Set<() => void>();
   const show = (next: Partial<CloudView>) => { view = { ...view, ...next }; for (const fn of [...listeners]) fn(); };
 
@@ -316,12 +320,16 @@ export function createCloud(p: Platform, store: Store, open: () => Promise<Serve
     async signIn() {
       show({ status: 'busy', news: null });
       try {
-        await (await connect()).signIn();
+        const s = await connect();
+        if (s.outside) show({ outside: true });
+        await s.signIn();
       } catch {
-        return show({ status: 'out', news: 'failed' });
+        return show({ status: 'out', outside: false, news: 'failed' });
       }
+      show({ outside: false });
       await arrive(false);
     },
+    cancel() { if (view.outside) void connect().then((s) => s.outside?.cancel()); },
     signOut() {
       show({ status: 'busy' });
       void p.storage.set(LEAVING_KEY, '1').catch(() => {});

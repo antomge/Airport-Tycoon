@@ -223,6 +223,7 @@ Objectifs : 60 images par seconde sur un téléphone de milieu de gamme de 2021,
 - **« Protéger ma progression »** relie la partie à Apple, Google ou une adresse e-mail (code à usage unique, pas de mot de passe).
 - Sur un nouvel appareil, on se connecte et on retrouve sa partie. Si les deux parties diffèrent, le jeu **montre les deux** (date, aéroport, Ailes) et laisse choisir. Il n'écrase jamais rien en silence, et la partie écartée est gardée 30 jours.
 - Le compte se supprime depuis le jeu.
+- Sur PC, la page de Google s'ouvre dans le navigateur du joueur, une fois par ordinateur : [Google l'exige des programmes](https://developers.google.com/identity/protocols/oauth2/native-app). Sur téléphone, la connexion se fera dans l'application.
 - Sur Steam, connexion par e-mail ou Google. La progression est partagée avec le mobile, solde de Miles compris. Le pack « Soutien » et le jeu Steam restent, eux, liés à la boutique où ils ont été payés.
 - Service prévu : **Supabase**. L'offre gratuite suffit pour développer, mais met le projet en pause après une semaine sans activité. Il faudra l'offre à 25 $ par mois pour la sortie.
 - **Vérifié le 24/12/2026 dans la documentation de Supabase** : l'envoi d'e-mails inclus ne va qu'aux membres de l'équipe, deux par heure, et un nouveau projet gratuit ne peut pas y mettre un code à la place du lien. Le code par e-mail demande donc un service d'envoi et un nom de domaine à nous, c'est-à-dire le nom définitif du jeu. La connexion Apple demande le compte développeur Apple (étape 4).

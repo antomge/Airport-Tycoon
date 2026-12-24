@@ -5,6 +5,7 @@ import { PROJECT } from './cloud/project.ts';
 import { createCloud, type Cloud } from './cloud/sync.ts';
 import { AIRPORTS } from './content/airports.ts';
 import { t } from './content/i18n.ts';
+import { desktop } from './platform/desktop.ts';
 import { webPlatform } from './platform/web.ts';
 import { createScene } from './scene/index.ts';
 import type { Insets, SceneHandle } from './scene/types.ts';
@@ -21,11 +22,14 @@ const platform = webPlatform(start && `essai-${start}`);
 const store = createStore(platform, start && ((now) => arrival(start, now)));
 await store.start();
 
-// Le compte : ni dans les versions d'essai, ni sur PC, où la page de Google ne s'ouvre pas dans la fenêtre du jeu.
+// Le compte : pas dans les versions d'essai. Sur PC, la page de Google s'ouvre dans le navigateur du joueur (electron/loopback.cjs).
 const here = new URL(location.href), back = here.searchParams.has('compte'), code = here.searchParams.get('code');
 if (back) history.replaceState(null, '', here.pathname);
-const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || here.protocol === 'app:' ? null
-  : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code }));
+const cloud: Cloud | null = import.meta.env.VITE_ACCOUNTS === 'off' || start || (here.protocol === 'app:' && !desktop) ? null
+  : createCloud(platform, store, async () => (await import('./cloud/supabase.ts')).supabaseServer({ ...PROJECT, storage: platform.storage, home: `${here.origin}${here.pathname}?compte`, code, desktop, words: () => {
+    const { lang } = store.get().settings;
+    return { lang, done: [t(lang, 'browser.done'), t(lang, 'browser.doneText')], refused: [t(lang, 'browser.refused'), t(lang, 'browser.refusedText')] };
+  } }));
 let trouble: string | null = null;
 cloud?.subscribe(() => {
   const now = cloud.get().trouble;

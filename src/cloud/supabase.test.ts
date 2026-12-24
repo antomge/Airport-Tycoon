@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { memory, V3 } from '../app/fake.ts';
 import { decode, encode } from '../app/save.ts';
+import type { Back, Desktop } from '../platform/desktop.ts';
 import { fakeAccounts } from './fake.ts';
 import { fakeSupabase } from './fake-supabase.ts';
 import { PROJECT, SESSION_KEY } from './project.ts';
-import { supabaseServer } from './supabase.ts';
+import { supabaseServer, type Options } from './supabase.ts';
 
 const URL_ = 'https://projet.example', KEY = 'cle-publique', HOME = 'https://jeu.example/?compte';
 const file = (cash: number) => { const f = decode(V3)!; return encode({ ...f, savedAt: Date.now(), state: { ...f.state, cash, lastSeen: Date.now() } }); };
@@ -21,7 +22,7 @@ function browser() {
     const a = await base.handle(init.method ?? 'GET', String(to), Object.fromEntries(new Headers(init.headers)), (init.body as string | undefined) ?? null);
     return new Response(a.body === undefined ? null : JSON.stringify(a.body), { status: a.status, headers: { 'Content-Type': 'application/json' } });
   }) as typeof fetch;
-  const open = (code: string | null = null) => supabaseServer({ url: URL_, key: KEY, storage: mem.kv, home: HOME, code, go: (to) => { net.opened = to; }, fetch: send, refreshMs: 300 });
+  const open = (code: string | null = null, more: Partial<Options> = {}) => supabaseServer({ url: URL_, key: KEY, storage: mem.kv, home: HOME, code, go: (to) => { net.opened = to; }, fetch: send, refreshMs: 300, ...more });
   /** passe par la page de Google et rend l'adresse de retour */
   async function google() {
     void open().signIn();
@@ -41,6 +42,48 @@ test('l’aller-retour par Google connecte, et la connexion survit à une fermet
   expect(await b.open().player()).toEqual(b.me);
   // un code ne sert qu'une fois, sans déconnecter pour autant
   expect(await b.open(home.searchParams.get('code')).player()).toEqual(b.me);
+});
+
+describe('version PC : la page de Google s’ouvre dans le navigateur', () => {
+  const LOCAL = 'http://127.0.0.1:50123/secret', words = () => ({ lang: 'fr' as const, done: ['', ''] as [string, string], refused: ['', ''] as [string, string] });
+  /** le programme : il ouvre l'adresse, et rend ce que Google a répondu */
+  function pc(b: ReturnType<typeof browser>, back?: Back) {
+    const window: Desktop = {
+      listen: async () => LOCAL, cancel() {},
+      async open(url) {
+        b.net.opened = url;
+        if (back) return back;
+        const home = new URL((await b.base.handle('GET', url, {}, null)).to!), code = home.searchParams.get('code');
+        expect(home.origin + home.pathname).toBe(LOCAL);
+        return code ? { code } : 'refused';
+      },
+    };
+    return b.open(null, { desktop: window, words });
+  }
+  test('connecté sans que le jeu se recharge, et pour de bon', async () => {
+    const b = browser(), server = pc(b);
+    expect(server.outside).toBeDefined();
+    await server.signIn();
+    expect(await server.player()).toEqual(b.me);
+    expect(await b.open().player()).toEqual(b.me);
+  });
+  test('refus : une erreur ; renoncement : rien, et on peut recommencer', async () => {
+    const b = browser();
+    b.base.google.who = null;
+    await expect(pc(b).signIn()).rejects.toThrow('refusée');
+    const server = pc(b, 'cancelled');
+    await server.signIn();
+    expect(await server.player()).toBeNull();
+    b.base.google.who = b.me;
+    const again = pc(b);
+    await again.signIn();
+    expect(await again.player()).toEqual(b.me);
+  });
+  test('un code soufflé par une autre page ne connecte personne', async () => {
+    const b = browser(), other = browser(), theirs = (await other.google()).searchParams.get('code')!, server = pc(b, { code: theirs });
+    await server.signIn();
+    expect(await server.player()).toBeNull();
+  });
 });
 
 test('on demande de choisir son compte Google, et la clé du jeu n’est pas dans l’adresse', async () => {

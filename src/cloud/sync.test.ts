@@ -75,6 +75,26 @@ describe('se connecter', () => {
     expect(a.mem.data.has(LINK_KEY)).toBe(false);
   });
 
+  test('version PC : on dit que ça se passe dans le navigateur, et le joueur peut renoncer', async () => {
+    const { accounts, me } = setup(), a = await device(accounts, me, { state: RICH }), real = a.server.signIn;
+    let free = () => {}, cancelled = 0;
+    a.server.outside = { cancel() { cancelled++; free(); } };
+    a.server.signIn = () => new Promise((ok) => { free = ok; });
+    a.cloud.cancel();
+    const first = a.cloud.signIn();
+    await expect.poll(() => a.cloud.get()).toMatchObject({ status: 'busy', outside: true });
+    a.cloud.cancel();
+    await first;
+    expect(cancelled).toBe(1);
+    expect(a.cloud.get()).toMatchObject({ status: 'out', outside: false, news: null });
+    a.server.signIn = async () => { throw new Error('refus'); };
+    await a.cloud.signIn();
+    expect(a.cloud.get()).toMatchObject({ status: 'out', outside: false, news: 'failed' });
+    a.server.signIn = real;
+    await a.cloud.signIn();
+    expect(a.cloud.get()).toMatchObject({ status: 'safe', outside: false });
+  });
+
   test('l’absence est créditée une seule fois, depuis la date de la partie reprise', async () => {
     const { accounts, me } = setup(), a = await device(accounts, me, { state: RICH });
     await a.cloud.signIn();

@@ -12,7 +12,7 @@ if (!existsSync(path.join(ROOT, 'dist/index.html'))) throw new Error('Construire
 const stage = mkdtempSync(path.join(tmpdir(), 'pocket-tarmac-')), { version } = read('package.json');
 try {
   mkdirSync(path.join(stage, 'electron'));
-  cpSync(path.join(ROOT, 'electron/main.cjs'), path.join(stage, 'electron/main.cjs'));
+  for (const file of readdirSync(import.meta.dirname)) if (file.endsWith('.cjs')) cpSync(path.join(import.meta.dirname, file), path.join(stage, 'electron', file));
   cpSync(path.join(ROOT, 'dist'), path.join(stage, 'dist'), { recursive: true });
   writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: 'airport-tycoon', version, main: 'electron/main.cjs' }));
   const [folder] = await packager({

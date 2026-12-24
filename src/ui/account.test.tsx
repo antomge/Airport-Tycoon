@@ -77,6 +77,19 @@ describe('se connecter', () => {
     expect(cloud.asked.filter((a) => a === 'signIn')).toEqual(['signIn']);
   });
 
+  test('version PC : la page de Google est dans le navigateur, on le dit et on peut renoncer', async () => {
+    // `at` : ce compte a déjà servi ici, ce n'est pas une première fois
+    const { cloud } = open(demoCloud({ at: Date.now() }));
+    act(() => cloud.show({ status: 'busy', outside: true }));
+    await settle();
+    expect(text()).toContain('Continue dans ton navigateur');
+    expect($('.google')).toBeNull();
+    click(button('Annuler'));
+    await settle();
+    expect(cloud.asked).toContain('cancel');
+    expect($('.google').textContent).toContain('Continuer avec Google');
+  });
+
   test('au retour, la fenêtre du compte s’ouvre toute seule et dit où on en est', async () => {
     const cloud = demoCloud({ status: 'off' });
     mount({ cloud, back: true });
