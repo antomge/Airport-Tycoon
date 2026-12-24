@@ -12,9 +12,14 @@
     "e2e": "playwright test",
     "desktop": "npm run build && electron .",
     "windows": "npm run build && node electron/pack.ts",
-    "windows:check": "node electron/check.ts"
+    "windows:check": "node electron/check.ts",
+    "android": "npm run build && node phone/android.ts",
+    "android:phone": "node phone/start.ts",
+    "android:check": "node phone/check.ts"
   },
   "devDependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
     "@electric-sql/pglite": "0.6.4",
     "@electron/packager": "20.3.1",
     "@playwright/test": "^1.66.1",
@@ -26,6 +31,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/preferences": "9.0.3",
     "@fontsource-variable/lexend": "^5.3.1",
     "@supabase/auth-js": "2.121.0",
     "preact": "^11.3.0"

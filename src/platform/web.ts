@@ -1,5 +1,5 @@
 /** Le navigateur : localStorage, visibilité de la page et un verrou pour ne jouer que dans un onglet. */
-import type { Platform } from './types.ts';
+import type { KeyValue, Platform } from './types.ts';
 
 /** délai laissé à l'autre onglet pour répondre avant de lui prendre le verrou */
 const ANSWER_MS = 1000;
@@ -70,16 +70,18 @@ async function claim(name: string, onLost: () => void): ReturnType<Platform['cla
   };
 }
 
-/** `game` : nom de la partie. Deux noms différents ne partagent ni sauvegarde ni verrou. */
-export function webPlatform(game = 'airport-tycoon'): Platform {
+const browser: KeyValue = {
+  // Le corps d'une fonction async s'exécute tout de suite : l'écriture est faite avant le retour.
+  async get(k) { return localStorage.getItem(k); },
+  async set(k, v) { localStorage.setItem(k, v); },
+  async remove(k) { localStorage.removeItem(k); },
+};
+
+/** `game` : nom de la partie. Deux noms différents ne partagent ni sauvegarde ni verrou. `store` : où elle est rangée. */
+export function webPlatform(game = 'airport-tycoon', store = browser): Platform {
   const key = (k: string) => (game === 'airport-tycoon' ? k : `${game}/${k}`);
   return {
-    storage: {
-      // Le corps d'une fonction async s'exécute tout de suite : l'écriture est faite avant le retour.
-      async get(k) { return localStorage.getItem(key(k)); },
-      async set(k, v) { localStorage.setItem(key(k), v); },
-      async remove(k) { localStorage.removeItem(key(k)); },
-    },
+    storage: { get: (k) => store.get(key(k)), set: (k, v) => store.set(key(k), v), remove: (k) => store.remove(key(k)) },
     now: () => Date.now(),
     today: () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000),
     language: () => (globalThis.navigator?.language?.toLowerCase().startsWith('fr') ? 'fr' : 'en'),

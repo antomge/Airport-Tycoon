@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- le dessin vient de art/app-icon.ts : npm run android le range dans drawable-xxxhdpi -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/sun" />
+    <foreground android:drawable="@drawable/icon" />
+</adaptive-icon>

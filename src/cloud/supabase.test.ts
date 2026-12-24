@@ -86,6 +86,27 @@ describe('version PC : la page de Google s’ouvre dans le navigateur', () => {
   });
 });
 
+describe('application Android : Google répond sans quitter le jeu', () => {
+  test('connecté pour de bon, et Google n’a vu que l’empreinte', async () => {
+    const b = browser(), seen: string[] = [], server = b.open(null, { google: async (nonce) => { seen.push(nonce); return b.base.idToken(b.me, nonce); } });
+    await server.signIn();
+    await server.signIn();
+    expect(await server.player()).toEqual(b.me);
+    expect(await b.open().player()).toEqual(b.me);
+    expect(b.net.opened).toBeNull();
+    expect(seen[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(seen[1]).not.toBe(seen[0]);
+  });
+  test('renoncer ne dit rien ; un jeton fait pour une autre demande est refusé', async () => {
+    const b = browser(), quiet = b.open(null, { google: async () => null });
+    await quiet.signIn();
+    expect(await quiet.player()).toBeNull();
+    const stolen = b.open(null, { google: async () => b.base.idToken(b.me, 'f'.repeat(64)) });
+    await expect(stolen.signIn()).rejects.toThrow();
+    expect(await stolen.player()).toBeNull();
+  });
+});
+
 test('on demande de choisir son compte Google, et la clé du jeu n’est pas dans l’adresse', async () => {
   const b = browser();
   void b.open().signIn();

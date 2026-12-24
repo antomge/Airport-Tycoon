@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { appFiles, appIcon, GRID, ico, resize, rounded, WIDE } from './app-icon.ts';
+import { ADAPTIVE, androidIcon, appFiles, appIcon, GRID, ico, resize, rounded, WIDE } from './app-icon.ts';
 
 const files = appFiles(), size = (f: Buffer) => [f.readUInt32BE(16), f.readUInt32BE(20)], color = (f: Buffer) => f[25];
 
@@ -10,13 +10,16 @@ describe('l’icône de l’application', () => {
     expect([...size(files['favicon.png']!), color(files['favicon.png']!)]).toEqual([64, 64, 6]);
   });
 
-  test('découpée en rond par Android, rien du dessin ne disparaît', () => {
+  // site ajouté à l'écran d'accueil : le rond toujours visible fait 80 % de la largeur ; application : 66 points sur 108
+  test.each([['le site', WIDE, WIDE * .4], ['l’application', ADAPTIVE, ADAPTIVE * 33 / 108]])('%s découpé en rond par Android : rien du dessin ne disparaît', (_, WIDE, safe) => {
     const px = appIcon(WIDE), mid = (WIDE - 1) / 2, sun = [0xff, 0xc9, 0x3a].join();
     let far = 0;
     for (let y = 0; y < WIDE; y++) for (let x = 0; x < WIDE; x++) if (px.subarray((y * WIDE + x) * 3, (y * WIDE + x) * 3 + 3).join() !== sun) far = Math.max(far, Math.hypot(x - mid, y - mid));
     expect(far).toBeGreaterThan(27);
-    expect(far).toBeLessThan(WIDE * .4); // le rond toujours visible fait 80 % de la largeur
+    expect(far).toBeLessThan(safe);
   });
+
+  test('l’icône de l’application Android a la taille des écrans les plus fins', () => { expect(size(androidIcon())).toEqual([440, 440]); });
 
   test('coins vides, milieu plein', () => {
     const px = rounded(appIcon()), alpha = (x: number, y: number) => px[(y * GRID + x) * 4 + 3];

@@ -19,6 +19,8 @@ export interface Options {
   code?: string | null;
   /** quitte le jeu pour cette adresse */
   go?(url: string): void;
+  /** application Android : demande à Google un jeton marqué de cette empreinte ; null si le joueur renonce */
+  google?: ((nonce: string) => Promise<string | null>) | null;
   /** version PC : la page de Google s'ouvre dans le navigateur du joueur, et `home` ne sert pas */
   desktop?: Desktop | null;
   /** ce que ce navigateur affiche à la fin */
@@ -28,7 +30,9 @@ export interface Options {
   refreshMs?: number;
 }
 
-export function supabaseServer({ url, key, storage, home, code, desktop, words, go = (to) => location.assign(to), fetch: send = (...a) => fetch(...a), refreshMs = 8_000 }: Options): Server {
+const hex = (bytes: ArrayBuffer | Uint8Array) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+
+export function supabaseServer({ url, key, storage, home, code, google, desktop, words, go = (to) => location.assign(to), fetch: send = (...a) => fetch(...a), refreshMs = 8_000 }: Options): Server {
   // un réseau qui ne répond pas vaut une panne : sinon l'échange attendrait sans fin
   const request: typeof fetch = (to, init) => send(to, { signal: AbortSignal.timeout(PATIENCE_MS), ...init });
   const auth = new AuthClient({
@@ -78,6 +82,14 @@ export function supabaseServer({ url, key, storage, home, code, desktop, words, 
     },
     ...(desktop && { outside: { cancel: () => desktop.cancel() } }),
     async signIn() {
+      if (google) {
+        // Google ne voit que l'empreinte ; Supabase reçoit l'original : un jeton volé ailleurs ne sert à rien
+        const nonce = hex(crypto.getRandomValues(new Uint8Array(32))), token = await google(hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce))));
+        if (!token) return;
+        const { error } = await auth.signInWithIdToken({ provider: 'google', token, nonce });
+        if (error) throw error;
+        return;
+      }
       const redirectTo = desktop ? await desktop.listen(words!()) : home;
       const { data, error } = await auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } });
       if (error) throw error;
