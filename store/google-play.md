@@ -21,9 +21,10 @@ Relu dans l'aide de Google le 25 décembre 2026 : [ouvrir un compte](https://sup
 1. Se connecter à Google avec l'adresse du jeu, puis ouvrir <https://play.google.com/console/signup> et choisir un compte **personnel**.
 2. Nom du développeur : celui que les joueurs verront, modifiable plus tard. Nom légal et adresse : exactement ceux de la pièce d'identité ; ils viennent du profil de paiement Google.
 3. E-mail public : l'adresse du jeu. E-mail et téléphone de contact : pour Google seulement, jamais montrés ; un code vérifie chacun.
-4. Si Google demande le **statut de commerçant** (Europe) : lire l'explication avant de répondre, cela peut rendre d'autres coordonnées publiques.
-5. Payer 25 $, une seule fois, et envoyer la pièce d'identité.
-6. Sur le téléphone Android, installer **Play Console**, s'y connecter avec le compte du jeu, et suivre la vérification : moins d'une minute. Elle peut venir après le paiement, mais avant de mettre le jeu en ligne. Se déconnecter ensuite du téléphone prêté.
+4. Expérience : dire franchement que c'est un premier jeu ; ce texte n'est pas public. Site web : l'adresse publique du jeu, pas montrée non plus. Types d'applications : **None of the above**, rien d'autre.
+5. Si Google demande le **statut de commerçant** (Europe) : lire l'explication avant de répondre, cela peut rendre d'autres coordonnées publiques.
+6. Payer 25 $, une seule fois, et envoyer la pièce d'identité.
+7. Sur le téléphone Android, installer **Play Console**, s'y connecter avec le compte du jeu, et suivre la vérification : moins d'une minute. Elle peut venir après le paiement, mais avant de mettre le jeu en ligne. Se déconnecter ensuite du téléphone prêté.
 
 À savoir : le nom légal, le pays et l'e-mail public sont montrés sur Google Play. L'adresse postale complète le devient dès que le jeu gagne de l'argent.
 

@@ -24,6 +24,8 @@
 
 Cette image de Google contient un moteur que sa propre configuration ignore. Pour refaire l'essai : la démarrer avec `-writable-system`, et poser dans `/vendor/overlay` une surcouche du paquet `android` dont `config_webview_packages` nomme `com.android.webview`.
 
+**Fusionné le 25 décembre 2026.** Le joueur a essayé « Donner mon avis » : l'e-mail arrive.
+
 ## Ajout : les routes
 
 Le joueur a remarqué des routes qui ne se rejoignaient pas. Tour des six cartes :
