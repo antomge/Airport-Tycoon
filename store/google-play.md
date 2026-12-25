@@ -67,7 +67,7 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 
 ### Fiche du jeu
 
-`npm run store:images` met tout dans `sortie/google-play/` : `fiche.txt`, six captures par langue, la bannière et l'icône. Catégorie : **Simulation**. Ajouter le français (France) comme deuxième langue.
+`npm run store:images` met tout dans `sortie/google-play/` : `fiche.txt`, six captures par langue pour téléphone et autant pour chaque taille de tablette (`tablette-7`, `tablette-10`, demandées par Google), la bannière et l'icône. Catégorie : **Simulation**. Ajouter le français (France) comme deuxième langue.
 
 ## 4. Envoyer
 

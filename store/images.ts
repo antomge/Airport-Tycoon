@@ -1,6 +1,6 @@
 /**
  * Les images de la fiche du jeu, prises dans le vrai jeu : « npm run store:images », puis sortie/google-play/.
- * Google demande : captures 1080 × 1920 et bannière 1024 × 500 sans transparence, icône 512 × 512.
+ * Google demande : captures 9:16 pour téléphone, tablette 7 et tablette 10 pouces, et bannière 1024 × 500, sans transparence ; icône 512 × 512.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -75,18 +75,27 @@ async function compose(browser: Browser, width: number, height: number, html: st
   if (head.readUInt32BE(16) !== width || head.readUInt32BE(20) !== height || head[25] !== 2) throw new Error(`${file} : ${head.readUInt32BE(16)} × ${head.readUInt32BE(20)}, type ${head[25]}`);
 }
 
-/** 360 × 640 points agrandis 2,5 fois : la capture entre au pixel près dans l'image, sans être retouchée */
-const VIEW = { width: 360, height: 640 }, SCALE = 2.5;
-async function shot(browser: Browser, site: string, lang: Lang, id: Shot, n: number): Promise<void> {
-  const { hour, sky, save, steps: act } = scenes[id], page = await open(browser, site, hour, speak(save(), lang), VIEW, SCALE, true);
+/**
+ * Un appareil par forme d'écran, et le dossier de ses images. `view` agrandi `scale` fois entre au pixel près dans l'image, sans être retouché.
+ * `top` : la place du titre. `edge` : l'épaisseur du cadre.
+ */
+const DEVICES = {
+  phone: { folder: '', width: 1080, height: 1920, view: { width: 360, height: 640 }, scale: 2.5, top: 290, text: 66, edge: 12 },
+  tablet7: { folder: 'tablette-7', width: 1080, height: 1920, view: { width: 600, height: 960 }, scale: 1.6, top: 330, text: 66, edge: 12 },
+  tablet10: { folder: 'tablette-10', width: 1440, height: 2560, view: { width: 800, height: 1280 }, scale: 1.6, top: 440, text: 88, edge: 16 },
+} as const;
+type Device = keyof typeof DEVICES;
+async function shot(browser: Browser, site: string, lang: Lang, device: Device, id: Shot, n: number): Promise<void> {
+  const { folder, width, height, view, scale, top, text, edge } = DEVICES[device], w = view.width * scale, h = view.height * scale;
+  const { hour, sky, save, steps: act } = scenes[id], page = await open(browser, site, hour, speak(save(), lang), view, scale, true);
   await act?.(page);
   await page.waitForTimeout(900);
   const image = await page.screenshot();
   await page.context().close();
   const dark = hour === 'night';
-  await compose(browser, 1080, 1920, `<body style="background:linear-gradient(${sky[0]},${sky[1]});color:${dark ? '#fff' : '#2b3553'}">
-<h1 style="height:290px;display:grid;place-content:center;padding:0 80px;text-align:center;font-size:66px;line-height:1.12;font-weight:750;letter-spacing:-.5px;text-wrap:balance">${LISTING[lang].shots[id]}</h1>
-<div style="width:924px;height:1624px;margin:0 auto;padding:12px;background:#2b3553;clip-path:${steps(12)}"><img src="${data(image, 'image/png')}" width="900" height="1600" style="clip-path:${steps(8)}"></div>`, path.join(OUT, lang, `${n}-${id}.png`));
+  await compose(browser, width, height, `<body style="background:linear-gradient(${sky[0]},${sky[1]});color:${dark ? '#fff' : '#2b3553'}">
+<h1 style="height:${top}px;display:grid;place-content:center;padding:0 80px;text-align:center;font-size:${text}px;line-height:1.12;font-weight:750;letter-spacing:-.5px;text-wrap:balance">${LISTING[lang].shots[id]}</h1>
+<div style="width:${w + 2 * edge}px;height:${h + 2 * edge}px;margin:0 auto;padding:${edge}px;background:#2b3553;clip-path:${steps(edge)}"><img src="${data(image, 'image/png')}" width="${w}" height="${h}" style="clip-path:${steps(edge * 2 / 3)}"></div>`, path.join(OUT, lang, folder, `${n}-${id}.png`));
 }
 
 /** la bannière du haut de la fiche : la vraie carte, et le nom */
@@ -100,7 +109,7 @@ async function banner(browser: Browser, site: string): Promise<void> {
 
 const only = process.argv.slice(2);
 rmSync(WORK, { recursive: true, force: true });
-for (const lang of ['fr', 'en']) mkdirSync(path.join(OUT, lang), { recursive: true });
+for (const lang of ['fr', 'en']) for (const { folder } of Object.values(DEVICES)) mkdirSync(path.join(OUT, lang, folder), { recursive: true });
 for (const [name, hour] of Object.entries(HOURS)) {
   const { status } = spawnSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', path.join(WORK, name), '--emptyOutDir', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, VITE_HOUR: String(hour), PUBS: '' } });
   if (status !== 0) process.exit(1);
@@ -112,7 +121,7 @@ writeFileSync(path.join(OUT, 'icone.png'), png(full, 512, 512, 4));
 for (const lang of ['fr', 'en'] as const) { const { name, short, full: text, news } = LISTING[lang]; writeFileSync(path.join(OUT, lang, 'fiche.txt'), `NOM\n${name}\n\nRÉSUMÉ\n${short}\n\nDESCRIPTION\n${text}\n\nNOUVEAUTÉS\n${news}\n`); }
 const site = await serve(), browser = await chromium.launch({ channel: 'msedge', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
-  const jobs = (['fr', 'en'] as const).flatMap((lang) => SHOTS.map((id, i) => ({ name: `${lang}/${id}`, run: () => shot(browser, site.url, lang, id, i + 1) })));
+  const jobs = (['fr', 'en'] as const).flatMap((lang) => (Object.keys(DEVICES) as Device[]).flatMap((device) => SHOTS.map((id, i) => ({ name: `${lang}/${device}/${id}`, run: () => shot(browser, site.url, lang, device, id, i + 1) }))));
   jobs.push({ name: 'banniere', run: () => banner(browser, site.url) });
   const todo = jobs.filter((j) => !only.length || only.some((o) => j.name.includes(o)));
   // quatre à la fois : au-delà, les cartes se dessinent trop lentement
