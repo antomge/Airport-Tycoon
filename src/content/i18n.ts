@@ -585,6 +585,7 @@ const fr = {
   'opinion.body': 'Ce qui me plaît :\n\n\nCe qui me gêne, ou ne marche pas :\n\n\nMon téléphone (marque et modèle) :\n\n',
   'legal.privacy': 'Confidentialité',
   'legal.how': 'Ce qui est gardé, et pourquoi',
+  'legal.terms': 'Conditions',
 
   'nosave.title': 'Sauvegarde impossible',
   'nosave.text': "Le jeu n'arrive pas à enregistrer ta partie : elle sera perdue si tu le fermes.",
@@ -1184,6 +1185,7 @@ const en: Record<Key, string> = {
   'opinion.body': 'What I like:\n\n\nWhat bothers me, or does not work:\n\n\nMy phone (make and model):\n\n',
   'legal.privacy': 'Privacy',
   'legal.how': 'What is kept, and why',
+  'legal.terms': 'Terms',
 
   'nosave.title': "Your game can't be saved",
   'nosave.text': "Something is stopping the game from saving. If you close it, you'll lose your progress.",

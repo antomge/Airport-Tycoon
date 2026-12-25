@@ -36,8 +36,8 @@ FAIT POUR LE TÉLÉPHONE
 • Des missions, des succès et des couleurs pour tes avions.
 • Sauvegarde automatique, et un compte facultatif pour retrouver ta partie ailleurs.
 
-DES PUBS SEULEMENT SI TU EN VEUX
-Aucune pub ne s'affiche toute seule. Tu peux en regarder une pour doubler tes gains ou accélérer ton aéroport, et finir le jeu à 100 % sans en voir une seule.`,
+RIEN QUE LE JEU
+Aucune pub, et rien à acheter.`,
     news: 'Première version : six aéroports, les Ailes, le pilote automatique, les missions et les succès. Merci de l’essayer !',
     shots: {
       start: "Commence avec une piste et un terminal", services: 'Améliore chaque service', grow: "Déménage toujours plus grand",
@@ -75,8 +75,8 @@ MADE FOR YOUR PHONE
 • Missions, achievements and colours for your planes.
 • Automatic saving, and an optional account to find your game elsewhere.
 
-ADS ONLY IF YOU WANT THEM
-No ad ever shows up by itself. You can watch one to double your earnings or speed up your airport, and finish the game at 100% without seeing any.`,
+JUST THE GAME
+No ads, and nothing to buy.`,
     news: 'First version: six airports, Wings, the autopilot, missions and achievements. Thank you for trying it!',
     shots: {
       start: 'Start with a runway and a terminal', services: 'Upgrade every service', grow: 'Move to bigger and bigger airports',

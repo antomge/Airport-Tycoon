@@ -1,10 +1,10 @@
 /** Les pages à lire, sous les règles de sécurité du jeu en ligne. */
-import { CONTACT, PRIVACY, REMOVAL } from '../src/content/site.ts';
+import { CONTACT, PRIVACY, REMOVAL, TERMS } from '../src/content/site.ts';
 import { expect, noErrors, open, test } from './kit.ts';
 
 noErrors();
 
-test('confidentialité et suppression du compte : lisibles, dans les deux langues, reliées entre elles', async ({ page }) => {
+test('confidentialité, suppression du compte et conditions : lisibles, dans les deux langues, reliées entre elles', async ({ page }) => {
   const visit = async (name: string) => {
     await expect(page).toHaveURL(new RegExp(`/${name}`));
     // la feuille de style est bien arrivée, et rien ne dépasse
@@ -13,7 +13,7 @@ test('confidentialité et suppression du compte : lisibles, dans les deux langue
   };
   await page.goto(`/${PRIVACY.fr}.html`);
   await visit(PRIVACY.fr);
-  await page.locator('footer a').click();
+  await page.locator('footer a').first().click();
   await visit(REMOVAL.fr);
   await page.locator('nav a').click();
   await visit(REMOVAL.en);
@@ -21,14 +21,22 @@ test('confidentialité et suppression du compte : lisibles, dans les deux langue
   await visit(PRIVACY.en);
   await page.locator('nav a').click();
   await visit(PRIVACY.fr);
+  await page.locator('footer a').nth(1).click();
+  await visit(TERMS.fr);
+  await page.locator('nav a').click();
+  await visit(TERMS.en);
 });
 
-test('les réglages mènent à la page de confidentialité, dans la langue du jeu', async ({ page }) => {
+test('les réglages mènent à la confidentialité et aux conditions, dans la langue du jeu', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Réglages' }).click();
+  // trop haut pour un petit écran, le contenu défile : il ne se tasse pas
+  expect(await page.locator('.card-body > :is(.auto-card, .switch)').evaluateAll((all) => [all.length > 3, all.filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => e.className)])).toEqual([true, []]);
   const link = page.getByRole('link', { name: 'Confidentialité' });
   await expect(link).toHaveAttribute('href', new RegExp(`^https://.*/${PRIVACY.fr}$`));
+  await expect(page.getByRole('link', { name: 'Conditions' })).toHaveAttribute('href', new RegExp(`/${TERMS.fr}$`));
   await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', new RegExp(`/${TERMS.en}$`));
   await expect(page.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', new RegExp(`/${PRIVACY.en}$`));
   if (process.env.VUES) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.VUES}/reglages-lien-${page.viewportSize()!.width}.png` }); }
 });

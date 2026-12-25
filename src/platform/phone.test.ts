@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const app = vi.hoisted(() => ({ back: () => {}, minimized: 0, data: new Map<string, string>(), reply: { token: null } as { token: string | null; why?: string }, asked: [] as unknown[], opened: 0, felt: [] as unknown[], calls: [] as unknown[], display: 'denied' }));
+const app = vi.hoisted(() => ({ back: () => {}, minimized: 0, data: new Map<string, string>(), reply: { token: null } as { token: string | null; why?: string }, asked: [] as unknown[], opened: 0, felt: [] as unknown[], pieces: ['Ads'], calls: [] as unknown[], display: 'denied' }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: async (_: string, fn: () => void) => { app.back = fn; }, minimizeApp: async () => { app.minimized++; } } }));
 vi.mock('@capacitor/preferences', () => ({ Preferences: {
   get: async ({ key }: { key: string }) => ({ value: app.data.get(key) ?? null }),
   set: async ({ key, value }: { key: string; value: string }) => { app.data.set(key, value); },
   remove: async ({ key }: { key: string }) => { app.data.delete(key); },
 } }));
-vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({ ready: async () => ({ why: 'réseau' }), show: async () => ({ end: 'left' }), choices: async () => ({ shown: true }), play: async (o: unknown) => { app.felt.push(o); }, done: async () => { app.opened++; }, signIn: async (o: unknown) => { app.asked.push(o); return app.reply; } }) }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isPluginAvailable: (name: string) => app.pieces.includes(name) }, registerPlugin: () => ({ ready: async () => ({ why: 'réseau' }), show: async () => ({ end: 'left' }), choices: async () => ({ shown: true }), play: async (o: unknown) => { app.felt.push(o); }, done: async () => { app.opened++; }, signIn: async (o: unknown) => { app.asked.push(o); return app.reply; } }) }));
 vi.mock('@capacitor/local-notifications', () => ({ LocalNotifications: {
   createChannel: async (o: { id: string; name: string }) => { app.calls.push(['sujet', o.id, o.name]); },
   schedule: async (o: { notifications: object[] }) => { app.calls.push(['prévoir', ...o.notifications]); },
@@ -68,9 +68,15 @@ test('un seul message à la fois, à l’heure dite, et retiré au retour', asyn
 });
 
 test('les pubs : ce que répond le téléphone arrive tel quel', async () => {
-  expect(await ads.ready()).toBe('réseau');
-  expect(await ads.show()).toBe('left');
-  expect(await ads.choices()).toBe(true);
+  expect(await ads!.ready()).toBe('réseau');
+  expect(await ads!.show()).toBe('left');
+  expect(await ads!.choices()).toBe(true);
+});
+
+test('une application fabriquée sans pubs n’en propose pas', async () => {
+  app.pieces = [];
+  vi.resetModules();
+  expect((await import('./phone.ts')).ads).toBeNull();
 });
 
 test('l’icône d’ouverture s’efface une fois l’image à l’écran, pas avant', async () => {

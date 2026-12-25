@@ -30,6 +30,12 @@ android {
     }
     // une fonction trop récente pour un vieux téléphone y ferait planter le jeu : la version du magasin refuse alors de se fabriquer
     lint { fatal 'NewApi' }
+    // « sans » pubs est la version du magasin : la bibliothèque de Google n'y est même pas. « avec » : phone/android.ts --pubs
+    flavorDimensions = ['pubs']
+    productFlavors {
+        sans { dimension = 'pubs' }
+        avec { dimension = 'pubs' }
+    }
     buildTypes {
         release {
             if (keyFile.exists()) signingConfig = signingConfigs.envoi
@@ -49,8 +55,8 @@ dependencies {
     implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
     implementation "com.google.android.libraries.identity.googleid:googleid:1.2.1"
     // les pubs choisies par le joueur, et l'accord demandé en Europe : les deux bibliothèques officielles de Google
-    implementation "com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0"
-    implementation "com.google.android.ump:user-messaging-platform:4.0.0"
+    avecImplementation "com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0"
+    avecImplementation "com.google.android.ump:user-messaging-platform:4.0.0"
     implementation project(':capacitor-android')
 }
 

@@ -1,5 +1,5 @@
-/** Les pages à côté du jeu, en français et en anglais : confidentialité et suppression du compte, demandées par les magasins, et quoi faire sur un appareil pas à jour. */
-import { CONTACT, ENGINES, PRIVACY, REMOVAL, SITE, UPDATE } from './src/content/site.ts';
+/** Les pages à côté du jeu, en français et en anglais : confidentialité, suppression du compte et conditions, demandées par les magasins, et quoi faire sur un appareil pas à jour. */
+import { CONTACT, ENGINES, PRIVACY, REMOVAL, SITE, TERMS, UPDATE } from './src/content/site.ts';
 
 type Lang = 'fr' | 'en';
 /** un paragraphe, ou une liste */
@@ -12,7 +12,7 @@ const link = (href: string, text: string) => `<a href="${href}">${text}</a>`;
 const mail = link(`mailto:${CONTACT}`, CONTACT);
 const go = (href: string, text: string) => `<a class="go" href="${href}">${text}</a>`;
 
-export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> = {
+export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page, terms: Page]> = {
   fr: [{
     file: `${PRIVACY.fr}.html`, title: 'Confidentialité',
     intro: 'Ce que Pocket Tarmac sait de toi, pourquoi, et comment tout effacer.',
@@ -20,8 +20,7 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
       ['En bref', [
         'Tu peux jouer sans compte : ta partie reste alors sur ton appareil.',
         'Avec un compte, ton adresse e-mail et ta partie sont gardées en ligne, pour que tu la retrouves ailleurs.',
-        'Une pub ne se lance que si tu la demandes. Rien de Google ne se charge pour elle avant.',
-        'Rien n’est vendu, et le jeu ne contient aucun outil de mesure d’audience.',
+        'Rien n’est vendu, et le jeu ne contient ni pub ni outil de mesure d’audience.',
       ]],
       ['Qui s’en occupe', `L’éditeur de Pocket Tarmac, dont le nom est affiché sur la fiche du jeu dans les magasins d’applications. Pour toute question : ${mail}.`],
       ['Si tu joues sans compte', 'Ta partie et tes réglages sont enregistrés sur ton appareil, et n’en sortent pas. Ils disparaissent si tu désinstalles le jeu ou si tu effaces les données de ton navigateur.',
@@ -32,9 +31,6 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
         'ta partie, le type d’appareil qui l’a envoyée, et la date ;',
         'des informations de connexion, comme l’adresse IP et la date, pour la sécurité du compte.',
       ], `Ces données sont hébergées à Londres par ${link('https://supabase.com/privacy', 'Supabase')}, qui travaille pour nous. La connexion elle-même passe par ${link('https://policies.google.com/privacy?hl=fr', 'Google')}.`],
-      ['Si tu regardes une pub', 'Les pubs viennent de Google. Au premier appui sur un bouton « Pub », Google peut recevoir l’identifiant publicitaire de ton téléphone, ton adresse IP, des informations sur ton appareil et ce que tu fais de la pub.',
-        'En Europe, le jeu te demande d’abord ton accord. Tu peux refuser les pubs personnalisées et garder tes bonus. Ton choix se change dans Réglages, « Mes choix pour les pubs ».',
-        `Voir ${link('https://policies.google.com/technologies/partner-sites?hl=fr', 'comment Google utilise ces informations')}.`],
       ['Si tu nous écris', 'Le bouton « Donner mon avis » prépare un e-mail dans ta messagerie, avec la version du jeu, le type de ton appareil et ton navigateur. Tu le relis, tu le changes si tu veux, et rien ne part sans toi.',
         'Ton message et ton adresse arrivent dans une boîte Gmail. Ils servent à te répondre et à améliorer le jeu. Tu peux demander à les effacer.'],
       ['Les messages du jeu', 'Le message « caisse pleine » est coupé au départ. Si tu l’actives, il est préparé par ton téléphone : rien n’est envoyé sur Internet.'],
@@ -46,7 +42,7 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
       ['Tes droits', `Tu peux demander à voir tes données, à les corriger, à les récupérer ou à les effacer, et t’opposer à leur usage. Pour tout effacer toi-même : ${link(`./${REMOVAL.fr}.html`, 'supprimer mon compte')}. Pour le reste, écris à ${mail}.`,
         `Si la réponse ne te convient pas, tu peux t’adresser à la ${link('https://www.cnil.fr/fr/plaintes', 'CNIL')}, ou à l’autorité de ton pays.`],
       ['Les plus jeunes', 'Pocket Tarmac s’adresse aux joueurs de 13 ans et plus. Si un enfant plus jeune a créé un compte, ses parents peuvent le supprimer ou nous écrire.'],
-      ['Si cette page change', 'La date écrite en bas change avec elle.'],
+      ['Si cette page change', 'La date écrite en bas change avec elle. Si des pubs arrivaient un jour dans le jeu, cette page le dirait avant.'],
     ],
   }, {
     file: `${REMOVAL.fr}.html`, title: 'Supprimer mon compte',
@@ -69,6 +65,29 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
       ['Sur un ordinateur', 'Mets ton navigateur à jour, puis rouvre le jeu.'],
       ['Ça ne marche toujours pas ?', `Écris à ${mail} avec le modèle de ton appareil.`],
     ],
+  }, {
+    file: `${TERMS.fr}.html`, title: 'Conditions d’utilisation',
+    intro: 'Les règles pour jouer à Pocket Tarmac, en quelques lignes.',
+    sections: [
+      ['En bref', [
+        'Le jeu est gratuit, et rien ne s’y achète avec de l’argent réel.',
+        'Il n’y a aucune pub.',
+        'Tu peux jouer sans compte, et arrêter quand tu veux.',
+      ]],
+      ['Qui propose le jeu', `L’éditeur de Pocket Tarmac, dont le nom est affiché sur la fiche du jeu dans les magasins d’applications. Pour toute question ou réclamation : ${mail}.`],
+      ['Ce que tu peux faire', 'Tu peux installer le jeu et y jouer autant que tu veux, sur tous tes appareils. Tu peux aussi le filmer, en faire des captures et les montrer, même sur une chaîne qui te rapporte de l’argent.',
+        'Le jeu, ses dessins et sa musique restent à leurs auteurs : tu ne peux pas les revendre, ni les publier comme si c’était ton jeu.'],
+      ['L’argent du jeu', 'Les dollars, les Miles et les bonus n’existent que dans le jeu. Ils n’ont aucune valeur réelle, et ne peuvent être ni échangés contre de l’argent, ni remboursés.'],
+      ['Ton compte', `Le compte sert à retrouver ta partie ailleurs. Garde ton compte Google pour toi, car c’est lui qui ouvre ta partie. Tu peux ${link(`./${REMOVAL.fr}.html`, 'le supprimer')} à tout moment. Ce qui est gardé est expliqué dans ${link(`./${PRIVACY.fr}.html`, 'la page de confidentialité')}.`],
+      ['Ce qui n’est pas permis', ['attaquer ou surcharger les serveurs du jeu ;', 'essayer d’ouvrir le compte ou la partie de quelqu’un d’autre.'],
+        'Dans ces cas, nous pouvons fermer le compte utilisé. Nous t’écrivons pour te dire pourquoi, et tu peux répondre.'],
+      ['Si le jeu change ou s’arrête', 'Le jeu évolue : des prix, des gains ou des écrans peuvent changer avec une mise à jour.',
+        'Si la sauvegarde en ligne devait s’arrêter un jour, nous préviendrions dans le jeu au moins 30 jours avant. La partie enregistrée sur ton appareil resterait à toi.'],
+      ['S’il y a un problème', `Nous faisons de notre mieux pour que le jeu marche, sans pouvoir promettre qu’il n’aura jamais de panne. Écris à ${mail}, et nous chercherons une solution.`,
+        'Rien dans cette page ne t’enlève les droits que la loi de ton pays te donne. Le droit français s’applique, avec les protections du pays où tu habites.'],
+      ['Les plus jeunes', 'Pocket Tarmac s’adresse aux joueurs de 13 ans et plus. Si tu es mineur, lis cette page avec un parent.'],
+      ['Si cette page change', 'La date écrite en bas change avec elle. Si des pubs arrivaient un jour dans le jeu, cette page le dirait avant.'],
+    ],
   }],
   en: [{
     file: `${PRIVACY.en}.html`, title: 'Privacy',
@@ -77,8 +96,7 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
       ['In short', [
         'You can play without an account: your game then stays on your device.',
         'With an account, your email address and your game are kept online, so you can find your game elsewhere.',
-        'An ad only starts if you ask for it. Nothing from Google loads for it before that.',
-        'Nothing is sold, and the game contains no analytics.',
+        'Nothing is sold, and the game contains no ads and no analytics.',
       ]],
       ['Who is in charge', `The publisher of Pocket Tarmac, whose name is shown on the game’s page in the app stores. For any question: ${mail}.`],
       ['If you play without an account', 'Your game and settings are saved on your device and never leave it. They disappear if you uninstall the game or clear your browser data.',
@@ -89,9 +107,6 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
         'your game, the type of device that sent it, and the date;',
         'sign-in information, such as IP address and date, to keep the account secure.',
       ], `This data is hosted in London by ${link('https://supabase.com/privacy', 'Supabase')}, working for us. Signing in goes through ${link('https://policies.google.com/privacy?hl=en', 'Google')}.`],
-      ['If you watch an ad', 'Ads come from Google. The first time you press an “Ad” button, Google may receive your phone’s advertising ID, your IP address, information about your device and how you interact with the ad.',
-        'In Europe, the game asks for your consent first. You can refuse personalised ads and still get your bonuses. Change your mind in Settings, “My ad choices”.',
-        `See ${link('https://policies.google.com/technologies/partner-sites?hl=en', 'how Google uses this information')}.`],
       ['If you write to us', 'The “Give my feedback” button prepares an email in your mail app, with the game version, your type of device and your browser. You read it, change it if you like, and nothing leaves without you.',
         'Your message and your address arrive in a Gmail inbox. They are used to answer you and to improve the game. You can ask us to erase them.'],
       ['Messages from the game', 'The “cash box is full” message is off to begin with. If you turn it on, your phone prepares it: nothing is sent over the Internet.'],
@@ -103,7 +118,7 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
       ['Your rights', `You can ask to see, correct, export or erase your data, and object to its use. To erase everything yourself: ${link(`./${REMOVAL.en}.html`, 'delete my account')}. For anything else, write to ${mail}.`,
         `If the answer does not suit you, you can contact the French authority, the ${link('https://www.cnil.fr/en', 'CNIL')}, or the one in your country.`],
       ['Younger players', 'Pocket Tarmac is meant for players aged 13 and over. If a younger child has created an account, their parents can delete it or write to us.'],
-      ['If this page changes', 'The date at the bottom changes with it.'],
+      ['If this page changes', 'The date at the bottom changes with it. If ads ever came to the game, this page would say so first.'],
     ],
   }, {
     file: `${REMOVAL.en}.html`, title: 'Delete my account',
@@ -126,6 +141,29 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> =
       ['On a computer', 'Update your browser, then open the game again.'],
       ['Still not working?', `Write to ${mail} with your device model.`],
     ],
+  }, {
+    file: `${TERMS.en}.html`, title: 'Terms of use',
+    intro: 'The rules for playing Pocket Tarmac, in a few lines.',
+    sections: [
+      ['In short', [
+        'The game is free, and nothing in it is bought with real money.',
+        'There are no ads.',
+        'You can play without an account, and stop whenever you like.',
+      ]],
+      ['Who offers the game', `The publisher of Pocket Tarmac, whose name is shown on the game’s page in the app stores. For any question or complaint: ${mail}.`],
+      ['What you can do', 'You can install the game and play it as much as you like, on all your devices. You can also film it, take screenshots and show them, even on a channel that earns you money.',
+        'The game, its artwork and its music still belong to their authors: you cannot resell them, or publish them as if the game were yours.'],
+      ['Money in the game', 'Dollars, Miles and bonuses only exist in the game. They have no real value, and can be neither exchanged for money nor refunded.'],
+      ['Your account', `The account is there to find your game elsewhere. Keep your Google account to yourself, since it opens your game. You can ${link(`./${REMOVAL.en}.html`, 'delete it')} at any time. What is kept is explained on ${link(`./${PRIVACY.en}.html`, 'the privacy page')}.`],
+      ['What is not allowed', ['attacking or overloading the game’s servers;', 'trying to open someone else’s account or game.'],
+        'In those cases, we can close the account used. We write to you to say why, and you can answer.'],
+      ['If the game changes or stops', 'The game evolves: prices, earnings or screens can change with an update.',
+        'If online saving had to stop one day, we would tell you in the game at least 30 days before. The game saved on your device would stay yours.'],
+      ['If something goes wrong', `We do our best to keep the game working, but cannot promise it will never break down. Write to ${mail}, and we will look for a solution.`,
+        'Nothing on this page takes away the rights that the law of your country gives you. French law applies, along with the protections of the country you live in.'],
+      ['Younger players', 'Pocket Tarmac is meant for players aged 13 and over. If you are a minor, read this page with a parent.'],
+      ['If this page changes', 'The date at the bottom changes with it. If ads ever came to the game, this page would say so first.'],
+    ],
   }],
 };
 
@@ -137,9 +175,9 @@ const part = (p: Part, numbered: boolean) => (typeof p === 'string' ? `<p>${p}</
 /** Chaque page finie. Aucun programme dedans : elles se lisent partout, sous les règles de sécurité du jeu. */
 export function sitePages(): { file: string; html: string }[] {
   return (['fr', 'en'] as const).flatMap((lang) => PAGES[lang].map((page, i) => {
-    const other = PAGES[lang === 'fr' ? 'en' : 'fr'][i]!, sibling = PAGES[lang][i ? 0 : 1];
+    const other = PAGES[lang === 'fr' ? 'en' : 'fr'][i]!, [privacy, removal, , terms] = PAGES[lang];
     // supprimer, mettre à jour : les premières listes sont des étapes
-    const body = page.sections.map(([title, ...parts], n) => set(`<section>\n<h2>${title}</h2>\n${parts.map((p) => part(p, i > 0 && n < 2)).join('\n')}\n</section>`, lang)).join('\n');
+    const body = page.sections.map(([title, ...parts], n) => set(`<section>\n<h2>${title}</h2>\n${parts.map((p) => part(p, (page === removal || i === 2) && n < 2)).join('\n')}\n</section>`, lang)).join('\n');
     return { file: page.file, html: `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -160,7 +198,7 @@ export function sitePages(): { file: string; html: string }[] {
 <p class="intro">${page.intro}</p>
 ${body}
 </main>
-<footer><a href="./${sibling.file}">${sibling.title}</a><span>${lang === 'fr' ? 'Mis à jour le' : 'Updated on'} ${DATE[lang]}</span></footer>
+<footer>${(page === privacy ? [removal, terms] : [privacy]).map((to) => `<a href="./${to.file}">${to.title}</a>`).join('')}<span>${lang === 'fr' ? 'Mis à jour le' : 'Updated on'} ${DATE[lang]}</span></footer>
 </body>
 </html>
 ` };

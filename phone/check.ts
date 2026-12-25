@@ -47,6 +47,8 @@ must(took > 0 && took < 7, `s’ouvre pour la première fois en ${took.toFixed(1
 await page.until(`!document.querySelector('#scene').hidden && document.querySelector('.no-scene').hidden`);
 await wait(1500);
 await shot('debut');
+const allowed = sh(`dumpsys package ${APP}`);
+must(allowed.includes('android.permission.INTERNET') && allowed.includes('android.permission.RECEIVE_BOOT_COMPLETED') && !/AD_ID|AD_SERVICES/.test(allowed) && await page.js(`!Capacitor.isPluginAvailable('Ads')`), 'ne contient aucune pub, ne demande pas l’identifiant publicitaire, et pourra prévenir même après un redémarrage');
 must(await page.js(`(() => { const r = document.querySelector(${JSON.stringify(SETTINGS)}).getBoundingClientRect(), bar = document.querySelector('.nav').getBoundingClientRect(); return r.top >= 24 && Math.floor(bar.bottom) <= innerHeight && parseFloat(getComputedStyle(document.querySelector('.ui')).getPropertyValue('--sab')) > 0; })()`), 'rien n’est caché par la caméra ni par la barre du bas');
 const before = await page.js<number>(LEVEL);
 const felt = sh('dumpsys vibrator_manager').split('\n').filter((l) => l.includes(APP) && l.includes('usage: TOUCH')).length;
