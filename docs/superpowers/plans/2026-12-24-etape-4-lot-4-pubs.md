@@ -34,7 +34,7 @@
 - [x] Boutons, messages, son coupé pendant la pub, choix dans les réglages.
 - [x] Android : module, identifiants d'essai de Google, contrôle sur le téléphone simulé (`npm run android:ads`). L'accord européen refusé, la pub se joue quand même et le bonus arrive.
 - [x] Web : page d'essai, règles de sécurité, tests navigateur, vraie pub d'essai regardée jusqu'au bout.
-- [ ] Essai par le joueur sur son iPhone, à l'adresse d'essai.
+- [x] Essai par le joueur sur son iPhone, à l'adresse d'essai : la pub se joue correctement (25/12/2026).
 
 ## Avant de vraies pubs
 
