@@ -22,11 +22,11 @@ Relu dans l'aide de Google le 25 décembre 2026 : [ouvrir un compte](https://sup
 2. Nom du développeur : celui que les joueurs verront, modifiable plus tard. Nom légal et adresse : exactement ceux de la pièce d'identité ; ils viennent du profil de paiement Google.
 3. E-mail public : l'adresse du jeu. E-mail et téléphone de contact : pour Google seulement, jamais montrés ; un code vérifie chacun.
 4. Expérience : dire franchement que c'est un premier jeu ; ce texte n'est pas public. Site web : l'adresse publique du jeu, pas montrée non plus. Types d'applications : **None of the above**, rien d'autre.
-5. Si Google demande le **statut de commerçant** (Europe) : lire l'explication avant de répondre, cela peut rendre d'autres coordonnées publiques.
+5. **Statut de commerçant** (« trader ») : le joueur compte gagner de l'argent avec les pubs, donc **trader**. Google cite [les applications financées par la pub](https://support.google.com/googleplay/android-developer/answer/17594752) parmi les exemples, et l'intention suffit. Le nom, l'adresse et le téléphone deviennent publics : les relire avant de valider. Le statut se change dans Play Console, « Account details », « About you ». Une fausse déclaration peut faire suspendre le compte.
 6. Payer 25 $, une seule fois, et envoyer la pièce d'identité.
 7. Sur le téléphone Android, installer **Play Console**, s'y connecter avec le compte du jeu, et suivre la vérification : moins d'une minute. Elle peut venir après le paiement, mais avant de mettre le jeu en ligne. Se déconnecter ensuite du téléphone prêté.
 
-À savoir : le nom légal, le pays et l'e-mail public sont montrés sur Google Play. L'adresse postale complète le devient dès que le jeu gagne de l'argent.
+À savoir : le nom légal, le pays et l'e-mail public sont montrés sur Google Play. Pour un « trader », l'adresse postale complète et le téléphone aussi.
 
 ## 3. Créer le jeu
 
@@ -37,6 +37,7 @@ Relu dans l'aide de Google le 25 décembre 2026 : [ouvrir un compte](https://sup
 | Question | Réponse |
 |---|---|
 | Règles de confidentialité | `https://airport-tycoon.petit-tarmac.workers.dev/confidentialite` |
+| Conditions d'utilisation, demandées à un « trader » pour chaque jeu | `https://airport-tycoon.petit-tarmac.workers.dev/conditions` |
 | Accès à l'application | Tout est accessible sans identifiants : le compte est facultatif |
 | Annonces | Oui, l'application en contient |
 | Public cible | 13 à 15 ans, 16 à 17 ans, 18 ans et plus. Rien en dessous |
@@ -81,6 +82,7 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 ## 5. Avant l'ouverture à tous
 
 - [ ] Ouvrir AdMob, y ajouter le jeu, écrire le message d'accord européen, et donner à Claude les deux identifiants (application et bloc de pubs avec récompense). Ils ne sont pas secrets.
+- [ ] **Avant le premier euro de pub** : se renseigner sur la déclaration d'une activité en France (micro-entreprise), auprès de l'Urssaf ou des impôts. Un site professionnel doit aussi montrer [des mentions légales](https://entreprendre.service-public.gouv.fr/vosdroits/F37351) : nom, adresse, téléphone, hébergeur. Elles manquent encore au jeu en ligne.
 - [ ] Sur l'écran d'accord de Google Cloud, passer l'application « En production », avec la page de confidentialité.
 - [ ] Supprimer un vrai compte d'essai, puis vérifier dans Supabase qu'il ne reste rien.
 - [ ] Vérifier une dernière fois que le nom « Pocket Tarmac » est libre : l'identifiant du jeu devient définitif au premier envoi.

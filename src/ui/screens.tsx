@@ -9,7 +9,7 @@ import { Art, Dialog } from './Dialog.tsx';
 import { useCloud, useEnv, usePocket, useShown } from './env.ts';
 import { AdButton, useAd } from './Ad.tsx';
 import { CONTACT } from '../content/site.ts';
-import { OpinionLink, PrivacyLink, UpdateButton, UpdateText } from './outside.tsx';
+import { OpinionLink, PageLink, UpdateButton, UpdateText } from './outside.tsx';
 import { count, duration, money, tally } from './format.ts';
 import { goalOf } from './goal.ts';
 import { Button, Icon, PLANE_OF, Prize, Switch, Volume } from './parts.tsx';
@@ -242,7 +242,8 @@ export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): voi
       <OpinionLink onAsk={() => setWrote(true)} />
       {wrote && <p class="aside wrote" role="status">{tr('opinion.none', { mail: CONTACT })}</p>}
       <div class="links">
-        <PrivacyLink id="legal.privacy" />
+        <PageLink id="legal.privacy" />
+        <PageLink id="legal.terms" />
         <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>
       </div>
     </Dialog>

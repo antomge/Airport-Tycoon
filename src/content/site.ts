@@ -2,6 +2,8 @@
 export const SITE = 'https://airport-tycoon.petit-tarmac.workers.dev';
 export const PRIVACY = { fr: 'confidentialite', en: 'privacy' } as const;
 export const REMOVAL = { fr: 'supprimer-mon-compte', en: 'delete-account' } as const;
+/** demandées par Google Play à qui gagne de l'argent avec un jeu */
+export const TERMS = { fr: 'conditions', en: 'terms' } as const;
 /** où mène public/trop-vieux.js */
 export const UPDATE = { fr: 'mise-a-jour', en: 'update' } as const;
 /** Adresse e-mail publique du jeu, faite pour lui par le joueur : tout le monde la voit. */

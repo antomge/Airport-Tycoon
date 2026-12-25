@@ -2,20 +2,29 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { PAGES, sitePages } from './site-pages.ts';
 import { TEXTS } from './src/content/i18n.ts';
-import { CONTACT, GOOGLE_PLAY, PRIVACY, REMOVAL, UPDATE } from './src/content/site.ts';
+import { CONTACT, GOOGLE_PLAY, PRIVACY, REMOVAL, TERMS, UPDATE } from './src/content/site.ts';
 
 const pages = sitePages();
 
-test('six pages, aux adresses que le jeu et les magasins connaissent', () => {
-  expect(pages.map((p) => p.file)).toEqual([PRIVACY.fr, REMOVAL.fr, UPDATE.fr, PRIVACY.en, REMOVAL.en, UPDATE.en].map((name) => `${name}.html`));
+test('huit pages, aux adresses que le jeu et les magasins connaissent', () => {
+  expect(pages.map((p) => p.file)).toEqual([PRIVACY.fr, REMOVAL.fr, UPDATE.fr, TERMS.fr, PRIVACY.en, REMOVAL.en, UPDATE.en, TERMS.en].map((name) => `${name}.html`));
   expect(GOOGLE_PLAY).toContain(/applicationId "([^"]+)"/.exec(readFileSync('android/app/build.gradle', 'utf8'))![1]);
 });
 
 test('les deux langues disent la même chose : mêmes parties, mêmes listes, mêmes liens', () => {
   const shape = (html: string) => [...html.matchAll(/<(h2|p|ul|ol|li)\b/g)].map(([, tag]) => tag).join(' ');
-  const [fr, en] = [pages.slice(0, 3), pages.slice(3)].map((list) => list.map((p) => shape(p.html)));
+  const [fr, en] = [pages.slice(0, 4), pages.slice(4)].map((list) => list.map((p) => shape(p.html)));
   expect(en).toEqual(fr);
   expect(PAGES.fr.map((p) => p.sections.length)).toEqual(PAGES.en.map((p) => p.sections.length));
+});
+
+test('les conditions se trouvent depuis la confidentialité, et ne numérotent pas leurs listes', () => {
+  for (const lang of ['fr', 'en'] as const) {
+    const page = (name: string) => pages.find((p) => p.file === `${name}.html`)!.html;
+    expect(page(PRIVACY[lang])).toContain(`<a href="./${TERMS[lang]}.html">`);
+    expect(page(TERMS[lang])).toContain(`<a href="./${PRIVACY[lang]}.html">`);
+    expect(page(TERMS[lang])).not.toContain('<ol>');
+  }
 });
 
 test('chaque page dit à qui écrire', () => {

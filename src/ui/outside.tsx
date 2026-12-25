@@ -1,5 +1,5 @@
-/** Ce qui sort du jeu : l'avis du joueur, la page de confidentialité, et la nouvelle version. */
-import { PRIVACY, SITE } from '../content/site.ts';
+/** Ce qui sort du jeu : l'avis du joueur, les pages à lire, et la nouvelle version. */
+import { PRIVACY, SITE, TERMS } from '../content/site.ts';
 import { useEnv } from './env.ts';
 import { opinionMail } from './opinion.ts';
 import { Button, Icon } from './parts.tsx';
@@ -16,9 +16,9 @@ export function OpinionLink({ onAsk }: { onAsk(): void }) {
   );
 }
 
-export function PrivacyLink({ id }: { id: 'legal.privacy' | 'legal.how' }) {
+export function PageLink({ id }: { id: 'legal.privacy' | 'legal.how' | 'legal.terms' }) {
   const { lang, tr } = useEnv();
-  return <a class="link" href={`${SITE}/${PRIVACY[lang]}`} target="_blank" rel="noopener">{tr(id)}</a>;
+  return <a class="link" href={`${SITE}/${(id === 'legal.terms' ? TERMS : PRIVACY)[lang]}`} target="_blank" rel="noopener">{tr(id)}</a>;
 }
 
 /** Sur téléphone, recharger la page rouvrirait la même version : la nouvelle est dans le magasin. */
