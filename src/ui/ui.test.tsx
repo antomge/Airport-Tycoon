@@ -158,6 +158,65 @@ describe('fiches', () => {
     expect($('.hint').textContent).toMatch(/plus.*Porte\.$/);
   });
 
+  // la partie d'un testeur : Bagages s'allumait à 330 $ pour +0,6 $/s, Accueil et Porte restaient pâles à 45 $ les deux pour +0,8 $/s
+  const TIED: GameState['levels'] = { checkin: 15, baggage: 25, gate: 10, vending: 1, tourism: 37 };
+  const dim = () => all('.buy[data-idle]').map((b) => b.dataset.guide), gainText = (id: ElementId) => buyButton(id).querySelector('small')!.textContent;
+
+  test('à égalité : les services à améliorer s’allument, et l’autre pâlit même s’il rapporte un peu', () => {
+    const { store } = mount({ state: { cash: 1391, levels: TIED } });
+    expect(dim()).toEqual(['buy-baggage']);
+    expect(gainText('baggage')).toMatch(/^\+0,6\s\$\/s$/);
+    click(buyButton('checkin'));
+    expect(dim()).toEqual(['buy-checkin', 'buy-baggage']);
+    click(buyButton('gate'));
+    expect(store.get().flow.departures).toBe(192);
+  });
+
+  test('à égalité : le bouton annonce ce que les services rapportent ensemble', () => {
+    const { store } = mount({ state: { cash: 1391, levels: TIED } }), before = store.get().flow.income;
+    expect(gainText('checkin')).toMatch(/^\+0,8\s\$\/s à 2$/);
+    expect(gainText('gate')).toBe(gainText('checkin'));
+    click(buyButton('checkin'));
+    expect(gainText('checkin')).toMatch(/^\+0\s\$\/s$/);
+    expect(gainText('gate')).toMatch(/^\+0,8\s\$\/s$/);
+    click(buyButton('gate'));
+    expect(rate(store.get().flow.income - before, 'fr', true)).toMatch(/^\+0,8\s/);
+  });
+
+  test('à égalité avec les Bagages, qui rapportent aussi seuls : les deux s’allument et le disent', () => {
+    mount({ state: { cash: 5000, levels: { checkin: 50, baggage: 36, gate: 32, vending: 1, tourism: 50 } } });
+    expect(dim()).toEqual(['buy-checkin']);
+    for (const id of ['baggage', 'gate'] as const) expect(gainText(id)).toMatch(/^\+2,8\s\$\/s à 2$/);
+    expect($('[data-row=baggage] .wait').textContent).toBe('À égalité avec Porte');
+    expect($('[data-row=gate] .wait').textContent).toBe('À égalité avec Bagages');
+  });
+
+  test('à égalité, par dix : le gain annoncé est celui de dix niveaux de chacun', () => {
+    const { store } = mount({ state: { cash: RICH, levels: TIED } }), before = store.get().flow.income;
+    click(all('.sheet-head .qty button')[1]!);
+    const text = gainText('checkin');
+    click(buyButton('checkin'));
+    click(buyButton('gate'));
+    expect(text).toBe(`${rate(store.get().flow.income - before, 'fr', true)} à 2`);
+  });
+
+  test('à égalité, en anglais', () => {
+    mount({ state: { cash: 1391, levels: TIED }, settings: { lang: 'en' } });
+    expect(gainText('checkin')).toBe('+$0.8/s for 2');
+  });
+
+  test('partout, les services allumés sont ceux que nomme la phrase, et le goulot', () => {
+    for (const { id: airport, elements } of Object.values(AIRPORTS)) {
+      const services = elements.filter((e) => e.family === 'service').map((e) => e.id);
+      for (const spread of [0, 1, 7, 23]) {
+        const { store } = mount({ state: { airport, cash: RICH, levels: Object.fromEntries(elements.map((e, i) => [e.id, 5 + ((i * spread) % 31)])) } });
+        const named = nextUp(store.get()), lit = services.filter((id) => !buyButton(id).hasAttribute('data-idle'));
+        expect(lit, `${airport} ${spread}`).toEqual(services.filter((id) => named.includes(id) || store.get().alert === id));
+        unmount();
+      }
+    }
+  });
+
   test('à trois services à égalité ou plus : la phrase et les fiches disent de tous les améliorer', () => {
     // 5 040 partout : 72 × 70, 63 × 80, 84 × 60 et 56 × 90
     const { store } = mount({ state: { airport: 'regional', cash: 1e15, levels: { ...levels('regional', 90), checkin: 72, baggage: 63, security: 84, gate: 56 } } });
@@ -391,16 +450,16 @@ describe('fenêtres', () => {
     const { store } = mount({ state: { cash: 6616, levels: { checkin: 32, baggage: 27, gate: 51, vending: 2, tourism: 40 } } });
     for (const b of all('.buy small')) expect(b.textContent).toMatch(/\+.*\$\/s$/);
     expect(buyButton('gate').textContent).toMatch(/\+0\s\$\/s/);
-    expect(all('.buy[data-idle]').map((b) => b.dataset.guide)).toEqual(['buy-gate']);
+    expect(buyButton('gate').hasAttribute('data-idle')).toBe(true);
     expect($('[data-row=gate] .meta').textContent).toMatch(/3\s672 pass\.\/min/);
     // la raison se lit sans rien toucher ; déplier la fiche donne la phrase entière
     expect(all('.wait').map((w) => w.textContent)).toEqual([expect.stringMatching(/^Attend\s: Accueil$/)]);
     expect($('[data-row=gate] .row-main').contains($('.wait'))).toBe(true);
     expect($('[data-row=gate] .more').textContent).toMatch(/ne rapporte rien.*Accueil/);
     expect($('[data-row=checkin] .more').textContent).not.toContain('ne rapporte rien');
-    // l'Accueil rattrape la Porte : elle rapporte de nouveau
+    // l'Accueil dépasse la Porte : elle rapporte de nouveau
     patch(store, { levels: { ...store.get().state.levels, checkin: 100, baggage: 100, tourism: 100 } });
-    expect(all('.buy[data-idle]').map((b) => b.dataset.guide)).not.toContain('buy-gate');
+    expect(buyButton('gate').hasAttribute('data-idle')).toBe(false);
   });
 
   test('partout, un « +0 $/s » dit pourquoi sans qu’on touche la fiche, et lui seul', () => {
@@ -409,7 +468,8 @@ describe('fenêtres', () => {
         const mixed = Object.fromEntries(elements.map((e, i) => [e.id, 5 + ((i * spread) % 31)]));
         const { store } = mount({ state: { airport, cash: RICH, levels: mixed } });
         for (const row of all('.row')) {
-          expect(!!row.querySelector('.row-main .wait'), `${airport} ${spread} ${row.dataset.row}`).toBe(!!row.querySelector('.buy[data-idle]'));
+          const gain = row.querySelector('.buy small')!.textContent!;
+          expect(!!row.querySelector('.row-main .wait'), `${airport} ${spread} ${row.dataset.row}`).toBe(/\+0\s\$\/s$| à \d$/.test(gain));
         }
         // un seul nom dans la phrase du haut : son bouton annonce un gain. Plusieurs : chacun dit qu'il est à égalité.
         const steps = nextUp(store.get()), rows = steps.map((id) => page().querySelector(`[data-row="${id}"]`)).filter((r) => r !== null);

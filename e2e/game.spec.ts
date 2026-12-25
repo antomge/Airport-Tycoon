@@ -253,6 +253,22 @@ test('une partie de la deuxième version s’ouvre sans rien perdre, avec ses su
   await expect(page.locator('[data-claim="airports"]')).toBeVisible();
 });
 
+test('services à égalité : allumés tous les deux, et leur gain commun tient dans le bouton', async ({ page }) => {
+  // 5 040 partout : 72 × 70, 63 × 80, 84 × 60 et 56 × 90 ; les Ailes donnent des gains très longs
+  const levels = { checkin: 72, baggage: 63, security: 84, gate: 56, carousel: 90, vending: 90, coffee: 90, press: 90, tourism: 90, turboprop: 90 };
+  await saved(page, 'regional', 90, 9.87e95, AIRPORTS.regional.goal * 2, { levels, wings: 987_654_321, earnedTotal: 9e99 });
+  await open(page);
+  const small = buyButton(page, 'checkin').locator('small');
+  for (const qty of await page.locator('.qty button').all()) {
+    await qty.click();
+    await expect(small).toHaveText(/^\+.* à 4$/);
+    expect(await spilled(page)).toEqual([]);
+  }
+  const face = (id: string) => buyButton(page, id).evaluate((b) => getComputedStyle(b).getPropertyValue('--face').trim());
+  expect(await face('checkin')).toBe(await face('gate'));
+  expect(await face('checkin')).not.toBe(await face('carousel'));
+});
+
 test('tient à l’écran avec les plus grands nombres du jeu', async ({ page }) => {
   // objectif déjà rempli : sinon sa fenêtre s'ouvrirait en plein milieu
   await saved(page, 'megahub', 900, 9.87e95, AIRPORTS.megahub.goal * 2, { team: { services: 40, shops: 40, runway: 40 }, earnedTotal: 9e99, wings: 987_654_321, miles: 98_765, boost: 28_000, daily: { day: 0, count: 6 } });
