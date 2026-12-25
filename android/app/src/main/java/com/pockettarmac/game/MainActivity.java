@@ -20,6 +20,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HapticPlugin.class);
         registerPlugin(OpeningPlugin.class);
         super.onCreate(savedInstanceState);
+        // le jeu ne démarrera pas : public/trop-vieux.js montre quoi mettre à jour, tout de suite
+        // (sans pont : aucun moteur de page n'est actif, et le jeu n'a même pas pu s'installer dans l'écran)
+        if (bridge == null || !bridge.isMinimumWebViewInstalled()) OpeningPlugin.done = true;
         EdgeToEdge.enable(this);
     }
 }

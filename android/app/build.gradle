@@ -28,6 +28,8 @@ android {
             }
         }
     }
+    // une fonction trop récente pour un vieux téléphone y ferait planter le jeu : la version du magasin refuse alors de se fabriquer
+    lint { fatal 'NewApi' }
     buildTypes {
         release {
             if (keyFile.exists()) signingConfig = signingConfigs.envoi

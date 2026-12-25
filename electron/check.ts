@@ -6,6 +6,7 @@ import { buyButton, colors, row } from '../e2e/kit.ts';
 import { fakeAccounts } from '../src/cloud/fake.ts';
 import { fakeSupabase } from '../src/cloud/fake-supabase.ts';
 import { PROJECT } from '../src/cloud/project.ts';
+import { CONTACT } from '../src/content/site.ts';
 import type { Desktop } from '../src/platform/desktop.ts';
 
 /** Joue à la version Windows fabriquée par `npm run windows`, dans un dossier de parties à part : `npm run windows:check`. */
@@ -18,8 +19,10 @@ const plug = (context: BrowserContext) => context.route(`${PROJECT.url}/**`, asy
   if (a.to) return route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(a.to)})</script>` });
   return route.fulfill({ status: a.status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: a.body === undefined ? '' : JSON.stringify(a.body) });
 });
+let running: ElectronApplication | undefined;
 const start = async (): Promise<[ElectronApplication, Page]> => {
   const app = await _electron.launch({ executablePath: exe, args: [`--user-data-dir=${data}`] }), page = await app.firstWindow();
+  running = app;
   await plug(app.context());
   // l'adresse à ouvrir est notée au lieu de partir dans le navigateur de la machine
   await app.evaluate(({ shell }) => { shell.openExternal = async (url) => { (globalThis as unknown as { opened?: string }).opened = url; }; });
@@ -92,10 +95,16 @@ try {
   await dialog(page).getByText('Partie protégée').waitFor({ timeout: 8000 });
   must(true, 'reste connecté après fermeture');
   await shot(page, 'pc-retour');
+  // sans l'outil de clic : il attendrait, à chaque clic suivant aussi, une page qui ne vient pas
+  await dialog(page).locator('a.opinion').evaluate((a: HTMLElement) => a.click());
+  const mail = await opened(app);
+  must(mail.startsWith(`mailto:${CONTACT}?`) && /Pocket%20Tarmac%20\d/.test(mail) && page.url() === 'app://game/index.html', 'l’avis s’écrit dans la messagerie, et le jeu ne bouge pas');
   await app.close();
 } catch (e) {
   problems.push(String(e));
 } finally {
+  // encore ouvert après une erreur, il garderait son dossier, et l'erreur ne se verrait pas
+  await running?.close().catch(() => {});
   await new Promise((done) => setTimeout(done, 500));
   rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }

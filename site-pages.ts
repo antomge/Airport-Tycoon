@@ -1,8 +1,5 @@
-/** Les pages demandées par les magasins, à côté du jeu en ligne : confidentialité et suppression du compte, en français et en anglais. */
-import { PRIVACY, REMOVAL, SITE } from './src/content/site.ts';
-
-/** Adresse e-mail publique du jeu, faite pour lui par le joueur : tout le monde la voit. */
-export const CONTACT = 'pocket.tarmac@gmail.com';
+/** Les pages à côté du jeu, en français et en anglais : confidentialité et suppression du compte, demandées par les magasins, et quoi faire sur un appareil pas à jour. */
+import { CONTACT, ENGINES, PRIVACY, REMOVAL, SITE, UPDATE } from './src/content/site.ts';
 
 type Lang = 'fr' | 'en';
 /** un paragraphe, ou une liste */
@@ -13,8 +10,9 @@ interface Page { file: string; title: string; intro: string; sections: [title: s
 const DATE = { fr: '25 décembre 2026', en: '25 December 2026' };
 const link = (href: string, text: string) => `<a href="${href}">${text}</a>`;
 const mail = link(`mailto:${CONTACT}`, CONTACT);
+const go = (href: string, text: string) => `<a class="go" href="${href}">${text}</a>`;
 
-export const PAGES: Record<Lang, [privacy: Page, removal: Page]> = {
+export const PAGES: Record<Lang, [privacy: Page, removal: Page, update: Page]> = {
   fr: [{
     file: `${PRIVACY.fr}.html`, title: 'Confidentialité',
     intro: 'Ce que Pocket Tarmac sait de toi, pourquoi, et comment tout effacer.',
@@ -37,6 +35,8 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page]> = {
       ['Si tu regardes une pub', 'Les pubs viennent de Google. Au premier appui sur un bouton « Pub », Google peut recevoir l’identifiant publicitaire de ton téléphone, ton adresse IP, des informations sur ton appareil et ce que tu fais de la pub.',
         'En Europe, le jeu te demande d’abord ton accord. Tu peux refuser les pubs personnalisées et garder tes bonus. Ton choix se change dans Réglages, « Mes choix pour les pubs ».',
         `Voir ${link('https://policies.google.com/technologies/partner-sites?hl=fr', 'comment Google utilise ces informations')}.`],
+      ['Si tu nous écris', 'Le bouton « Donner mon avis » prépare un e-mail dans ta messagerie, avec la version du jeu, le type de ton appareil et ton navigateur. Tu le relis, tu le changes si tu veux, et rien ne part sans toi.',
+        'Ton message et ton adresse arrivent dans une boîte Gmail. Ils servent à te répondre et à améliorer le jeu. Tu peux demander à les effacer.'],
       ['Les messages du jeu', 'Le message « caisse pleine » est coupé au départ. Si tu l’actives, il est préparé par ton téléphone : rien n’est envoyé sur Internet.'],
       ['Combien de temps', [
         'Ton compte et ta partie : jusqu’à ce que tu les supprimes.',
@@ -58,6 +58,16 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page]> = {
       ['Ce qui est effacé', ['ton adresse e-mail, ton nom, ta photo et ton identifiant Google ;', 'ta partie en ligne, et les parties mises de côté ;', 'tes informations de connexion.'],
         'C’est immédiat et définitif. Seuls les copies de secours et les journaux techniques de l’hébergeur s’effacent plus tard, selon ses propres délais.'],
       ['Ce qui reste', 'La partie enregistrée sur ton appareil : elle t’appartient, et tu peux continuer à jouer. Pour l’effacer aussi, désinstalle le jeu ou choisis « Recommencer à zéro » dans les réglages.'],
+    ],
+  }, {
+    file: `${UPDATE.fr}.html`, title: 'Une mise à jour, et c’est parti',
+    intro: 'Ton appareil affiche Pocket Tarmac avec un outil trop ancien. Le mettre à jour est gratuit, et ta partie ne risque rien.',
+    sections: [
+      ['Sur un téléphone Android', [go(ENGINES.chrome, 'Mettre à jour Google Chrome'), go(ENGINES.webview, 'Mettre à jour Android System WebView'), 'Ferme Pocket Tarmac, puis rouvre-le.'],
+        'Selon ton téléphone, c’est l’un ou l’autre qui affiche le jeu. Si le Play Store ne propose pas de mise à jour, il est déjà bon : passe au suivant.'],
+      ['Sur un iPhone ou un iPad', 'Il faut iOS 16 ou plus récent. Ouvre Réglages, puis Général, puis Mise à jour logicielle.'],
+      ['Sur un ordinateur', 'Mets ton navigateur à jour, puis rouvre le jeu.'],
+      ['Ça ne marche toujours pas ?', `Écris à ${mail} avec le modèle de ton appareil.`],
     ],
   }],
   en: [{
@@ -82,6 +92,8 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page]> = {
       ['If you watch an ad', 'Ads come from Google. The first time you press an “Ad” button, Google may receive your phone’s advertising ID, your IP address, information about your device and how you interact with the ad.',
         'In Europe, the game asks for your consent first. You can refuse personalised ads and still get your bonuses. Change your mind in Settings, “My ad choices”.',
         `See ${link('https://policies.google.com/technologies/partner-sites?hl=en', 'how Google uses this information')}.`],
+      ['If you write to us', 'The “Give my feedback” button prepares an email in your mail app, with the game version, your type of device and your browser. You read it, change it if you like, and nothing leaves without you.',
+        'Your message and your address arrive in a Gmail inbox. They are used to answer you and to improve the game. You can ask us to erase them.'],
       ['Messages from the game', 'The “cash box is full” message is off to begin with. If you turn it on, your phone prepares it: nothing is sent over the Internet.'],
       ['For how long', [
         'Your account and your game: until you delete them.',
@@ -104,6 +116,16 @@ export const PAGES: Record<Lang, [privacy: Page, removal: Page]> = {
         'It is immediate and final. Only the host’s backups and technical logs are erased later, on its own schedule.'],
       ['What stays', 'The game saved on your device: it is yours, and you can keep playing. To erase it too, uninstall the game or choose “Start over” in the settings.'],
     ],
+  }, {
+    file: `${UPDATE.en}.html`, title: 'One update and you’re off',
+    intro: 'Your device shows Pocket Tarmac with a tool that is too old. Updating it is free, and your game is safe.',
+    sections: [
+      ['On an Android phone', [go(ENGINES.chrome, 'Update Google Chrome'), go(ENGINES.webview, 'Update Android System WebView'), 'Close Pocket Tarmac, then open it again.'],
+        'Depending on your phone, one or the other shows the game. If the Play Store offers no update, that one is fine: move on to the next.'],
+      ['On an iPhone or iPad', 'You need iOS 16 or later. Open Settings, then General, then Software Update.'],
+      ['On a computer', 'Update your browser, then open the game again.'],
+      ['Still not working?', `Write to ${mail} with your device model.`],
+    ],
   }],
 };
 
@@ -115,9 +137,9 @@ const part = (p: Part, numbered: boolean) => (typeof p === 'string' ? `<p>${p}</
 /** Chaque page finie. Aucun programme dedans : elles se lisent partout, sous les règles de sécurité du jeu. */
 export function sitePages(): { file: string; html: string }[] {
   return (['fr', 'en'] as const).flatMap((lang) => PAGES[lang].map((page, i) => {
-    const other = PAGES[lang === 'fr' ? 'en' : 'fr'][i]!, sibling = PAGES[lang][1 - i]!;
-    // sur la page de suppression, les premières listes sont des étapes
-    const body = page.sections.map(([title, ...parts], n) => set(`<section>\n<h2>${title}</h2>\n${parts.map((p) => part(p, i === 1 && n < 2)).join('\n')}\n</section>`, lang)).join('\n');
+    const other = PAGES[lang === 'fr' ? 'en' : 'fr'][i]!, sibling = PAGES[lang][i ? 0 : 1];
+    // supprimer, mettre à jour : les premières listes sont des étapes
+    const body = page.sections.map(([title, ...parts], n) => set(`<section>\n<h2>${title}</h2>\n${parts.map((p) => part(p, i > 0 && n < 2)).join('\n')}\n</section>`, lang)).join('\n');
     return { file: page.file, html: `<!doctype html>
 <html lang="${lang}">
 <head>

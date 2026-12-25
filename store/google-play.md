@@ -5,19 +5,27 @@ Le pas à pas du joueur. Les noms des écrans de Google peuvent changer un peu. 
 ## 1. Avant d'ouvrir le compte
 
 - [x] **Une adresse e-mail publique**, faite pour le jeu : `pocket.tarmac@gmail.com`, écrite dans `site-pages.ts`. À donner aussi à Google comme adresse du développeur. Active la validation en deux étapes, et relève-la : les joueurs y demanderont à effacer leurs données.
-- [ ] **Un vrai téléphone Android**, version 10 ou plus, pour quelques minutes. L'emprunt à quelqu'un qui a déjà un compte développeur est à éviter : Google peut relier les deux comptes.
+- [ ] **Un vrai téléphone Android**, version 10 ou plus et non débridé (« rooté »), pour quelques minutes. Il peut être [emprunté](https://support.google.com/googleplay/android-developer/answer/14316361) : Google accepte le même téléphone pour plusieurs comptes, et il n'est plus demandé ensuite.
 - [ ] **Une quinzaine de testeurs** avec un téléphone Android et un compte Google. Il en faut 12 présents 14 jours de suite ; les autres sont une réserve.
-- [ ] **La limite d'envoi** dans Supabase : ouvrir l'éditeur SQL, coller le contenu de [20261225000000_pace.sql](../supabase/migrations/20261225000000_pace.sql), lancer une seule fois. Réponse attendue : « Success. No rows returned ».
-- [ ] **Supabase, Authentication → Sign In / Providers** : éteindre « Email », qui ne sert pas.
-- [ ] **La clé d'envoi**, sur le PC du jeu : `npm run android:key`. Puis copier le dossier `.pocket-tarmac` sur une clé USB.
+- [x] **La limite d'envoi** dans Supabase : ouvrir l'éditeur SQL, coller le contenu de [20261225000000_pace.sql](../supabase/migrations/20261225000000_pace.sql), lancer une seule fois. Réponse attendue : « Success. No rows returned ». Posée et contrôlée le 25 décembre 2026.
+- [x] **Supabase, Authentication → Sign In / Providers** : éteindre « Email », qui ne sert pas. Éteint et contrôlé le 25 décembre 2026.
+- [x] **La clé d'envoi**, sur le PC du jeu : `npm run android:key`. Créée le 25 décembre 2026, et `npm run android:store` signe bien avec elle.
+- [ ] **Sa copie de secours** : copier le dossier `.pocket-tarmac` (dans le dossier personnel de Windows) sur une clé USB, et ne l'envoyer à personne.
 
 ## 2. Le compte
 
-1. Ouvrir <https://play.google.com/console/signup> et choisir un compte **personnel**. Il faut être majeur ; sinon, un parent l'ouvre à son nom.
-2. Payer 25 $, une seule fois. Prouver son identité comme Google le demande.
-3. Installer l'application **Play Console** sur le téléphone Android, et suivre la vérification.
+Relu dans l'aide de Google le 25 décembre 2026 : [ouvrir un compte](https://support.google.com/googleplay/android-developer/answer/6112435), [ce qui est demandé et montré](https://support.google.com/googleplay/android-developer/answer/13628312). Le compte est au nom du joueur, majeur.
 
-À savoir : le nom légal et le pays sont publics. L'adresse postale complète le devient dès que le jeu gagne de l'argent.
+**À avoir sous la main :** une pièce d'identité officielle, et une carte Visa, Mastercard ou American Express. Les deux au même nom légal. Les cartes prépayées sont refusées, et les 25 $ ne sont pas rendus si la pièce ou la carte n'est pas valable.
+
+1. Se connecter à Google avec l'adresse du jeu, puis ouvrir <https://play.google.com/console/signup> et choisir un compte **personnel**.
+2. Nom du développeur : celui que les joueurs verront, modifiable plus tard. Nom légal et adresse : exactement ceux de la pièce d'identité ; ils viennent du profil de paiement Google.
+3. E-mail public : l'adresse du jeu. E-mail et téléphone de contact : pour Google seulement, jamais montrés ; un code vérifie chacun.
+4. Si Google demande le **statut de commerçant** (Europe) : lire l'explication avant de répondre, cela peut rendre d'autres coordonnées publiques.
+5. Payer 25 $, une seule fois, et envoyer la pièce d'identité.
+6. Sur le téléphone Android, installer **Play Console**, s'y connecter avec le compte du jeu, et suivre la vérification : moins d'une minute. Elle peut venir après le paiement, mais avant de mettre le jeu en ligne. Se déconnecter ensuite du téléphone prêté.
+
+À savoir : le nom légal, le pays et l'e-mail public sont montrés sur Google Play. L'adresse postale complète le devient dès que le jeu gagne de l'argent.
 
 ## 3. Créer le jeu
 
@@ -67,7 +75,7 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 1. `npm run android:store` donne `sortie/Pocket Tarmac.aab`. Chaque envoi demande un numéro plus grand dans `package.json` (`npm version patch --no-git-tag-version`).
 2. **Tests internes** d'abord : le jeu arrive sur quelques téléphones en quelques minutes, sans compter dans les 14 jours.
 3. **La connexion Google de cette version** : Google signe le jeu avec sa propre clé. Copier son empreinte SHA-1 (Play Console, page sur l'intégrité de l'application, « Certificat de la clé de signature »), puis créer dans Google Cloud une deuxième clé Android : même nom `com.pockettarmac.game`, cette empreinte. Sans elle, « Continuer avec Google » échoue.
-4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux.
+4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent avec « Donner mon avis », dans les réglages du jeu. Google demande aussi où ils peuvent répondre : l'adresse du jeu. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux.
 
 ## 5. Avant l'ouverture à tous
 

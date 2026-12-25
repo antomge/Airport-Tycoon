@@ -30,8 +30,11 @@ const pages: Plugin = {
   generateBundle() { for (const { file, html } of sitePages()) this.emitFile({ type: 'asset', fileName: file, source: html }); },
 };
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
 export default defineConfig({
   base: './',
+  define: { 'import.meta.env.VITE_VERSION': JSON.stringify(version) },
   plugins: [page, pages],
   build: { target: 'es2022', assetsInlineLimit: 0 },
   // une page avec pubs porte ses propres règles : celles d'ici les rendraient impossibles

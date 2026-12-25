@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="no_webview_text">Pocket Tarmac a besoin d\'Android System WebView, ou de Google Chrome.\n\nInstalle-les ou active-les depuis le Play Store, puis rouvre le jeu.</string>
+</resources>

@@ -41,6 +41,9 @@ export function noErrors(except?: RegExp): void {
   test.afterEach(({ page }) => expect(problems.get(page)!.filter((text) => !except?.test(text))).toEqual([]));
 }
 
+/** répond comme un vieux moteur, qui ne sait pas aligner les fiches */
+export const old = () => { const real = CSS.supports.bind(CSS); CSS.supports = ((a: string, b?: string) => !`${a} ${b}`.includes('subgrid') && (b === undefined ? real(a) : real(a, b))) as typeof CSS.supports; };
+
 /** une sauvegarde écrite comme par le jeu */
 export function game(airport: AirportId, level: number, more: Partial<GameState> = {}): string {
   const now = Date.now(), levels = Object.fromEntries(AIRPORTS[airport].elements.map((e) => [e.id, level]));
