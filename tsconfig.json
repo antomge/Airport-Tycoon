@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true,
     "jsx": "react-jsx", "jsxImportSource": "preact"
   },
-  "include": ["src", "art", "e2e", "electron", "phone", "*.ts"]
+  "include": ["src", "art", "e2e", "electron", "phone", "store", "*.ts"]
 }

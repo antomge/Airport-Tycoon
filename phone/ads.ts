@@ -6,7 +6,7 @@ import path from 'node:path';
 import { game } from '../e2e/kit.ts';
 import { adb, attach, screenshot, sh, wait } from './drive.ts';
 
-const APP = 'com.pockettarmac.game', apk = path.resolve(import.meta.dirname, '../sortie/Pocket Tarmac.apk'), shots = process.env.VUES;
+const APP = 'com.pockettarmac.game', apk = path.resolve(import.meta.dirname, '../sortie', process.argv.includes('--store') ? 'Pocket Tarmac verif.apk' : 'Pocket Tarmac.apk'), shots = process.env.VUES;
 const problems: string[] = [];
 /** chaque étape dépend de la précédente : au premier échec, inutile d'attendre les autres */
 function must(ok: boolean, what: string): void {

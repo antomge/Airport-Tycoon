@@ -36,5 +36,5 @@ export default defineConfig({
   build: { target: 'es2022', assetsInlineLimit: 0 },
   // une page avec pubs porte ses propres règles : celles d'ici les rendraient impossibles
   preview: { headers: client ? {} : headers },
-  test: { include: ['*.test.ts', 'src/**/*.test.{ts,tsx}', 'art/**/*.test.ts', 'electron/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
+  test: { include: ['*.test.ts', 'store/**/*.test.ts', 'src/**/*.test.{ts,tsx}', 'art/**/*.test.ts', 'electron/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
 });

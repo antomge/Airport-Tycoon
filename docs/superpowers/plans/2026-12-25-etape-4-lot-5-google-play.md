@@ -26,12 +26,13 @@ Lu le 25/12/2026.
 
 ## Tâches
 
-- [ ] Version du magasin : `npm run android:store`, allégée et signée, jouée par les contrôles habituels.
-- [ ] « Une mise à jour est prête » ouvre Google Play dans l'application.
-- [ ] Confidentialité et suppression du compte : pages, liens dans le jeu, tests.
-- [ ] Limite d'envoi : migration et tests.
-- [ ] Fiche en deux langues, longueurs vérifiées ; réponses aux questionnaires dans `store/google-play.md`.
-- [ ] Images : icône, bannière, captures commentées en deux langues.
+- [x] Version du magasin : `npm run android:store`, allégée et signée. Essayée avec une clé jetable : 6,8 Mo, et les 18 contrôles habituels réussis (`npm run android:check -- --store`).
+- [x] « Une mise à jour est prête » ouvre Google Play dans l'application.
+- [x] Confidentialité et suppression du compte : pages, liens dans le jeu, tests.
+- [x] Limite d'envoi : migration et tests. À poser sur le vrai projet par le joueur.
+- [x] Fiche en deux langues, longueurs vérifiées ; réponses aux questionnaires dans `store/google-play.md`.
+- [x] Images : icône, bannière, captures commentées en deux langues.
+- [ ] Adresse publique du jeu dans `site-pages.ts` : la version du magasin refuse de se fabriquer sans elle.
 
 ## Côté joueur
 
