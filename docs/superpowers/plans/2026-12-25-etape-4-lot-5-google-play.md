@@ -29,7 +29,7 @@ Lu le 25/12/2026.
 - [x] Version du magasin : `npm run android:store`, allégée et signée. Essayée avec une clé jetable : 6,8 Mo, les 18 contrôles habituels et les 10 contrôles des pubs réussis (`npm run android:check -- --store`, `npm run android:ads -- --store`).
 - [x] « Une mise à jour est prête » ouvre Google Play dans l'application.
 - [x] Confidentialité et suppression du compte : pages, liens dans le jeu, tests.
-- [x] Limite d'envoi : migration et tests. À poser sur le vrai projet par le joueur.
+- [x] Limite d'envoi : migration et tests. Posée sur le vrai projet par le joueur, et contrôlée le 25 décembre 2026.
 - [x] Fiche en deux langues, longueurs vérifiées ; réponses aux questionnaires dans `store/google-play.md`.
 - [x] Images : icône, bannière, captures commentées en deux langues.
 - [x] Adresse publique du jeu, faite par le joueur, dans `site-pages.ts`.
