@@ -1,12 +1,12 @@
 /**
- * Regarde pour de vrai une pub d'essai de Google dans l'application Android : « npm run android:ads », après « npm run android ».
+ * Regarde pour de vrai une pub d'essai de Google dans l'application Android : « npm run android:ads », après « npm run android -- --pubs ».
  * À part des autres contrôles : il lui faut Internet et les serveurs de Google. Le jeu est réinstallé à neuf.
  */
 import path from 'node:path';
 import { game } from '../e2e/kit.ts';
 import { adb, attach, screenshot, sh, wait } from './drive.ts';
 
-const APP = 'com.pockettarmac.game', apk = path.resolve(import.meta.dirname, '../sortie', process.argv.includes('--store') ? 'Pocket Tarmac verif.apk' : 'Pocket Tarmac.apk'), shots = process.env.VUES;
+const APP = 'com.pockettarmac.game', apk = path.resolve(import.meta.dirname, '../sortie', process.argv.includes('--store') ? 'Pocket Tarmac pubs verif.apk' : 'Pocket Tarmac pubs.apk'), shots = process.env.VUES;
 const problems: string[] = [];
 /** chaque étape dépend de la précédente : au premier échec, inutile d'attendre les autres */
 async function must(ok: boolean, what: string): Promise<void> {

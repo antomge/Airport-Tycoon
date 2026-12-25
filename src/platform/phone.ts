@@ -1,6 +1,6 @@
 /** L'application pour téléphone : ce qu'elle offre en plus d'un navigateur. Chargé seulement quand le jeu tourne dedans. */
 import { App } from '@capacitor/app';
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import type { End, Screen } from '../app/ads.ts';
@@ -17,9 +17,9 @@ const Opening = registerPlugin<{ done(): Promise<void> }>('Opening');
 /** voir HapticPlugin.java, à côté */
 const Haptic = registerPlugin<{ play(o: { force: string }): Promise<void> }>('Haptic');
 
-/** voir AdsPlugin.java, à côté */
+/** voir android/app/src/avec : cette pièce n'est que dans l'application fabriquée avec des pubs */
 const Ads = registerPlugin<{ ready(): Promise<{ why: string | null }>; show(): Promise<{ end: End }>; choices(): Promise<{ shown: boolean }> }>('Ads');
-export const ads: Screen = { ready: async () => (await Ads.ready()).why, show: async () => (await Ads.show()).end, choices: async () => (await Ads.choices()).shown };
+export const ads: Screen | null = Capacitor.isPluginAvailable('Ads') ? { ready: async () => (await Ads.ready()).why, show: async () => (await Ads.show()).end, choices: async () => (await Ads.choices()).shown } : null;
 
 /** un seul message, toujours le même numéro : le suivant remplace le précédent */
 const MESSAGE = { id: 1 }, CHANNEL = 'caisse';

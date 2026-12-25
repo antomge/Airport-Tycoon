@@ -19,7 +19,7 @@ Lu le 25/12/2026.
 ## Choix
 
 - **Public visé : 13 ans et plus.** En dessous, Google interdit l'identifiant publicitaire et impose un écran d'âge ([règles familles](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en)). Les dessins plaisent à tout âge : la fiche ne s'adresse donc jamais aux enfants.
-- **Pubs :** le test fermé garde les fausses pubs de Google, pour que les testeurs essaient tout. Les vraies les remplacent avant l'ouverture à tous ; la fabrication le rappelle.
+- **Pubs :** le test fermé garde les fausses pubs de Google, pour que les testeurs essaient tout. Les vraies les remplacent avant l'ouverture à tous ; la fabrication le rappelle. **Changé le 25 décembre 2026 : aucune pub dans la version Android, voir le lot 4.**
 - **Clé d'envoi :** faite par le joueur sur son PC (`npm run android:key`), rangée hors du dépôt, mot de passe tiré au hasard. Google garde la clé finale et sait remplacer celle-ci si elle se perd.
 - **Pages obligatoires** sur l'adresse du jeu, en français et en anglais, écrites dans `site-pages.ts`.
 - **Limite d'envoi** par compte dans la base : 60 d'avance, puis un toutes les 5 s, le rythme le plus rapide du jeu.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- s'ajoute à celui de main. La bibliothèque de pubs de Google apporte aussi ses permissions : état et type du réseau, identifiant publicitaire, tâche visible -->
+    <application>
+        <!-- voir res/values/ads.xml -->
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/ads_app" />
+    </application>
+</manifest>

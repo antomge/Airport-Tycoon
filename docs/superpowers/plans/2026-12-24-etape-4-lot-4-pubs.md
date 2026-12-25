@@ -36,11 +36,17 @@
 - [x] Web : page d'essai, règles de sécurité, tests navigateur, vraie pub d'essai regardée jusqu'au bout.
 - [x] Essai par le joueur sur son iPhone, à l'adresse d'essai : la pub se joue correctement (25/12/2026).
 
+## Mises de côté sur Android (25 décembre 2026)
+
+Le joueur a choisi « non-trader » sur Google Play : son adresse et son téléphone restent privés, et le jeu ne rapporte rien. La version Android normale n'a donc plus de pubs, ni la bibliothèque de Google (de 6,8 à 4,9 Mo). Celle avec pubs reste fabricable : `npm run android -- --pubs`, puis `npm run android:ads`. Quand et comment les remettre : [google-play.md](../../../store/google-play.md), partie 6.
+
+Trouvé au passage : cette bibliothèque retirait à l'application le droit de se réveiller après un redémarrage, et le message « caisse pleine » était perdu. Le droit est maintenant écrit dans le manifeste principal.
+
 ## Avant de vraies pubs
 
 - Le joueur ouvre un compte AdMob (jeu présent dans un magasin) et un compte AdSense, puis demande l'accès aux pubs pour jeux web. L'accord n'est pas garanti. Un nom de domaine propre au jeu aiderait.
 - Écrire dans chaque compte le message d'accord européen. Classer les pubs « tout public ».
-- Remplacer les identifiants d'essai : `android/app/src/main/res/values/ads.xml`, et la balise `pubs` de `main`.
+- Remplacer les identifiants d'essai : `android/app/src/avec/res/values/ads.xml`, et la balise `pubs` de `main`.
 - Vérifier avec de vraies pubs que les règles de sécurité de la page suffisent : Google recommande un jeton tiré au hasard à chaque visite, ce qu'un site sans programme ne sait pas faire.
 - Web : vérifier la fenêtre d'accord de Google, absente des essais. Tant qu'elle est ouverte, le jeu ne doit pas renoncer à la pub (12 s d'attente aujourd'hui, `src/platform/web-ads.ts`).
 - L'application passe de 9,9 à 16,9 Mo en version d'essai, à cause de la bibliothèque de Google. Elle ajoute quatre permissions, sans question au joueur : état du réseau, type de réseau, identifiant publicitaire, tâche visible.

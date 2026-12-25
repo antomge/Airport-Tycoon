@@ -66,7 +66,7 @@ const rest = () => {
 document.addEventListener('visibilitychange', rest);
 addEventListener('app-reduced', (e) => { reduced = (e as CustomEvent<boolean>).detail; rest(); });
 
-// Des pubs choisies par le joueur : dans l'application pour téléphone, et en ligne quand la page porte la balise de pubs-page.ts.
+// Des pubs choisies par le joueur : dans l'application pour téléphone fabriquée avec, et en ligne quand la page porte la balise de pubs-page.ts.
 const shower = phone ? phone.ads : web ? (await import('./platform/web-ads.ts')).webAds(web) : null;
 const ads = shower && createAds(shower, store, (on) => { covered = on; rest(); });
 

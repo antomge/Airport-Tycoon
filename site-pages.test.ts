@@ -35,7 +35,7 @@ test('les boutons cités sont écrits comme dans le jeu', () => {
   for (const [lang, marks] of [['fr', /« ([^»]+) »/g], ['en', /“([^”]+)”/g]] as const) {
     const known = new Set(Object.values(TEXTS[lang]));
     const cited = PAGES[lang].flatMap((p) => [...JSON.stringify(p.sections).matchAll(marks)].map((m) => m[1]!));
-    expect(cited.length).toBeGreaterThan(8);
+    expect(cited.length).toBeGreaterThan(7);
     // le message, lui, n'est pas un bouton
     expect(cited.filter((text) => !known.has(text) && !/caisse pleine|cash box is full/.test(text))).toEqual([]);
   }

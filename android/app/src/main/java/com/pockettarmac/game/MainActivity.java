@@ -15,7 +15,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         long limit = SystemClock.uptimeMillis() + PATIENCE_MS;
         SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(() -> !OpeningPlugin.done && SystemClock.uptimeMillis() < limit);
-        registerPlugin(AdsPlugin.class);
+        Extras.register(this);
         registerPlugin(GooglePlugin.class);
         registerPlugin(HapticPlugin.class);
         registerPlugin(OpeningPlugin.class);

@@ -22,11 +22,11 @@ Relu dans l'aide de Google le 25 décembre 2026 : [ouvrir un compte](https://sup
 2. Nom du développeur : celui que les joueurs verront, modifiable plus tard. Nom légal et adresse : exactement ceux de la pièce d'identité ; ils viennent du profil de paiement Google.
 3. E-mail public : l'adresse du jeu. E-mail et téléphone de contact : pour Google seulement, jamais montrés ; un code vérifie chacun.
 4. Expérience : dire franchement que c'est un premier jeu ; ce texte n'est pas public. Site web : l'adresse publique du jeu, pas montrée non plus. Types d'applications : **None of the above**, rien d'autre.
-5. **Statut de commerçant** (« trader ») : le joueur compte gagner de l'argent avec les pubs, donc **trader**. Google cite [les applications financées par la pub](https://support.google.com/googleplay/android-developer/answer/17594752) parmi les exemples, et l'intention suffit. Le nom, l'adresse et le téléphone deviennent publics : les relire avant de valider. Le statut se change dans Play Console, « Account details », « About you ». Une fausse déclaration peut faire suspendre le compte.
+5. **Statut de commerçant** : **non-trader**, choisi le 25 décembre 2026. Le jeu ne rapporte rien, et sa version Android ne contient aucune pub. À changer **avant** de gagner de l'argent avec : voir la partie 6.
 6. Payer 25 $, une seule fois, et envoyer la pièce d'identité.
 7. Sur le téléphone Android, installer **Play Console**, s'y connecter avec le compte du jeu, et suivre la vérification : moins d'une minute. Elle peut venir après le paiement, mais avant de mettre le jeu en ligne. Se déconnecter ensuite du téléphone prêté.
 
-À savoir : le nom légal, le pays et l'e-mail public sont montrés sur Google Play. Pour un « trader », l'adresse postale complète et le téléphone aussi.
+À savoir : le nom légal, le pays et l'e-mail public sont montrés sur Google Play. L'adresse postale complète et le téléphone ne le sont pas, tant que le jeu ne gagne pas d'argent.
 
 ## 3. Créer le jeu
 
@@ -37,12 +37,11 @@ Relu dans l'aide de Google le 25 décembre 2026 : [ouvrir un compte](https://sup
 | Question | Réponse |
 |---|---|
 | Règles de confidentialité | `https://airport-tycoon.petit-tarmac.workers.dev/confidentialite` |
-| Conditions d'utilisation, demandées à un « trader » pour chaque jeu | `https://airport-tycoon.petit-tarmac.workers.dev/conditions` |
 | Accès à l'application | Tout est accessible sans identifiants : le compte est facultatif |
-| Annonces | Oui, l'application en contient |
+| Annonces | Non, aucune |
 | Public cible | 13 à 15 ans, 16 à 17 ans, 18 ans et plus. Rien en dessous |
 | Le jeu peut-il attirer des enfants sans les viser ? | Oui, à cause des dessins. Répondre franchement |
-| Identifiant publicitaire | Oui, pour la publicité |
+| Identifiant publicitaire | Non |
 | Application d'actualités, de santé, financière ou publique | Non |
 
 ### Classification du contenu
@@ -59,13 +58,8 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 | Nom | oui | non | oui | gestion du compte (Google l'envoie) |
 | Identifiants utilisateur | oui | non | oui | gestion du compte |
 | Autres actions (la partie enregistrée) | oui | non | oui | fonctionnement de l'application |
-| Position approximative (adresse IP) | oui | oui | oui | publicité, analyse, lutte contre la fraude |
-| Interactions avec l'application | oui | oui | oui | publicité, analyse, lutte contre la fraude |
-| Journaux de plantage et diagnostics | oui | oui | oui | publicité, analyse, lutte contre la fraude |
-| Identifiants de l'appareil ou autres | oui | oui | oui | publicité, analyse, lutte contre la fraude |
 
-- Les quatre premières n'existent que si le joueur crée un compte. Supabase travaille pour nous : ce n'est pas un partage.
-- Les quatre dernières viennent des pubs de Google, d'après [sa propre liste](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure). Elles sont facultatives : rien ne démarre avant que le joueur demande une pub.
+- Elles n'existent que si le joueur crée un compte. Supabase travaille pour nous : ce n'est pas un partage.
 - À relire avec [l'aide de Google](https://support.google.com/googleplay/android-developer/answer/10787469?hl=fr) au moment de remplir : c'est toi qui signes ces réponses.
 
 ### Fiche du jeu
@@ -81,9 +75,18 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 
 ## 5. Avant l'ouverture à tous
 
-- [ ] Ouvrir AdMob, y ajouter le jeu, écrire le message d'accord européen, et donner à Claude les deux identifiants (application et bloc de pubs avec récompense). Ils ne sont pas secrets.
-- [ ] **Avant le premier euro de pub** : se renseigner sur la déclaration d'une activité en France (micro-entreprise), auprès de l'Urssaf ou des impôts. Un site professionnel doit aussi montrer [des mentions légales](https://entreprendre.service-public.gouv.fr/vosdroits/F37351) : nom, adresse, téléphone, hébergeur. Elles manquent encore au jeu en ligne.
 - [ ] Sur l'écran d'accord de Google Cloud, passer l'application « En production », avec la page de confidentialité.
 - [ ] Supprimer un vrai compte d'essai, puis vérifier dans Supabase qu'il ne reste rien.
 - [ ] Vérifier une dernière fois que le nom « Pocket Tarmac » est libre : l'identifiant du jeu devient définitif au premier envoi.
 - [ ] Demander l'accès à la production. Compter environ 7 jours de réponse.
+
+## 6. Le jour où le jeu doit rapporter de l'argent
+
+Dans cet ordre. Le travail est gardé : `npm run android:store -- --pubs` fabrique la version avec les pubs choisies par le joueur.
+
+- [ ] **Se renseigner en France** sur la déclaration d'une activité (micro-entreprise), auprès de l'Urssaf ou des impôts. Un site professionnel doit aussi montrer [des mentions légales](https://entreprendre.service-public.gouv.fr/vosdroits/F37351) : nom, adresse, téléphone, hébergeur.
+- [ ] **Passer « trader »** : Play Console, « Manage account », « Account details », « About you ». [L'intention de gagner de l'argent suffit](https://support.google.com/googleplay/android-developer/answer/17594752), et une fausse déclaration peut faire suspendre le compte. Le nom, l'adresse complète et le téléphone deviennent publics.
+- [ ] Google demande alors un lien vers des conditions pour chaque jeu : `https://airport-tycoon.petit-tarmac.workers.dev/conditions`.
+- [ ] Ouvrir AdMob, y ajouter le jeu, écrire le message d'accord européen, et donner à Claude les deux identifiants (application et bloc de pubs avec récompense). Ils ne sont pas secrets.
+- [ ] Remettre les pubs dans la confidentialité, les conditions et la fiche du magasin **avant** l'envoi : aujourd'hui, ces trois textes disent qu'il n'y en a pas. L'ancien passage sur les pubs est dans l'historique de `site-pages.ts`.
+- [ ] Changer les réponses de la partie 3 : annonces oui, identifiant publicitaire oui, et quatre données de plus, partagées, pour la publicité, l'analyse et la lutte contre la fraude : position approximative (adresse IP), interactions, plantages et diagnostics, identifiants de l'appareil ([la liste de Google](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure)).
