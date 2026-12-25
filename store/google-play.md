@@ -9,7 +9,8 @@ Le pas à pas du joueur. Les noms des écrans de Google peuvent changer un peu. 
 - [ ] **Une quinzaine de testeurs** avec un téléphone Android et un compte Google. Il en faut 12 présents 14 jours de suite ; les autres sont une réserve.
 - [x] **La limite d'envoi** dans Supabase : ouvrir l'éditeur SQL, coller le contenu de [20261225000000_pace.sql](../supabase/migrations/20261225000000_pace.sql), lancer une seule fois. Réponse attendue : « Success. No rows returned ». Posée et contrôlée le 25 décembre 2026.
 - [x] **Supabase, Authentication → Sign In / Providers** : éteindre « Email », qui ne sert pas. Éteint et contrôlé le 25 décembre 2026.
-- [ ] **La clé d'envoi**, sur le PC du jeu : `npm run android:key`. Puis copier le dossier `.pocket-tarmac` sur une clé USB.
+- [x] **La clé d'envoi**, sur le PC du jeu : `npm run android:key`. Créée le 25 décembre 2026, et `npm run android:store` signe bien avec elle.
+- [ ] **Sa copie de secours** : copier le dossier `.pocket-tarmac` (dans le dossier personnel de Windows) sur une clé USB, et ne l'envoyer à personne.
 
 ## 2. Le compte
 
