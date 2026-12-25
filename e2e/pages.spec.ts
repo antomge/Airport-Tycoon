@@ -1,5 +1,5 @@
 /** Les pages à lire, sous les règles de sécurité du jeu en ligne. */
-import { PRIVACY, REMOVAL } from '../src/content/site.ts';
+import { CONTACT, PRIVACY, REMOVAL } from '../src/content/site.ts';
 import { expect, noErrors, open, test } from './kit.ts';
 
 noErrors();
@@ -31,4 +31,19 @@ test('les réglages mènent à la page de confidentialité, dans la langue du je
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', new RegExp(`/${PRIVACY.en}$`));
   if (process.env.VUES) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.VUES}/reglages-lien-${page.viewportSize()!.width}.png` }); }
+});
+
+test('« Donner mon avis » : un e-mail prêt, l’adresse au cas où, et le jeu reste là', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  const link = page.getByRole('link', { name: 'Donner mon avis' });
+  const mail = new URL((await link.getAttribute('href'))!);
+  expect([mail.protocol, mail.pathname]).toEqual(['mailto:', CONTACT]);
+  expect(mail.searchParams.get('body')).toMatch(/Pocket Tarmac \d+\.\d+\.\d+ · (Android|PC) · \w+ \d+$/);
+  // la messagerie de la machine ne doit pas s'ouvrir pendant un essai
+  await page.evaluate(() => addEventListener('click', (e) => { if ((e.target as Element).closest('[href^=mailto]')) e.preventDefault(); }));
+  await link.click();
+  await expect(page.getByText(CONTACT)).toBeInViewport();
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/avis-${page.viewportSize()!.width}.png` });
 });

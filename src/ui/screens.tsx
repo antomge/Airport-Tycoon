@@ -8,7 +8,8 @@ import { AccountEntry } from './Account.tsx';
 import { Art, Dialog } from './Dialog.tsx';
 import { useCloud, useEnv, usePocket, useShown } from './env.ts';
 import { AdButton, useAd } from './Ad.tsx';
-import { PrivacyLink, UpdateButton, UpdateText } from './outside.tsx';
+import { CONTACT } from '../content/site.ts';
+import { OpinionLink, PrivacyLink, UpdateButton, UpdateText } from './outside.tsx';
 import { count, duration, money, tally } from './format.ts';
 import { goalOf } from './goal.ts';
 import { Button, Icon, PLANE_OF, Prize, Switch, Volume } from './parts.tsx';
@@ -187,7 +188,7 @@ export function NoSaveScreen({ onClose }: { onClose(): void }) {
 export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): void; onReset(): void; onAccount(): void }) {
   const { store, tr, sound } = useEnv(), online = useCloud().view?.status === 'safe';
   const { settings, unsaved } = useShown(store, (v) => ({ settings: v.settings, unsaved: v.save === 'unavailable' }))!;
-  const [asked, setAsked] = useState(0), { pocket, habits } = usePocket(), [blocked, setBlocked] = useState(false), { ads } = useEnv(), [noChoice, setNoChoice] = useState(false);
+  const [asked, setAsked] = useState(0), { pocket, habits } = usePocket(), [blocked, setBlocked] = useState(false), [wrote, setWrote] = useState(false), { ads } = useEnv(), [noChoice, setNoChoice] = useState(false);
 
   if (asked === 1) {
     return (
@@ -238,6 +239,8 @@ export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): voi
       <p class="aside" data-alert={unsaved || undefined}>{tr(unsaved ? 'settings.unsaved' : online ? 'settings.savedBoth' : 'settings.saved')}</p>
       {ads && <button type="button" class="link" onClick={() => void ads.choices().then((shown) => setNoChoice(!shown))}>{tr('ad.choices')}</button>}
       {noChoice && <p class="aside" role="status">{tr('ad.noChoices')}</p>}
+      <OpinionLink onAsk={() => setWrote(true)} />
+      {wrote && <p class="aside wrote" role="status">{tr('opinion.none', { mail: CONTACT })}</p>}
       <div class="links">
         <PrivacyLink id="legal.privacy" />
         <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>

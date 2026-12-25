@@ -578,6 +578,11 @@ const fr = {
   'newer.go': 'Recharger',
   'newer.textStore': 'Ta partie a été enregistrée avec une version plus récente du jeu. Mets-le à jour pour la retrouver : rien n\'est perdu.',
   'newer.goStore': 'Mettre à jour',
+  'opinion.go': 'Donner mon avis',
+  'opinion.text': 'Dis-nous ce qui te plaît et ce qui te gêne.',
+  'opinion.none': "Ton e-mail est prêt : relis-le, puis envoie-le. Rien ne s'ouvre ? Écris à {mail}.",
+  'opinion.subject': 'Mon avis sur Pocket Tarmac',
+  'opinion.body': 'Ce qui me plaît :\n\n\nCe qui me gêne, ou ne marche pas :\n\n\nMon téléphone (marque et modèle) :\n\n',
   'legal.privacy': 'Confidentialité',
   'legal.how': 'Ce qui est gardé, et pourquoi',
 
@@ -1172,6 +1177,11 @@ const en: Record<Key, string> = {
   'newer.go': 'Reload',
   'newer.textStore': 'Your game was saved with a newer version. Update the game to get it back. Nothing is lost.',
   'newer.goStore': 'Update',
+  'opinion.go': 'Give my feedback',
+  'opinion.text': 'Tell us what you like and what bothers you.',
+  'opinion.none': 'Your email is ready: check it, then send it. Nothing opened? Write to {mail}.',
+  'opinion.subject': 'My feedback on Pocket Tarmac',
+  'opinion.body': 'What I like:\n\n\nWhat bothers me, or does not work:\n\n\nMy phone (make and model):\n\n',
   'legal.privacy': 'Privacy',
   'legal.how': 'What is kept, and why',
 

@@ -6,6 +6,8 @@ const { pathToFileURL } = require('node:url');
 const { listen } = require('./loopback.cjs');
 
 const DIST = path.join(__dirname, '..', 'dist');
+/** la seule adresse à qui le jeu propose d'écrire (src/content/site.ts) */
+const MAIL = 'mailto:pocket.tarmac@gmail.com?';
 /** les mêmes règles que le jeu en ligne : rien ne vient d'ailleurs, rien ne part ailleurs que vers le compte du joueur */
 const POLICY = /Content-Security-Policy: (.+)/.exec(readFileSync(path.join(DIST, '_headers'), 'utf8'))[1].trim();
 // Le dossier des parties ne dépend pas du nom affiché : si le nom change un jour, les parties restent. Un essai peut en choisir un autre.
@@ -26,8 +28,8 @@ function open() {
   // selon la façon dont elle revient (plein écran, barre des tâches), Windows n'envoie pas toujours « restore » : on relit son état à chaque fois
   const tell = () => { if (win) void win.webContents.executeJavaScript(`dispatchEvent(new CustomEvent('app-reduced', { detail: ${win.isMinimized() || !win.isVisible()} }))`).catch(() => {}); };
   for (const event of ['minimize', 'hide', 'restore', 'show', 'focus', 'maximize', 'enter-full-screen', 'leave-full-screen']) win.on(event, tell);
-  // le jeu ne navigue nulle part ; un lien s'ouvre dans le navigateur
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // le jeu ne navigue nulle part ; un lien s'ouvre dans le navigateur, et l'avis du joueur dans sa messagerie
+  win.webContents.on('will-navigate', (e) => { e.preventDefault(); if (e.url.startsWith(MAIL)) void shell.openExternal(e.url); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'F11') { win?.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   void win.loadURL('app://game/index.html');

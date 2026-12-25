@@ -26,6 +26,8 @@ export interface Env {
   pocket: Pocket | null;
   /** les pubs choisies ; null là où il n'y en a pas */
   ads: Ads | null;
+  /** l'appareil et son navigateur, pour l'e-mail d'avis */
+  about: string;
   /** joue l'effet qui répond à un geste */
   sound(id: SoundId): void;
   /** annonce au lecteur d'écran */

@@ -260,6 +260,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .card .link { margin-left: -.25rem; }
 /* un vrai lien se cale comme les boutons voisins */
 a.link { display: inline-flex; align-items: center; }
+.opinion { color: var(--ink); text-decoration: none; }
+/* l'adresse où écrire se garde sous le doigt */
+.card .wrote { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; overflow-wrap: anywhere; }
 
 .card .prize { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .625rem .875rem; background: #fff0c2; color: var(--on-sun); }
 .ad-in { display: flex; align-items: center; justify-content: center; gap: .5rem; }

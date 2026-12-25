@@ -1,6 +1,7 @@
 package com.pockettarmac.game;
 
 import android.os.CancellationSignal;
+import androidx.core.content.ContextCompat;
 import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
@@ -35,7 +36,7 @@ public class GooglePlugin extends Plugin {
             getActivity(),
             request,
             new CancellationSignal(),
-            getContext().getMainExecutor(),
+            ContextCompat.getMainExecutor(getContext()),
             new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                 @Override
                 public void onResult(GetCredentialResponse response) {
@@ -51,7 +52,7 @@ public class GooglePlugin extends Plugin {
                 public void onError(GetCredentialException e) {
                     // Google répond aussi « annulé » quand la clé de l'application ne correspond pas : la raison part avec
                     if (e instanceof GetCredentialCancellationException) answer(call, null, e.getMessage());
-                    else call.reject(e.getMessage(), e.getType(), e);
+                    else call.reject(e.getMessage(), e);
                 }
             }
         );

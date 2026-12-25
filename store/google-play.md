@@ -75,7 +75,7 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 1. `npm run android:store` donne `sortie/Pocket Tarmac.aab`. Chaque envoi demande un numéro plus grand dans `package.json` (`npm version patch --no-git-tag-version`).
 2. **Tests internes** d'abord : le jeu arrive sur quelques téléphones en quelques minutes, sans compter dans les 14 jours.
 3. **La connexion Google de cette version** : Google signe le jeu avec sa propre clé. Copier son empreinte SHA-1 (Play Console, page sur l'intégrité de l'application, « Certificat de la clé de signature »), puis créer dans Google Cloud une deuxième clé Android : même nom `com.pockettarmac.game`, cette empreinte. Sans elle, « Continuer avec Google » échoue.
-4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux.
+4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent avec « Donner mon avis », dans les réglages du jeu. Google demande aussi où ils peuvent répondre : l'adresse du jeu. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux.
 
 ## 5. Avant l'ouverture à tous
 

@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- remplace la phrase de Capacitor, quand plus rien sur le téléphone ne sait afficher une page -->
+    <string name="no_webview_text">Pocket Tarmac needs Android System WebView, or Google Chrome.\n\nInstall or enable them from the Play Store, then open the game again.</string>
+</resources>

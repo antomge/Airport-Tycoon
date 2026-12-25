@@ -1,7 +1,8 @@
 /** Les pubs du jeu en ligne, dans la page et sous les règles de sécurité qui en montrent. Le programme de Google est remplacé par un faux. */
 import type { Page } from '@playwright/test';
 import { finishPage } from '../pubs-page.ts';
-import { expect, game, noErrors, open, spilled, stored, test } from './kit.ts';
+import { UPDATE } from '../src/content/site.ts';
+import { expect, game, noErrors, old, open, spilled, stored, test } from './kit.ts';
 
 noErrors(/ERR_FAILED|pagead2/);
 const GOOGLE = 'https://pagead2.googlesyndication.com/**';
@@ -41,6 +42,14 @@ test('au retour d’une absence, une pub double les gains ; Google n’est pas a
   await look(page, 'pub-double');
   await dialog.getByRole('button', { name: 'Au travail' }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test('appareil pas à jour : la page avec pubs mène aussi à l’explication', async ({ page }) => {
+  await page.addInitScript(old);
+  const calls = await trial(page, 'pub');
+  await page.goto('/');
+  await expect(page).toHaveURL(new RegExp(`/${UPDATE.fr}`));
+  expect(calls).toEqual([]);
 });
 
 test('dans la Boutique, une pub donne les revenus ×2', async ({ page }) => {

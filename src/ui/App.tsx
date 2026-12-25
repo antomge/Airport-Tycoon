@@ -51,6 +51,8 @@ interface UIOptions {
   ads?: Ads | null;
   /** on revient de la page de connexion : montrer où on en est */
   back?: boolean;
+  /** l'appareil et son navigateur, en quelques mots */
+  about?: string;
 }
 interface Remote {
   select(id: ElementId): void;
@@ -81,7 +83,7 @@ type Screen = 'settings' | 'account' | 'goal' | 'moved' | 'goals' | 'fly' | 'flo
 /** ce que ces fenêtres proposent n'a plus de sens dès que l'aéroport change */
 const STALE: readonly (Screen | null)[] = ['goal', 'moved', 'fly'];
 
-function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, pocket = null, ads = null, back = false }: UIOptions & { store: Store; remote: Remote }) {
+function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, pocket = null, ads = null, back = false, about = '' }: UIOptions & { store: Store; remote: Remote }) {
   // App ne suit que ce qui change la structure de l'écran, jamais l'argent : chaque pièce suit ses propres valeurs.
   const view = useShown(store, (v) => ({
     airport: v.state.airport, settings: v.settings, offline: v.offline, save: v.save, step: guideStep(v), savedStep: v.state.tutorialStep,
@@ -112,7 +114,7 @@ function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, po
 
   const env = useMemo<Env>(() => ({
     sound: (id) => { heard.current = true; onSound?.(id); },
-    store, cloud, pocket, ads, lang, airport,
+    store, cloud, pocket, ads, about, lang, airport,
     say: (text) => { if (news.current) news.current.textContent = text; },
     tr: (key: Key, vars) => t(lang, key, vars),
     trn: (key, n, vars) => tn(lang, key, n, { n: count(Math.floor(n), lang), ...vars }),

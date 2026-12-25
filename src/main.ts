@@ -13,6 +13,7 @@ import { createScene } from './scene/index.ts';
 import type { Insets, SceneHandle } from './scene/types.ts';
 import { mountUI } from './ui/App.tsx';
 import { brief, money } from './ui/format.ts';
+import { engineOf } from './ui/opinion.ts';
 
 const base = new URL('./', document.baseURI).href;
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!, root = document.querySelector<HTMLElement>('#ui')!;
@@ -79,6 +80,7 @@ const ui = mountUI(root, store, {
   pocket,
   ads,
   back: back && !!cloud,
+  about: [phone ? `${platform.device()} (app)` : platform.device(), engineOf(navigator.userAgent)].filter(Boolean).join(' · '),
 });
 
 /** message à la place de la carte ; le jeu reste jouable avec les menus */
