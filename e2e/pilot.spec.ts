@@ -48,6 +48,15 @@ test('pilote : déménage tout seul, la carte et les menus suivent, sans fenêtr
   await expect(row(page, 'checkin')).toContainText(/Niv\.\s\d/);
 });
 
+test('pilote : rouvert juste après avoir déménagé tout seul, le jeu le dit quand même', async ({ page }) => {
+  const beat = AUTO_SEC * 1000, time = Math.ceil(Date.now() / beat) * beat + 50;
+  await page.clock.install({ time });
+  await saved(page, 'aerodrome', 26, 400_000, 260_000, { wings: WINGS, auto: auto('move'), lastSeen: time - beat });
+  await open(page);
+  await expect(page.locator('.auto-mark')).toContainText('Aéroport régional');
+  await expect(row(page, 'security')).toBeVisible();
+});
+
 test('pilote : au retour, le bilan dit ce qu’il a fait', async ({ page }) => {
   await page.clock.install();
   await saved(page, 'regional', 20, 1e8, 1e9, { wings: WINGS, auto: auto('build', 'grow', 'chores', 'move') });

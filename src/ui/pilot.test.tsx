@@ -137,6 +137,15 @@ describe('le pilote déménage ou s’envole pendant qu’on regarde', () => {
     expect(mark()).not.toBeNull();
   });
 
+  test('un déménagement fait pendant l’ouverture du jeu, avant que les menus existent, est annoncé aussi', () => {
+    const { store } = mount({ state: at('regional', { auto: on('move') }), opened: { airport: 'aerodrome' } });
+    patch(store, { cash: 1001 });
+    expect(notice()!.textContent).toContain(t('fr', 'auto.moved'));
+    expect(notice()!.textContent).toContain(t('fr', 'airport.regional'));
+    wait(CALM_MS + 7000);
+    expect(notice()).toBeNull();
+  });
+
   test('un Envol annonce les Ailes gagnées', () => {
     const { store, heard } = mount({ state: at('international', { auto: on('fly') }) });
     heard();
