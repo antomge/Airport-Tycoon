@@ -9,11 +9,13 @@ import { adb, attach, screenshot, sh, wait } from './drive.ts';
 const APP = 'com.pockettarmac.game', apk = path.resolve(import.meta.dirname, '../sortie', process.argv.includes('--store') ? 'Pocket Tarmac verif.apk' : 'Pocket Tarmac.apk'), shots = process.env.VUES;
 const problems: string[] = [];
 /** chaque étape dépend de la précédente : au premier échec, inutile d'attendre les autres */
-function must(ok: boolean, what: string): void {
+async function must(ok: boolean, what: string): Promise<void> {
   console.log(`${ok ? 'ok ' : 'NON'} ${what}`);
   if (ok) return;
   shot('echec');
-  console.error('Boutons à l’écran :', labels);
+  console.error('Boutons à l’écran :', labels.map((l) => l.slice(0, 80)));
+  // sans réseau, ou si Google ne répond pas, c'est écrit dans la fenêtre du jeu
+  console.error('Le jeu dit :', await dialog().catch(() => '(il ne répond pas)'), problems);
   process.exit(1);
 }
 const shot = (name: string) => { if (shots) screenshot(path.join(shots, `pub-${name}.png`)); };
@@ -64,16 +66,16 @@ page = await start();
 
 const dialog = () => page.js<string>(`document.querySelector('[role=dialog]')?.innerText ?? ''`), cash = () => page.js<string>(`document.querySelector('.prize b').innerText`), before = await cash();
 await page.tap('[data-ad=double]');
-must(await press(/^(do not consent|ne pas autoriser|refuser)$/i, 40), 'demande l’accord européen avant la première pub ; le joueur refuse');
-must(await until(inAd, 25), 'une pub se joue quand même');
-must(!heard(), 'le jeu se tait pendant la pub');
+await must(await press(/^(do not consent|ne pas autoriser|refuser)$/i, 40), 'demande l’accord européen avant la première pub ; le joueur refuse');
+await must(await until(inAd, 25), 'une pub se joue quand même');
+await must(!heard(), 'le jeu se tait pendant la pub');
 await wait(1500);
 shot('en-cours');
 await wait(8000);
-must(await press(/^(close|fermer)$/i, 25) && await until(() => !inAd(), 5), 'la pub se ferme');
+await must(await press(/^(close|fermer)$/i, 25) && await until(() => !inAd(), 5), 'la pub se ferme');
 await page.until(`document.querySelector('.prize').innerText.includes('doublé')`, 6000).catch(() => {});
-must((await dialog()).includes('doublé'), `l’absence est doublée : ${before} → ${await cash()}`);
-must(!(await dialog()).includes('Regarder une pub'), 'le bouton a disparu, et la pub n’a pas compté comme une absence');
+await must((await dialog()).includes('doublé'), `l’absence est doublée : ${before} → ${await cash()}`);
+await must(!(await dialog()).includes('Regarder une pub'), 'le bouton a disparu, et la pub n’a pas compté comme une absence');
 shot('doublee');
 
 await page.js(`[...document.querySelectorAll('[role=dialog] .btn')].at(-1).id = 'go'`);
@@ -81,11 +83,11 @@ await page.tap('#go');
 await page.tap('.miles-pill');
 await page.tap('#page-market');
 await page.tap('[data-ad=boost]');
-must(await until(inAd, 25), 'une deuxième pub part de la Boutique, sans redemander l’accord');
-must(await press(/^(close|fermer)$/i, 40) && await until(() => !inAd(), 5), 'elle se ferme aussi');
+await must(await until(inAd, 25), 'une deuxième pub part de la Boutique, sans redemander l’accord');
+await must(await press(/^(close|fermer)$/i, 40) && await until(() => !inAd(), 5), 'elle se ferme aussi');
 await page.until(`!document.querySelector('[data-ad=boost]').innerText.includes('…')`);
 const card = await page.js<string>(`document.querySelector('[data-card=boost-double]').innerText`), bar = await page.js<string>(`document.querySelector('.hud').innerText`);
-must(/Encore\s3\spubs/.test(card) && bar.includes('×2'), `les revenus sont doublés, et la pub est comptée`);
+await must(/Encore\s3\spubs/.test(card) && bar.includes('×2'), `les revenus sont doublés, et la pub est comptée`);
 shot('boost');
 
 sh('input keyevent BACK');
@@ -93,6 +95,6 @@ await wait(800);
 await page.tap('[aria-label="Réglages"]');
 await page.js(`[...document.querySelectorAll('[role=dialog] .link')].find((b) => b.innerText.includes('Mes choix')).id = 'choix'; document.querySelector('#choix').scrollIntoView({ block: 'center' })`);
 await page.tap('#choix');
-must(await press(/^(do not consent|ne pas autoriser|refuser|manage options)$/i, 40), 'les réglages rouvrent le choix sur les pubs');
+await must(await press(/^(do not consent|ne pas autoriser|refuser|manage options)$/i, 40), 'les réglages rouvrent le choix sur les pubs');
 page.close();
 if (problems.length) { console.error('À corriger :', problems); process.exit(1); }

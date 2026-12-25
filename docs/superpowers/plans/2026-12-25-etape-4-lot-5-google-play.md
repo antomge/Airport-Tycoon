@@ -26,7 +26,7 @@ Lu le 25/12/2026.
 
 ## Tâches
 
-- [x] Version du magasin : `npm run android:store`, allégée et signée. Essayée avec une clé jetable : 6,8 Mo, et les 18 contrôles habituels réussis (`npm run android:check -- --store`).
+- [x] Version du magasin : `npm run android:store`, allégée et signée. Essayée avec une clé jetable : 6,8 Mo, les 18 contrôles habituels et les 10 contrôles des pubs réussis (`npm run android:check -- --store`, `npm run android:ads -- --store`).
 - [x] « Une mise à jour est prête » ouvre Google Play dans l'application.
 - [x] Confidentialité et suppression du compte : pages, liens dans le jeu, tests.
 - [x] Limite d'envoi : migration et tests. À poser sur le vrai projet par le joueur.
