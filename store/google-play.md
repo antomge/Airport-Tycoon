@@ -82,7 +82,7 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
    | Android 17 et plus, clé post-quantique | `79:53:0C:4F:E6:30:EE:E8:07:06:47:5B:C4:35:E6:0E:45:0A:6B:9B` |
 
    La première a été lue dans le jeu signé par Google (test interne, lien « 100 », onglet « Downloads », « Signed, universal APK ») avec `apksigner verify --print-certs`. « Upload key certificate » est notre clé d'envoi : inutile ici.
-4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent avec « Donner mon avis », dans les réglages du jeu. Google demande aussi où ils peuvent répondre : l'adresse du jeu. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux.
+4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent avec « Donner mon avis », dans les réglages du jeu. Google demande aussi où ils peuvent répondre : l'adresse du jeu. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux. Un testeur du test interne doit d'abord le quitter : inscrit aux deux, [il n'a pas accès au test fermé](https://support.google.com/googleplay/android-developer/answer/9845334). Les 12 doivent être inscrits en même temps pendant [les 14 jours qui précèdent la demande](https://support.google.com/googleplay/android-developer/answer/14151465) ; garder la liste de leurs retours, Google la demande.
 
 ## 5. Avant l'ouverture à tous
 
