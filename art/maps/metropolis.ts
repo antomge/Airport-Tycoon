@@ -1,25 +1,36 @@
 import { hash, M, Model, ramp, S, type Tex } from '../engine.ts';
-import { G, grass, lot } from '../ground.ts';
+import { G, grass, mouth, near } from '../ground.ts';
 import { C, mod, P, r } from '../props.ts';
 import { motorboat, palm, sailboat } from './coast.ts';
 
 /** Autour du grand hub : la métropole au-delà de la piste, un quartier sous le boulevard, et le jardin des serres. */
-const { abs, sin, cos, PI, floor, hypot, atan2, max } = Math;
+const { abs, sin, cos, PI, floor, hypot, atan2 } = Math;
 const lit = ramp('#8fb4d8', { glow: '#ffd68c' }), warm = ramp('#a3c4de', { glow: '#ffb765' }), dim = ramp('#86aacf', { glow: '#37508a' });
 const quayA = ramp('#ebe5dc'), quayB = ramp('#dfd8ce'), seas = ['#7fdce0', '#5cc4e6', '#49aee0'].map((c) => ramp(c)), glint = ramp('#a6e2f8'), foam = ramp('#ffffff'), street = ramp('#6b7790'), lawn = ramp('#7cc566'), lawnL = ramp('#8ed074'), sandy = ramp('#eadbb9');
 
-const BAY = { near: -262, far: -350 };
+const BAY = { near: -262, far: -350 }, BRIDGE = 236;
+/** la corniche, entre la promenade et la piste : le pont y descend */
+const COAST = { y0: -248, y1: -234 };
 const paving = (x: number, y: number) => (mod(x, 10) < 1 || mod(y, 10) < 1 ? S(quayB, -1) : (floor(x / 10) + floor(y / 10)) & 1 ? quayA : quayB);
+/** rues de la ville : de longues rues parallèles à la baie, et des rues de traverse décalées d'un rang à l'autre, entre les tours */
+function streets(x: number, y: number): boolean {
+  const v = BAY.far - 14 - y, rank = floor(v / 58);
+  return mod(v, 58) < 11 || mod(x + 5.5 + (rank === 1 ? 31 : 0), 62) < 11 && !(rank === 0 && x > 217 && x < 280) || rank === 0 && abs(x - BRIDGE) < 7;
+}
 /** la baie entre la piste et la ville */
 export function bay(x: number, y: number): number | undefined {
+  if (y > COAST.y0 && y < COAST.y1) return y < COAST.y0 + 1.4 && abs(x - BRIDGE) > 7 || y > COAST.y1 - 1.4 ? G.conc : abs(y - (COAST.y0 + COAST.y1) / 2) < .6 && mod(x, 12) < 6 && abs(x - BRIDGE) > 14 ? G.white : G.road;
   if (y > BAY.near + 14) return undefined;
+  if (y > BAY.near && abs(x - BRIDGE) < 13) { const k = mouth(x, y, BRIDGE - 7, BRIDGE + 7, COAST.y0 + 1.4, 1, 15.4, 6); if (k !== undefined) return k === G.white ? G.asph : k; }
   if (y > BAY.near) return y < BAY.near + 1.4 ? G.conc : y > BAY.near + 12.6 ? S(quayB, -1) : paving(x, y);
   if (y > BAY.far) {
     const d = Math.min(BAY.near - y, y - BAY.far), h = hash(floor(x / 5), floor(y / 2));
     return d < 1.4 ? foam : h > .955 ? glint : seas[d < 9 ? 0 : d < 24 ? 1 : 2];
   }
-  if (y > BAY.far - 14) return y > BAY.far - 1.4 ? G.conc : paving(x, y);
-  return mod(x, 62) < 11 || mod(y + 364, 58) > 47 ? (abs(mod(x, 62) - 5.5) < .5 && mod(y, 8) < 4 ? G.white : street) : paving(x, y);
+  if (y > BAY.far - 14) return abs(x - BRIDGE) < 7 ? street : y > BAY.far - 1.4 ? G.conc : paving(x, y);
+  if (!streets(x, y)) return paving(x, y);
+  const v = BAY.far - 14 - y, along = mod(v, 58) < 11; // l'axe s'efface aux carrefours
+  return along ? (abs(mod(v, 58) - 5.5) < .5 && mod(x, 10) < 5 && !streets(x, y + 9) && !streets(x, y - 9) ? G.white : street) : abs(mod(x + (floor(v / 58) === 1 ? 31 : 0) + 31, 62) - 31) < .5 && mod(y, 8) < 4 ? G.white : street;
 }
 
 /** façade : bandes ou fenêtres, chacune allumée ou non la nuit */
@@ -41,22 +52,24 @@ function roof(m: Model, w: number, d: number, h: number, kind: number): void {
 export function skyline(m: Model): void {
   const t = (x: number, y: number, f: (q: Model) => void) => m.at(x, y, 0, f);
   const spire = (q: Model, z: number, h: number) => { q.box(-.6, -.6, z, .6, .6, z + h, C.steel); q.ell(0, 0, z + h, 1.4, 1.4, 1.4, C.red); };
-  t(150, -384, (q) => { [[15, 0, 34], [12, 34, 64], [9, 64, 88], [5, 88, 100]].forEach(([a, b, c], i) => q.box(-a!, -a!, b!, a!, a!, c!, M(['#c7e0ea', '#d5eaf0', '#e2f3f5', '#f2fafa'][i]!, { tex: windows(3 + i, 4, true) }))); spire(q, 100, 16); });
-  t(92, -384, (q) => { q.cyl('z', 0, 0, 14, 0, 74, M('#a9d8d6', { tex: windows(11, 4, true) })); q.cyl('z', 0, 0, 15.4, 74, 77, C.white); q.ell(0, 0, 77, 11, 11, 8, M('#a9def4', { glow: '#8fffd8' })); });
-  t(30, -384, (q) => { for (const [x, h, c] of [[-9, 84, '#f0d9c4'], [9, 70, '#ecc9ae']] as const) { q.box(x - 7, -11, 0, x + 7, 11, h, M(c, { tex: windows(17 + x) })); q.box(x - 8, -12, h, x + 8, 12, h + 2, C.white); } q.box(-3, -5, 44, 3, 5, 50, M('#a9def4', { glow: '#ffd68c' })); });
-  t(-32, -386, (q) => { q.ext('y', [[-14, 0], [14, 0], [14, 58], [-14, 92]], -12, 12, M('#b7cbee', { tex: (x, y, z, nx, ny, nz) => nz > .3 ? (mod(x, 6) < 1 ? r.white : ramp('#cfe0f7')) : windows(29, 4, true)(x, y, z, nx, ny, nz) })); });
-  t(-94, -384, (q) => { block(q, 28, 24, 52, '#efe3cf', 31); q.at(0, 0, 52, (d) => { d.box(-9, -8, 0, 9, 8, 14, M('#f6efe2', { tex: windows(33) })); d.ext('x', [[-9, 14], [9, 14], [0, 24]], -10, 10, M('#d9774f')); }); });
-  t(214, -386, (q) => { block(q, 30, 26, 46, '#e3d8ee', 37); roof(q, 30, 26, 46, 0); }); t(256, -384, (q) => { q.cyl('z', 0, 0, 12, 0, 60, M('#cfe3f0', { tex: windows(39, 4, true) })); q.cyl('z', 0, 0, 13, 60, 62, C.white); });
-  t(-154, -384, (q) => { block(q, 30, 28, 36, '#d6e2f0', 41, true); roof(q, 30, 28, 36, 2); }); t(-212, -386, (q) => { block(q, 28, 24, 28, '#f1dccb', 43); roof(q, 28, 24, 28, 1); }); t(-268, -384, (q) => { block(q, 30, 24, 22, '#dfe9d9', 45); roof(q, 30, 24, 22, 0); });
+  t(150, -392, (q) => { [[15, 0, 34], [12, 34, 64], [9, 64, 88], [5, 88, 100]].forEach(([a, b, c], i) => q.box(-a!, -a!, b!, a!, a!, c!, M(['#c7e0ea', '#d5eaf0', '#e2f3f5', '#f2fafa'][i]!, { tex: windows(3 + i, 4, true) }))); spire(q, 100, 16); });
+  t(92, -392, (q) => { q.cyl('z', 0, 0, 14, 0, 74, M('#a9d8d6', { tex: windows(11, 4, true) })); q.cyl('z', 0, 0, 15.4, 74, 77, C.white); q.ell(0, 0, 77, 11, 11, 8, M('#a9def4', { glow: '#8fffd8' })); });
+  t(30, -392, (q) => { for (const [x, h, c] of [[-9, 84, '#f0d9c4'], [9, 70, '#ecc9ae']] as const) { q.box(x - 7, -11, 0, x + 7, 11, h, M(c, { tex: windows(17 + x) })); q.box(x - 8, -12, h, x + 8, 12, h + 2, C.white); } q.box(-3, -5, 44, 3, 5, 50, M('#a9def4', { glow: '#ffd68c' })); });
+  t(-32, -393, (q) => { q.ext('y', [[-14, 0], [14, 0], [14, 58], [-14, 92]], -12, 12, M('#b7cbee', { tex: (x, y, z, nx, ny, nz) => nz > .3 ? (mod(x, 6) < 1 ? r.white : ramp('#cfe0f7')) : windows(29, 4, true)(x, y, z, nx, ny, nz) })); });
+  t(-94, -392, (q) => { block(q, 28, 24, 52, '#efe3cf', 31); q.at(0, 0, 52, (d) => { d.box(-9, -8, 0, 9, 8, 14, M('#f6efe2', { tex: windows(33) })); d.ext('x', [[-9, 14], [9, 14], [0, 24]], -10, 10, M('#d9774f')); }); });
+  t(212, -393, (q) => { block(q, 30, 26, 46, '#e3d8ee', 37); roof(q, 30, 26, 46, 0); }); t(272, -392, (q) => { q.cyl('z', 0, 0, 12, 0, 60, M('#cfe3f0', { tex: windows(39, 4, true) })); q.cyl('z', 0, 0, 13, 60, 62, C.white); });
+  t(-154, -392, (q) => { block(q, 30, 28, 36, '#d6e2f0', 41, true); roof(q, 30, 28, 36, 2); }); t(-212, -393, (q) => { block(q, 28, 24, 28, '#f1dccb', 43); roof(q, 28, 24, 28, 1); }); t(-268, -392, (q) => { block(q, 30, 24, 22, '#dfe9d9', 45); roof(q, 30, 24, 22, 0); });
   // deuxième et troisième rangs, vus entre les premiers
-  const back: [number, number, number, string][] = [[182, -440, 72, '#dcd6f0'], [122, -442, 96, '#cfe6ea'], [62, -440, 60, '#f0e2cf'], [0, -442, 88, '#d2ddf2'], [-62, -440, 66, '#e9d3dc'], [-124, -440, 48, '#cfe0ea'], [-182, -440, 40, '#efe3cf'], [152, -500, 90, '#c9dcf0'], [92, -500, 66, '#ecd9cc'], [30, -500, 104, '#d8ecec'], [-30, -500, 58, '#e4dcf0'], [-92, -500, 50, '#dbe6f2'], [92, -556, 80, '#e6e0f2'], [30, -556, 62, '#d6e8f0'], [-30, -556, 72, '#f0e4d6']];
+  const back: [number, number, number, string][] = [[182, -451, 72, '#dcd6f0'], [122, -451, 96, '#cfe6ea'], [62, -451, 60, '#f0e2cf'], [0, -451, 88, '#d2ddf2'], [-62, -451, 66, '#e9d3dc'], [-124, -451, 48, '#cfe0ea'], [-182, -451, 40, '#efe3cf'], [152, -509, 90, '#c9dcf0'], [92, -509, 66, '#ecd9cc'], [30, -509, 104, '#d8ecec'], [-30, -509, 58, '#e4dcf0'], [-92, -509, 50, '#dbe6f2'], [92, -567, 80, '#e6e0f2'], [30, -567, 62, '#d6e8f0'], [-30, -567, 72, '#f0e4d6']];
   back.forEach(([x, y, h, c], i) => t(x, y, (q) => { block(q, 26 + i % 3 * 3, 24 + i % 2 * 4, h, c, 51 + i * 3, i % 2 === 0); if (i % 4 === 1) { block(q, 16, 14, 14, '#f4f8fb', 90 + i, true, h); spire(q, h + 14, 12); } else roof(q, 26, 24, h, i % 4 === 3 ? 0 : 3); }));
   for (let x = -330; x < 330; x += 31) if (abs(x - 236) > 14) t(x, BAY.far - 7, (q) => palm(q, .7));
   for (let x = -330; x < 700; x += 34) if (abs(x - 236) > 14) t(x, BAY.near + 8, (q) => (floor(x / 34) & 1 ? P.lamp(q, 16) : P.tree(q, .62, 1)));
   // pont suspendu
-  t(236, 0, (q) => {
+  t(BRIDGE, 0, (q) => {
     const a = BAY.near + 6, b = BAY.far - 6, red = M('#ff7a4d', { tex: (_x, _y, z) => mod(z, 14) < 1.4 ? S(ramp('#ff7a4d'), -1) : undefined }), mid = (a + b) / 2, sag = (y: number, p: number, w: number) => 15 + 37 * ((y - p) / w) ** 2;
-    q.box(-7, b, 9, 7, a, 12, M('#f4f4f0', { tex: (x, y, _z, _nx, _ny, nz) => nz > .9 ? (abs(x) > 5.6 ? r.white : abs(x) < .5 && mod(y, 8) < 4 ? G.white : G.road) : ramp('#ff7a4d') }));
+    const deck = M('#f4f4f0', { tex: (x, y, _z, _nx, _ny, nz) => nz > .8 ? (abs(x) > 5.6 ? r.white : abs(x) < .5 && mod(y, 8) < 4 ? G.white : G.road) : ramp('#ff7a4d') });
+    q.box(-7, b + 20, 9, 7, a - 20, 12, deck);
+    q.ext('x', [[a - 20, 9], [a - 20, 12], [COAST.y0, .4], [COAST.y0, 0], [a - 4, 0]], -7, 7, deck); q.ext('x', [[b + 20, 9], [b + 20, 12], [BAY.far - 14, .4], [BAY.far - 14, 0], [b + 4, 0]], -7, 7, deck);
     for (const y of [a - 22, b + 22]) { for (const x of [-7.6, 6]) q.box(x, y - 1.6, 0, x + 1.8, y + 1.6, 54, red); q.box(-7.6, y - 1.4, 46, 7.8, y + 1.4, 49, red); q.box(-7.6, y - 1.4, 28, 7.8, y + 1.4, 30, red); }
     for (const x of [-7, 7]) for (let y = b + 22; y < a - 22; y += 3) { const w = (a - b) / 2 - 22; q.box(x - .5, y, sag(y, mid, w), x + .5, y + 3.2, sag(y, mid, w) + 1.6, red); if (floor(y) % 2) q.box(x - .25, y, 12, x + .25, y + .5, sag(y, mid, w), C.white); }
     q.lamp(0, a - 22, 40, 26, [255, 170, 110], .8); q.lamp(0, b + 22, 40, 26, [255, 170, 110], .8);
@@ -66,16 +79,34 @@ export function skyline(m: Model): void {
 }
 
 /* ---------- le quartier, sous le boulevard ---------- */
-const PARK = { x: 232, y: 566 }, FIELD = { x: 372, y: 612 };
+/** rues de traverse tous les 92, larges de 13 ; rues parallèles au boulevard tous les 72, larges de 14 */
+const across = (x: number) => mod(x + 10, 92), down = (y: number) => mod(y - 482, 72);
+/** le parc et le stade occupent chacun un grand îlot : les rues en font le tour */
+const PARK = { x: 226.5, y: 547, x0: 187, y0: 480, x1: 266, y1: 612 }, FIELD = { x: 364.5, y: 619, x0: 279, y0: 554, x1: 450, y1: 684 };
+const within = (b: typeof PARK, x: number, y: number) => x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1;
+const avenue = (x: number, y: number) => y >= 480 && !within(PARK, x, y) && !within(FIELD, x, y) && (across(x) < 13 || down(y) > 58);
+/** les rues du quartier débouchent sur le boulevard, à travers son trottoir */
+export function corner(x: number, y: number): number | undefined {
+  const a = x - across(x), here = across(x) < 50 ? a : a + 92;
+  return mouth(x, y, here, here + 13, 470, -1, 10);
+}
 export function quarter(x: number, y: number): number | undefined {
   if (y < 480) return undefined;
-  const d = hypot((x - PARK.x) / 1.25, y - PARK.y), f = hypot((x - FIELD.x) / 1.35, y - FIELD.y);
-  if (d < 46) return d > 43 ? S(sandy, -1) : d > 37 ? sandy : d < 17 ? (d > 15.4 ? r.white : hash(floor(x / 4), floor(y)) > .85 ? G.water2 : G.water) : abs(x - PARK.x) < 3 || abs(y - PARK.y) < 3 ? sandy : hash(floor(x / 2), floor(y / 2)) > .93 ? lawnL : lawn;
-  if (f < 62) return paving(x, y);
-  const across = mod(x + 10, 92), down = mod(y - 482, 72);
-  if (down > 58) return abs(down - 65) < .5 && mod(x, 8) < 4 ? G.white : street;
-  if (across < 13) return abs(across - 6.5) < .5 && mod(y, 8) < 4 ? G.white : street;
-  return across < 16 || across > 89 || down < 3 || down > 55 ? G.side : lot(x, y, 0, 0, 0, 0) ? r.white : grass(x, y);
+  if (avenue(x, y)) { // l'axe s'efface aux carrefours
+    const along = down(y) > 58, middle = along ? abs(down(y) - 65) < .5 && mod(x, 8) < 4 : abs(across(x) - 6.5) < .5 && mod(y, 8) < 4;
+    return middle && !(along ? avenue(x, y + 9) || avenue(x, y - 9) : avenue(x + 9, y) || avenue(x - 9, y)) ? G.white : street;
+  }
+  for (const [i, j] of [[3, 0], [-3, 0], [0, 3], [0, -3]] as const) if (y + j < 480 || avenue(x + i, y + j)) return G.side;
+  if (within(PARK, x, y)) return square(x - PARK.x, y - PARK.y);
+  if (within(FIELD, x, y) && hypot((x - FIELD.x) / 1.35, y - FIELD.y) < 62) return paving(x, y);
+  return grass(x, y);
+}
+/** le parc : une allée en boucle autour du bassin, et quatre allées vers les rues */
+function square(x: number, y: number): number {
+  const d = hypot(x / 33, y / 50), pond = hypot(x, y - 6);
+  if (pond < 17) return pond > 15.4 ? r.white : hash(floor(x / 4), floor(y)) > .85 ? G.water2 : G.water;
+  if (d > .88 && d < 1 || pond < 22 || abs(x) < 3 && y > 6 || abs(x) < 3 && d > 1 || abs(y - 6) < 3) return d > .985 && d < 1 && abs(x) > 3 && abs(y - 6) > 3 ? S(sandy, -1) : sandy;
+  return hash(floor(x / 2), floor(y / 2)) > .93 ? lawnL : lawn;
 }
 /** grande roue */
 function wheel(m: Model): void {
@@ -93,9 +124,9 @@ function stadium(m: Model): void {
 }
 export function district(m: Model): void {
   const t = (x: number, y: number, f: (q: Model) => void) => m.at(x, y, 0, f);
-  t(PARK.x - 4, PARK.y - 34, wheel); t(FIELD.x, FIELD.y, stadium);
-  for (let i = 0; i < 12; i++) { const a = i * PI / 6 + .26; if (sin(a) > -.7) t(PARK.x + cos(a) * 42, PARK.y + sin(a) * 34, (q) => P.tree(q, .8, i % 4)); }
-  t(PARK.x, PARK.y, (q) => { for (const [R, z] of [[3.6, 5], [2.2, 10]] as const) q.ell(0, 0, z, R, R, 5, M('#d5f1fb', { o: 0, ns: 1, glow: '#a9d8ff' })); q.lamp(0, 0, 5, 34, [170, 215, 255], .8); });
+  t(PARK.x - 1, PARK.y - 24, wheel); t(FIELD.x, FIELD.y, stadium);
+  for (let i = 0; i < 12; i++) { const a = i * PI / 6 + .26; if (sin(a) > -.5) t(PARK.x + cos(a) * 26, PARK.y + sin(a) * 40 + 2, (q) => P.tree(q, .8, i % 4)); }
+  t(PARK.x, PARK.y + 6, (q) => { for (const [R, z] of [[3.6, 5], [2.2, 10]] as const) q.ell(0, 0, z, R, R, 5, M('#d5f1fb', { o: 0, ns: 1, glow: '#a9d8ff' })); q.lamp(0, 0, 5, 34, [170, 215, 255], .8); });
   // immeubles, un par parcelle : bas près du boulevard
   const lots: [number, number, number, number, number, string, number][] = [
     [34, 512, 56, 34, 22, '#f6d9c4', 0], [124, 512, 58, 34, 26, '#dfeee6', 1], [128, 584, 54, 38, 30, '#f4e6cb', 0], [34, 584, 58, 40, 34, '#dbe6f4', 2], [-58, 512, 56, 36, 28, '#efe0f0', 0], [-60, 584, 50, 34, 36, '#f6e3d2', 1],
@@ -107,18 +138,17 @@ export function district(m: Model): void {
     else { block(q, w, d, h, c, 120 + i, i % 4 === 0); roof(q, w, d, h, k); if (i % 5 === 0) q.at(w / 4, -d / 6, h, (a) => { block(a, w / 3, d / 2, 12, '#fbfaf4', 160 + i, true); roof(a, w / 3, d / 2, 12, 3); }); }
     q.lamp(0, d / 2 + 6, 6, 26);
   }));
-  for (let x = -100; x < 660; x += 23) if (hash(x, 9) > .25) t(x, 489, (q) => P.tree(q, .66 + hash(x, 4) * .2, floor(hash(x, 7) * 4)));
-  for (const y of [546, 618, 690]) for (let x = -60; x < 600; x += 46) if (hypot((x - FIELD.x) / 1.35, y - FIELD.y) > 60 && hypot((x - PARK.x) / 1.25, y - PARK.y) > 48) t(x, y - 4, (q) => P.lamp(q, 16));
+  for (let x = -100; x < 660; x += 23) if (hash(x, 9) > .25 && across(x) > 19 && across(x) < 86 && !within(PARK, x, 489)) t(x, 489, (q) => P.tree(q, .66 + hash(x, 4) * .2, floor(hash(x, 7) * 4)));
+  for (const y of [546, 618, 690]) for (let x = -60; x < 600; x += 46) if (!within(PARK, x, y) && !within(FIELD, x, y)) t(x, y - 7.6, (q) => P.lamp(q, 16));
 }
 
 /* ---------- le jardin des serres, à l'est ---------- */
 const LAKE = { x: 640, y: 236, a: 62, b: 48 };
 const TRAIL: [number, number][] = [[526, 330], [580, 316], [648, 318], [716, 270], [724, 200], [664, 158], [592, 160], [558, 220], [580, 316]];
-const near = (x: number, y: number, pts: readonly (readonly [number, number])[]): number => { let best = 1e9; for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1]!, [c, d] = pts[i]!, k = Math.min(1, max(0, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); best = Math.min(best, hypot(x - a - k * (c - a), y - b - k * (d - b))); } return best; };
-export { near };
 export function gardens(x: number, y: number): number | undefined {
-  if (x < 508 || y > 412 || y < 40) return undefined;
-  if (x < 526) return x < 509.4 || x > 524.6 ? G.side : abs(x - 517) < .6 && mod(y, 9) < 5 ? G.white : G.road;
+  if (x < 508 || y > 412 || y < 0) return undefined;
+  if (x < 526) return x < 509.4 && !(y > 256 && y < 272) && !(y > 340 && y < 356) || x > 524.6 ? G.side : abs(x - 517) < .6 && mod(y, 9) < 5 ? G.white : G.road; // la route de service, du boulevard au tarmac
+  if (y < 40) return undefined;
   const a = atan2(y - LAKE.y, x - LAKE.x), d = hypot((x - LAKE.x) / LAKE.a, (y - LAKE.y) / LAKE.b) - .06 * sin(a * 3 + 1) - .04 * sin(a * 5);
   if (d < 1) return d > .96 ? foam : d > .8 ? seas[0]! : hash(floor(x / 4), floor(y)) > .94 ? glint : seas[1]!;
   if (d < 1.08) return sandy;

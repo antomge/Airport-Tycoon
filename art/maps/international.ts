@@ -2,10 +2,10 @@ import { PLANS } from '../../src/scene/routes.ts';
 import { VEE } from '../../src/scene/plans/international.ts';
 import { A, tone } from '../decor.ts';
 import { hash, M, Model, ramp, S, type Tex } from '../engine.ts';
-import { G, grass, runway, slab, tiles } from '../ground.ts';
+import { G, grass, lane, lanes, mouth, near, runway, slab, tiles } from '../ground.ts';
 import { jetty, shell } from '../kit-international.ts';
 import { C, CAR, mod, P, r } from '../props.ts';
-import { coast, palm, sea } from './coast.ts';
+import { coast, palm, sea, town } from './coast.ts';
 
 const { abs, PI, cos, sin, atan2, floor, hypot, SQRT1_2 } = Math;
 const main = A('main', '#7a5cf0'), violet = main.r, deep = tone('deep', '#4b34ab'), soft = tone('soft', '#cfc2fb'), softL = tone('floor', '#ddd3fc');
@@ -18,6 +18,10 @@ const sunFloor = [ramp('#ffe7b0'), tone('pool1', '#fcd9bd'), tone('pool2', '#f4d
 const flowerbed = ['#ff6d57', '#ffc93a', '#ff9fb0', '#ffffff', '#b79bff'].map((c) => ramp(c));
 
 const PARK = [168, 356] as const, sandy = ramp('#ecdcb8');
+/** route de service, du boulevard au tarmac, au ras du parking ; contre-allée des taxis ; route des citernes */
+const SERVICE: [number, number][] = [[312, 240], [312, 66], [331, 46], [331, -2]], RANK: [number, number][] = [[221, 236], [221, 203], [308, 203]], FUEL: [number, number][] = [[-206, 100], [-172, 100]];
+/** au sud du boulevard : la rue des villas, et celle qui dessert l'hôtel */
+const VILLAS: [number, number][] = [[254, 272], [254, 356], [402, 356], [402, 272]], HOTEL: [number, number][] = [[-108, 272], [-108, 342], [-35, 342], [-35, 402], [63, 402], [63, 272]], ALLEY: [number, number][] = [[-130, 327], [-108, 327]];
 
 /** Aéroport international : terminal en V vu de face, arche de verre à l'angle, grande tour derrière elle, six places, la mer au-delà de la piste. */
 export function international(): Model {
@@ -27,14 +31,21 @@ export function international(): Model {
   m.box(-700, -700, -6, 700, 700, 0, M('#8fd273', { ns: 1, o: 0, hl: 0, tex: (x, y) => {
     const strip = runway(x, y - RY, 22);
     if (strip !== undefined) return strip;
-    if (abs(y - RY) < 25) return S(G.conc, -1);
     if (y > RY && y < 120 && (x < 0 || y < 0)) { const t = tarmac(x, y); if (t !== undefined) return t; }
-    if (y < RY - 40) { const w = sea(x, y); if (w !== undefined) return w; }
+    if (abs(y - RY) < 25) return S(G.conc, -1);
+    if (x > -260 && x < -150 && y > -56 && y < 70) return y < -54.4 || y > 68.4 ? S(G.conc, -1) : slab(x, y, 26); // devant les hangars
+    if (x > -240 && x < -176 && y > 163 && y < 186) return y < 164.4 || y > 184.4 || x < -238.4 ? S(G.conc, -1) : slab(x, y, 26); // devant la caserne
+    if (x < -174 && y > 90 && y < 110) { const k = lane(x, y, FUEL, 5); if (k !== undefined) return k; }
+    if (y < RY - 40) { const w = sea(x, y); if (w !== undefined) return w; const k = town(x, y); if (k !== undefined) return k; }
     if (y >= 216 && y < 284) return boulevard(x, y);
-    if (x > 304 && x < 320 && y > 50 && y < 216) return abs(x - 312) < .7 && mod(y, 10) < 6 ? G.white : G.road; // accès au parking
+    if (x > 302 && y >= 0 && y < 216) {
+      const d = near(x, y, SERVICE), park = x < 312 && y > 63 && y < 153;
+      if (d < 8) return d < .7 && mod(y, 10) < 6 ? G.white : G.road;
+      if (d < 9.4 && !park) return G.side;
+    }
     if (x > 206 && x < 304 && y > 62 && y < 154) return x < 207.4 || y < 63.4 || y > 152.6 ? G.side : G.asph;
-    if (x > 212 && x < 306 && y > 196 && y < 210) return x < 213.4 || y < 197.4 || y > 208.6 ? G.side : abs(y - 203) < .6 && mod(x, 8) < 4 ? G.white : G.asph; // station de taxis
-    if (x > -180 && x <= 0 && y >= 120 && y < 198) return x < -178 || y > 196 ? S(G.conc, -1) : slab(x, y, 26);
+    if (x > 210 && x < 306 && y > 192 && y < 216) { const k = lane(x, y, RANK, 6.4); if (k !== undefined) return k === G.asph && abs(y - 203) < .6 && x > 232 && mod(x, 8) < 4 ? G.white : k; } // station de taxis
+    if (x > -180 && x <= 0 && y >= 120 && y < 198) return x < -178 && !(y > 164 && y < 185) || y > 196 ? S(G.conc, -1) : slab(x, y, 26);
     const garden = parc(x, y);
     if (garden !== undefined) return garden;
     if (x > 0 && y > 0 && y < 216 && x < 330) return pave(x, y);
@@ -44,7 +55,7 @@ export function international(): Model {
   /** jardin à la française, de l'autre côté du boulevard */
   function parc(x: number, y: number): number | undefined {
     const dx = x - PARK[0], dy = y - PARK[1], d = hypot(dx, dy), a = atan2(dy, dx);
-    if (d > 66) return undefined;
+    if (d > 66 && !(abs(dx) < 4 && y > 283 && dy < 0)) return y > 283 ? lanes(x, y, [[VILLAS, 5.5], [HOTEL, 5.5], [ALLEY, 3.4]]) : undefined;
     if (d < 21) return d > 19 ? G.side : hash(floor(x / 5), floor(y)) > .87 ? G.water2 : G.water;
     if (d < 29 || d > 60 || (abs(dx) < 4 || abs(dy) < 4) || abs(abs(dx) - abs(dy)) < 5) return mod(x + y, 7) < 1 ? S(sandy, -1) : sandy;
     if (d < 32 || d > 57) return lawnL;
@@ -63,7 +74,7 @@ export function international(): Model {
       if (on && abs(off - half[s.plane] - 1.2) < .7 && along > -half[s.plane] * .9 && along < stop + 6 && mod(along, 6) < 4) return s.bridge ? violet : G.red;
     }
     if (!on) return undefined;
-    return y < -130 || x > 370 || x < -174 || x + y < -175 ? S(G.conc, -1) : slab(x, y, 26);
+    return y < -130 || x > 370 || x < -174 && !(y > -55 && y < 69) && !(y > 95 && y < 105) || x + y < -175 && !(y > -55 && x < -120) ? S(G.conc, -1) : slab(x, y, 26);
   }
   function pave(x: number, y: number): number {
     const u = x - y, v = x + y;
@@ -74,6 +85,8 @@ export function international(): Model {
     return (floor(x / 12) + floor(y / 12)) & 1 ? paveA : paveB;
   }
   function boulevard(x: number, y: number): number {
+    const k = y < 229 ? mouth(x, y, 304, 320, 229) ?? lane(x, y, RANK, 6.4) : y < 274 ? undefined : [254, 402, -108, 63].reduce<number | undefined>((v, c) => v ?? mouth(x, y, c - 5.5, c + 5.5, 274, -1, 10, 6), undefined);
+    if (k !== undefined) return k;
     if (y < 228) return x > -70 && x < 330 ? pave(x, y) : mod(x, 9) < 1 || mod(y - 216, 6) < 1 ? S(G.side, -1) : G.side;
     if (y < 229) return S(G.conc, 1);
     if (y < 240) return y > 239 && mod(x, 8) < 5 ? G.white : G.asph;
@@ -249,10 +262,10 @@ function surroundings(m: Model): void {
   at(-238, 142, (q) => { q.box(0, 0, 0, 44, 22, 17, M('#f0564f', { tex: (x, _y, z, nx, ny) => ny > .9 && z < 13 && mod(x, 14.6) > 2 && mod(x, 14.6) < 12.6 ? (mod(z, 3.4) < .8 ? r.steel : r.white) : nx > .9 && z > 5 && z < 12 ? r.glass : undefined })); q.box(-1, -1, 17, 45, 23, 19, C.white); q.box(4, 2, 19, 14, 12, 34, M('#f0564f', { tex: (_x, _y, z, _nx, _ny, nz) => nz < .9 && z > 27 && z < 32 ? r.glass : undefined })); q.box(3, 1, 34, 15, 13, 36, C.white); });
 
   // éclairage public et palmiers du boulevard
-  for (const x of [-250, -186, -122, -58, 6, 246, 296, 356, 420]) at(x, 225, (q) => P.lamp(q, 22));
+  for (const x of [-250, -186, -122, -58, 6, 246, 290, 356, 420]) at(x, 225, (q) => P.lamp(q, 22));
   for (let i = -8; i < 17; i++) at(i * 34 + 6, 257, (q) => (i & 1 ? palm(q, .8) : P.bush(q, i & 2 ? 1 : 2)));
-  for (const x of [-190, -110, -30, 50, 130, 210, 290, 370, 450, 530]) at(x, 279, (q) => P.lamp(q, 22));
-  for (const [x, y] of [[-186, 24], [374, -132], [374, -2], [-178, 118], [-178, 196], [302, 100], [322, 160]] as const) at(x, y, (q) => P.lamp(q, 26));
+  for (const x of [-210, -138, -66, 6, 92, 158, 224, 300, 372, 450, 530]) at(x, 281, (q) => P.lamp(q, 22));
+  for (const [x, y] of [[-206, -62], [374, -132], [374, -2], [-178, 118], [-178, 196], [325, 108], [324, 168]] as const) at(x, y, (q) => P.lamp(q, 26));
 
   // sud : grand jardin, hôtel, villas
   at(PARK[0], PARK[1], (q) => { q.cyl('z', 0, 0, 5, 0, 2, M('#fbfaff')); for (const [R, z] of [[4.4, 6], [3, 12], [1.5, 18]] as const) q.ell(0, 0, z, R, R, 6, M('#d5f1fb', { o: 0, ns: 1, glow: '#a9d8ff' })); for (let i = 0; i < 8; i++) { const a = PI / 8 + i * PI / 4; q.at(cos(a) * 14, sin(a) * 14, 0, (d) => d.ell(0, 0, 2, 1.1, 1.1, 5, M('#d5f1fb', { o: 0, ns: 1, glow: '#a9d8ff' }))); q.at(cos(a) * 52, sin(a) * 52, 0, (d) => palm(d, .8)); } q.lamp(0, 0, 5, 40, [170, 200, 255], .9); });
@@ -268,16 +281,16 @@ function surroundings(m: Model): void {
     q.box(0, 0, 0, w, d, 12, M('#fbf1e4', { tex: (a, b, z, nx, ny) => { const u = ny > .9 ? a : nx > .9 ? b : -1, n = ny > .9 ? w : d; if (u < 0) return; if (ny > .9 && abs(u - n / 2) < 2 && z < 8) return C.woodD.r; return z > 4 && z < 9 && (abs(u - n * .22) < 2.4 || abs(u - n * .78) < 2.4) ? r.glass : z < 1.4 ? r.steel : undefined; } }));
     q.ext('x', [[-2.4, 11], [d + 2.4, 11], [d / 2, 21]], -2, w + 2, M(c, { tex: (a, _b, z, nx) => nx > .9 ? C.cream.r : mod(z, 2.6) < .8 ? S(ramp(c), -1) : mod(a, 9) < .8 ? S(ramp(c), 1) : undefined })); q.lamp(w / 2, d + 4, 6, 20);
   });
-  house(268, 312, '#ff8a4d'); house(312, 326, '#7a5cf0'); house(360, 308, '#1fb3a7', 28); house(286, 366, '#ff6d57'); house(336, 376, '#ffc93a', 28); house(392, 344, '#4b93e6'); house(-98, 314, '#ff6d57', 28); house(-142, 300, '#4b93e6'); house(-58, 340, '#1fb3a7');
+  house(268, 312, '#ff8a4d'); house(312, 326, '#7a5cf0'); house(360, 308, '#1fb3a7', 28); house(286, 366, '#ff6d57'); house(336, 376, '#ffc93a', 28); house(416, 322, '#4b93e6'); house(-98, 310, '#ff6d57', 28); house(-144, 300, '#4b93e6'); house(-76, 354, '#1fb3a7');
   // est : champ de panneaux solaires
   for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) at(352 + j * 40, 60 + i * 26, (q) => { for (const x of [3, 30]) q.box(x, 7, 0, x + 1.4, 8.4, 8, C.steel); q.ext('x', [[0, 12], [16, 3], [16, 4.2], [0, 13.2]], 0, 34, M('#2d4f86', { tex: (x, y, _z, _nx, _ny, nz) => nz > .5 ? (mod(x, 7) < .8 || mod(y, 5.4) < .8 ? r.steel : mod(x + y, 23) < 3 ? S(ramp('#2d4f86'), 2) : undefined) : r.white })); });
 
   const trees: [number, number, number?][] = [
-    [-30, 208, 1], [-56, 206], [-88, 208, 2], [-120, 206, 1], [-152, 208], [-196, 190, 2], [-206, 206], [-222, 184, 1], [-250, 190, 3], [-270, 150, 1], [-278, 118], [-196, 60, 1], [-206, 36], [-200, 140, 3], [-196, 166], [-222, 14, 2], [-232, 52, 3], [-306, 96, 2], [-340, 90], [-346, -66, 1], [-318, -78], [-336, -112, 2], [-352, -138, 3],
-    [336, 24, 1], [352, 8], [370, 26, 2], [340, 44], [336, 176, 2], [350, 192], [338, 206, 1], [372, 184, 3], [392, 200], [414, 178, 1], [440, 192, 2], [446, 60, 1], [452, 96], [446, 132, 2], [470, 80, 3], [396, 12, 1], [420, -4], [444, 20, 2], [400, -40, 1], [392, -80], [410, -110, 2], [430, -60, 1], [396, -140], [470, 30, 1], [380, 40],
-    [20, 300, 1], [44, 312], [72, 300, 3], [92, 322, 1], [84, 350], [70, 384, 2], [98, 392, 1], [-24, 306, 2], [-20, 342], [-46, 380, 1], [-80, 372, 3], [-110, 352], [-140, 344, 1], [-168, 320, 2], [-10, 410], [36, 412, 1], [66, 424, 2], [104, 430], [240, 300, 1], [246, 340, 3], [250, 384], [240, 414, 1], [212, 430, 2], [168, 440], [136, 436, 1], [276, 404, 2], [306, 416], [350, 412, 1], [380, 386, 2], [416, 330], [430, 300, 1], [470, 310, 2], [450, 350], [340, 300, 1], [400, 300, 3], [-196, 300], [-176, 296, 1], [310, 300, 2], [240, 440, 1], [420, 380, 3],
+    [-30, 208, 1], [-56, 206], [-88, 208, 2], [-120, 206, 1], [-152, 208], [-196, 190, 2], [-206, 206], [-222, 184, 1], [-250, 190, 3], [-270, 150, 1], [-278, 118], [-210, 78, 1], [-240, 76], [-186, 144, 3], [-250, 194, 2], [-292, -84, 2], [-264, -76, 3], [-306, 96, 2], [-340, 90], [-346, -66, 1], [-318, -78], [-336, -112, 2], [-352, -138, 3],
+    [352, 10], [372, 26, 2], [350, 38, 1], [336, 176, 2], [350, 192], [338, 206, 1], [372, 184, 3], [392, 200], [414, 178, 1], [440, 192, 2], [446, 60, 1], [452, 96], [446, 132, 2], [470, 80, 3], [396, 12, 1], [420, -4], [444, 20, 2], [400, -40, 1], [392, -80], [410, -110, 2], [430, -60, 1], [396, -140], [470, 30, 1], [380, 40],
+    [20, 300, 1], [40, 316], [84, 300, 3], [92, 326, 1], [84, 354], [80, 386, 2], [98, 396, 1], [-24, 304, 2], [-14, 322], [-54, 392, 1], [-98, 374, 3], [-122, 356], [-146, 344, 1], [-168, 320, 2], [-10, 418], [36, 420, 1], [66, 424, 2], [104, 430], [238, 300, 1], [238, 340, 3], [250, 384], [240, 414, 1], [212, 430, 2], [168, 440], [136, 436, 1], [276, 404, 2], [306, 416], [350, 412, 1], [380, 386, 2], [420, 362], [430, 300, 1], [470, 310, 2], [450, 350], [340, 300, 1], [388, 340, 3], [-196, 300], [-176, 296, 1], [306, 298, 2], [240, 440, 1], [430, 384, 3],
   ];
   trees.forEach(([x, y, v = 0], i) => at(x, y, (q) => (hash(i, 23) > .84 ? P.pine(q, 1.1) : P.tree(q, .8 + hash(i, 5) * .35, v))));
-  for (const [x, y, v] of [[-10, 200, 0], [-20, 203, 1], [326, 66, 1], [326, 90, 0], [326, 120, 2], [200, 66, 1], [200, 84, 0], [200, 104, 2], [200, 124, 1], [214, 158, 0], [232, 158, 1], [250, 158, 0], [268, 158, 2], [286, 158, 1], [-184, 100, 1], [-186, 78, 0]] as const) at(x, y, (q) => P.bush(q, v));
+  for (const [x, y, v] of [[-10, 200, 0], [-20, 203, 1], [328, 72, 1], [326, 94, 0], [326, 122, 2], [200, 66, 1], [200, 84, 0], [200, 104, 2], [200, 124, 1], [214, 158, 0], [232, 158, 1], [250, 158, 0], [268, 158, 2], [286, 158, 1], [-184, 114, 1], [-186, 84, 0]] as const) at(x, y, (q) => P.bush(q, v));
 }
 const dimmed = ramp('#9fc4e4', { glow: '#4a5a92' });

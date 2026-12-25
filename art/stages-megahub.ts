@@ -85,7 +85,8 @@ export const megahub: Partial<Record<ElementId, Stage>> = {
     });
     m.at(327.6, 427, 0, (q) => { q.box(-1.6, -1.6, 0, 1.6, 1.6, 9, { ...main, tex: (x, _y, z, _nx, ny) => ny > .9 && z > 5 && z < 8 && abs(x) < 1 ? r.txt : undefined }); q.box(-2, -2, 9, 2, 2, 10.4, C.white); });
     m.at(409, 422, 0, (q) => { const h = 8 + st * 3; q.box(-1, -1, 0, 1, 1, h, C.dark); q.box(-6, -1.4, h, 6, 1.4, h + 13, A('main', '#efa524', { glow: '#ffb83a', tex: (x, _y, z, _nx, ny) => { const u = floor(x + 3), v = floor(z - h - 2); return ny > .9 && u >= 0 && u < 6 && v >= 0 && v < 9 && (u < 2 || (v > 2 && u < 5 && (v < 5 || v > 6)) || (u > 3 && v > 3 && v < 8)) ? snow : undefined; } })); });
-    m.box(413, 334, 0, 502, 419, .3, M('#74809a', { ns: 1, hl: 0, o: 0, tex: (x, y) => x < 414.2 || y < 335.2 || x > 500.8 || y > 417.8 ? snow : (y < 354 || y > 400 || (st < 3 && y > 368 && y < 386)) && mod(x - 414, 13) < 1.1 ? snow : undefined }));
+    m.box(413, 334, 0, 502, 419, .3, M('#74809a', { ns: 1, hl: 0, o: 0, tex: (x, y) => x < 414.2 || y < 335.2 || x > 500.8 || y > 417.8 && x < 493 ? snow : (y < 354 || y > 400 || (st < 3 && y > 368 && y < 386)) && mod(x - 414, 13) < 1.1 ? snow : undefined }));
+    m.box(492, 419, 0, 503, 437, .3, M('#74809a', { ns: 1, hl: 0, o: 0, tex: (x, y) => x < 493.2 || x > 501.8 ? snow : y > 425 && y < 431 && mod(x - 493, 4) < 2.2 ? snow : undefined })); // entrée, à travers le trottoir
     row(m, 414, 409, 0, 6, 5, [0, .5, .8, .85, .85, .9][st]!); row(m, 414, 344, 0, 6, 2, [0, .3, .75, .8, .85, .9][st]!);
     if (st < 3) {
       row(m, 414, 377, 0, 6, 9, [0, .25, .7][st]!);

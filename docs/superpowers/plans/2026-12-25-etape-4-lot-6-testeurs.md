@@ -23,3 +23,12 @@
 - **Pas vu :** le jeu lui-même sur Android 8 avec un moteur à jour. Ce moteur ne s'obtient que par le Play Store, absent de cette image. Un testeur avec un Android 8 ou 9 le dira.
 
 Cette image de Google contient un moteur que sa propre configuration ignore. Pour refaire l'essai : la démarrer avec `-writable-system`, et poser dans `/vendor/overlay` une surcouche du paquet `android` dont `config_webview_packages` nomme `com.android.webview`.
+
+## Ajout : les routes
+
+Le joueur a remarqué des routes qui ne se rejoignaient pas. Tour des six cartes :
+
+- les routes d'accès, les rues et les parkings débouchent sur le boulevard, à travers le trottoir, avec un passage piéton (`mouth` et `lanes`, dans `art/ground.ts`) ;
+- grand hub : le pont descend sur ses deux rives, une corniche longe la baie, les tours sont calées entre les rues, le parc et le stade occupent chacun un îlot entier, l'hôtel a son allée et les taxis leur contre-allée ;
+- les hangars donnent sur la piste ou sur le tarmac, et les maisons sur une rue ;
+- `art/roads.test.ts` suit chaque route : elle doit rejoindre le bord de la carte, et rien ne doit être planté dessus.

@@ -3,7 +3,7 @@ import { RING } from '../../src/scene/plans/megahub.ts';
 import { tone } from '../decor.ts';
 import { hash, M, Model, ramp, S, type Mat, type Tex } from '../engine.ts';
 import { motorboat, sailboat } from './coast.ts';
-import { G, grass, runway, slab } from '../ground.ts';
+import { G, grass, mouth, runway, slab } from '../ground.ts';
 import { AQUA, at, beacon, bed, bench, bloom, bud, crest, crew, dawn1, dawn2, deep, face, front, gild, gilt, glazing, glint, gold, hedge, ivory, jet, jetty, lotus, low, main, pad, palm, pane, paneL, partition, pearl, petal, snow, soft, softL, tower, tree, WARM, WATER } from '../kit-megahub.ts';
 import { C, CAR, mod, P, r } from '../props.ts';
 
@@ -20,15 +20,16 @@ export function megahub(): Model {
     for (const [axis, wide] of [[RY, 22], [RY - 118, 20]] as const) {
       const strip = runway(x, y - axis, wide);
       if (strip !== undefined) return strip;
-      if (abs(y - axis) < wide + 3) return S(G.conc, -1);
+      if (abs(y - axis) < wide + 3 && (axis !== RY || y < RY)) return S(G.conc, -1);
     }
     const sea = waters(x, y);
     if (sea !== undefined) return sea;
     if (y > RY && (y < 345 || x > 395 && y < 424) && (x < 0 || y < 0 || x - y > size - cut || x + y < cut || x > 395) && !(x < 507 && y > 326)) { const t = tarmac(x, y); if (t !== undefined) return t; }
+    if (y > RY && y < RY + 25) return S(G.conc, -1);
     const g = garden(x, y);
     if (g !== undefined) return g;
     if (y >= 424 && y < SHORE.quay) return boulevard(x, y);
-    if (x > -200 && x < -44 && y > 346 && y < 424) return x < -198 || y > 422 || x > -46 ? S(G.conc, -1) : slab(x, y, 26);
+    if (x > -238 && x < -44 && y > 346 && y < 424) return y > 422 && !(x > -66 && x < -50) || x > -46 || y < 347.6 && x < -198 ? S(G.conc, -1) : slab(x, y, 26);
     if (x > -20 && y > 0 && y < 424 && x < 507) return pave(x, y);
     return grass(x, y);
   } }));
@@ -71,7 +72,8 @@ export function megahub(): Model {
     return (floor(x / 12) + floor(y / 12)) & 1 ? paveA : paveB;
   }
   function boulevard(x: number, y: number): number {
-    const v = y - 208;
+    const v = y - 208, k = v < 229 ? mouth(x, y, -66, -50, 437) : undefined; // sortie des camions du tri
+    if (k !== undefined) return k;
     if (v < 228) return pave(x, y);
     if (v < 229) return S(G.conc, 1);
     if (v < 246) return v > 245 && mod(x, 8) < 5 ? G.white : G.asph;
@@ -237,12 +239,12 @@ function surroundings(m: Model): void {
   control(m, 420, -196);
   // zone technique, à gauche : caserne, citernes, hangars en pétales
   for (const [x, y] of [[-268, 372], [-268, 404]] as const) put(x, y, (q) => { for (const [k, R] of [[0, 15], [1, 13]] as const) q.cyl('x', 0, 0, R, -34 + k * 4, 30 + k * 4, M('#fdfaf4', { tex: (a, b, z, nx) => nx > .9 ? (abs(b) < 10 && z < 11 ? (mod(b, 5) < .8 ? S(r.steel, -1) : r.steel) : z > 11.4 && abs(b) < 7 ? pane : undefined) : mod(a, 13) < 2 ? gold : z > 11 && mod(a, 13) > 4 && mod(a, 13) < 11 ? paneL : undefined })); });
-  for (const [x, y] of [[-212, 362], [-226, 380], [-212, 398]] as const) put(x, y, (q) => { q.cyl('z', 0, 0, 8, 0, 13, M('#fdfaf4', { tex: (_a, _b, z, _nx, _ny, nz) => nz < .9 && z > 8 && z < 10.4 ? gold : undefined })); q.ell(0, 0, 13, 7.8, 7.8, 2.4, pearl); q.box(7.4, -1, 0, 8.8, 1, 15, C.steel); });
+  for (const [x, y] of [[-206, 356], [-206, 380], [-206, 404]] as const) put(x, y, (q) => { q.cyl('z', 0, 0, 8, 0, 13, M('#fdfaf4', { tex: (_a, _b, z, _nx, _ny, nz) => nz < .9 && z > 8 && z < 10.4 ? gold : undefined })); q.ell(0, 0, 13, 7.8, 7.8, 2.4, pearl); q.box(7.4, -1, 0, 8.8, 1, 15, C.steel); });
   // éclairage public et palmiers du boulevard
   for (let i = -9; i < 19; i++) { put(i * 34 + 6, 473, (q) => (i & 1 ? palm(q, .85) : P.bush(q, i & 2 ? 1 : 2))); }
-  for (const x of [-330, -266, -202, -138, -74, -10, 54, 118, 182, 400, 464, 528, 580]) put(x, 432, (q) => bud(q, 22));
+  for (const x of [-330, -266, -202, -138, -78, -10, 54, 118, 182, 400, 464, 528, 580]) put(x, 432, (q) => bud(q, 22));
   for (let x = -330; x < 600; x += 62) put(x, 496, (q) => bud(q, 20));
-  for (const [x, y] of [[-36, 352], [-206, 416], [500, 340], [500, 412], [604, 4], [330, -182], [180, -184], [-344, 306], [446, 330]] as const) put(x, y, (q) => bud(q, 26, 44));
+  for (const [x, y] of [[-36, 352], [-206, 416], [507, 338], [509, 412], [604, 4], [330, -182], [180, -184], [-344, 306], [446, 330]] as const) put(x, y, (q) => bud(q, 26, 44));
 
   // jardins : de larges bosquets en fleurs
   const trees: [number, number, number?][] = [
@@ -400,7 +402,7 @@ function lagoon(m: Model): void {
   // port de plaisance, contre le quai
   put(396, 520, (q) => {
     const wood = M('#e0a468', { tex: (_a, b) => mod(b, 4) < 1 ? S(C.wood.r, -1) : undefined });
-    q.box(-3, 0, 1, 3, 70, 2.4, wood); for (const y of [22, 44, 66]) q.box(-28, y - 1.4, 1, 28, y + 1.4, 2.2, wood);
+    q.box(-3, -5, 1, 3, 70, 2.4, wood); for (const y of [22, 44, 66]) q.box(-28, y - 1.4, 1, 28, y + 1.4, 2.2, wood);
     for (const [x, y, c, sail] of [[-16, 13, '#ff8fa6', 0], [16, 13, '#efa524', 1], [-16, 35, '#1fb3a7', 1], [16, 35, '#4b93e6', 0], [-16, 57, '#efa524', 0], [16, 57, '#ff6d57', 1]] as const) q.at(x, y, 0, (b) => (sail ? sailboat(b, c) : motorboat(b, c)));
     q.at(0, 68, 0, (b) => bud(b, 12, 26)); q.at(0, 6, 0, (b) => bud(b, 12, 26));
   });

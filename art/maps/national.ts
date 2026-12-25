@@ -1,7 +1,7 @@
 import { PLANS } from '../../src/scene/routes.ts';
 import { A, tone } from '../decor.ts';
 import { hash, M, Model, ramp, S, type Tex } from '../engine.ts';
-import { G, grass, planksX, runway, slab, tiles } from '../ground.ts';
+import { G, grass, lanes, mouth, planksX, runway, slab, tiles } from '../ground.ts';
 import { azure, bridge, pearl } from '../kit.ts';
 import { C, mod, P, r } from '../props.ts';
 
@@ -12,6 +12,9 @@ const hallA = ramp('#eef2f7'), hallB = ramp('#e2e8f0'), loungeA = tone('floor', 
 const pale = tone('tint', '#a9def4', '#7fb6ee'), paleL = tone('tintL', '#d5f1fb', '#b9dcff');
 const lit = ramp('#8fb4d8', { glow: '#ffd68c' }), dim = ramp('#86aacf', { glow: '#3a4a78' }), flowerbed = ['#ff6d57', '#ffc93a', '#ff9fb0', '#ffffff'].map((c) => ramp(c));
 
+/** les rues des pavillons, de l'autre côté du boulevard */
+const VILLAGE: [[number, number][], number][] = [[[[82, 160], [82, 236], [290, 236], [290, 160]], 5.5], [[[-153, 160], [-153, 236], [-122, 236]], 5.5], [[[-178, 214], [-153, 214]], 3.4], [[[82, 236], [82, 286]], 3.4]];
+
 /** Aéroport national : long terminal de verre bleu, quatre places dont deux à passerelle, grande tour, boulevard et ville au loin. */
 export function national(): Model {
   const m = new Model(), plan = PLANS.national, { x0, x1, y1, wall } = plan.terminal, wing = plan.wing!, [d0, d1] = plan.door, [g0, g1] = plan.gateDoor, RY = plan.runway;
@@ -20,8 +23,9 @@ export function national(): Model {
   m.box(-700, -700, -6, 700, 700, 0, M('#8fd273', { ns: 1, o: 0, hl: 0, tex: (x, y) => {
     const strip = runway(x, y - RY, 22);
     if (strip !== undefined) return strip;
+    for (const s of plan.stands) if (abs(x - s.x) < 11 && y > RY && y < -144) return abs(x - s.x) < .8 ? G.yel : G.asph;
+    if (x > -300 && x < -174 && y > -212 && y < RY) return x < -298.6 || x > -175.4 || y < -210.6 ? S(G.conc, -1) : slab(x, y); // devant les hangars
     if (abs(y - RY) < 25) return S(G.conc, -1);
-    for (const s of plan.stands) if (abs(x - s.x) < 11 && y > RY && y < -146) return abs(x - s.x) < .8 ? G.yel : G.asph;
     if (x > -204 && x < 180 && y >= -146 && y < 0) return apron(x, y);
     if (y >= 104 && y < 172) return boulevard(x, y);
     if (y > 0 && y < 104 && x > -206 && x < 214) {
@@ -34,6 +38,7 @@ export function national(): Model {
       if (u < 11 || v < 11) return (abs(u - 5.5) < .7 && v >= 11 && mod(y, 10) < 6) || (abs(v - 5.5) < .7 && u >= 11 && mod(x, 10) < 6) ? G.white : G.road;
       return u < 14 || v < 14 || u > 49 || v > 47 ? G.side : hash(floor((x + 150) / 52), floor((y + 244) / 50)) > .78 ? lawn : G.conc;
     }
+    if (y >= 172 && y < 300) { const k = lanes(x, y, VILLAGE); if (k !== undefined) return k; }
     const pond = ((x + 18) / 58) ** 2 + ((y - 232) / 27) ** 2, path = abs(pond - 1.5);
     if (pond < 1) return pond > .9 ? G.side : hash(floor(x / 5), floor(y)) > .87 ? G.water2 : G.water;
     if (path < .13 || (abs(x + 18) < 4 && y > 172 && y < 201)) return mod(x + y, 7) < 1 ? S(G.dirt, 1) : G.dirt;
@@ -57,7 +62,9 @@ export function national(): Model {
     return (floor(x / 12) + floor((y - 88) / 8)) & 1 ? paveA : paveB;
   }
   function boulevard(x: number, y: number): number {
-    if (y < 116) return x > 188 && x < 203 ? G.asph : x > -206 && x < 76 ? pave(x, y) : mod(x, 9) < 1 || mod(y - 104, 6) < 1 ? S(G.side, -1) : G.side;
+    const k = y < 117 ? mouth(x, y, 188, 203, 117) : y < 162 ? undefined : [82, 290, -153].reduce<number | undefined>((v, c) => v ?? mouth(x, y, c - 5.5, c + 5.5, 162, -1, 10, 6), undefined);
+    if (k !== undefined) return k;
+    if (y < 116) return x > -206 && x < 76 ? pave(x, y) : mod(x, 9) < 1 || mod(y - 104, 6) < 1 ? S(G.side, -1) : G.side;
     if (y < 117) return S(G.conc, 1);
     if (y < 128) return y > 127 && mod(x, 8) < 5 ? G.white : G.asph;
     if (y < 141 || (y >= 149 && y < 162)) return y >= 140 && y < 150 ? S(G.white, -1) : hash(floor(x), floor(y)) < .03 ? G.asph : G.road;
@@ -119,7 +126,7 @@ export function national(): Model {
   for (const s of plan.stands) if (s.bridge) m.at(s.bridge[0]![0], 0, 0, (q) => bridge(q, s.y + 17));
   tower(m, -160, 32);
   // hangars bleus
-  for (const [x, y] of [[-268, -232], [-206, -232]] as const) m.at(x, y, 0, (q) => q.cyl('x', 0, 2, 26, -25, 25, A('main', '#4b93e6', { tex: (a, b, z, nx) => nx > .9 ? (abs(b) < 19 && z < 20 ? (mod(b, 9.5) < 1 ? S(r.steel, -1) : r.steel) : r.white) : mod(a, 7) < 1 ? S(tone('main', '#4b93e6'), -1) : z > 24 ? r.glassL : undefined })));
+  for (const [x, y] of [[-268, -236], [-206, -236]] as const) m.at(x, y, 0, (q) => q.cyl('y', 0, 2, 26, -25, 25, A('main', '#4b93e6', { tex: (b, a, z, _nx, ny) => ny > .9 ? (abs(b) < 19 && z < 20 ? (mod(b, 9.5) < 1 ? S(r.steel, -1) : r.steel) : r.white) : mod(a, 7) < 1 ? S(tone('main', '#4b93e6'), -1) : z > 24 ? r.glassL : undefined })));
   m.at(-70, -149.5, 0, (q) => { q.box(-.6, -.6, 0, .6, .6, 17, C.dark); q.cyl('x', 0, 16, 2.4, .6, 4.6, C.coral); q.cyl('x', 0, 16, 2, 4.6, 8, C.white); q.cyl('x', 0, 16, 1.6, 8, 11, C.coral); });
   city(m);
   surroundings(m);
@@ -205,9 +212,9 @@ function surroundings(m: Model): void {
     q.box(0, 0, 0, 13, 1.2, 13, C.glass); q.box(0, 1.2, 0, 1.2, 9, 13, C.glass); q.box(-1, -1, 13, 14, 10, 14.8, azure); q.box(11.8, 7.8, 0, 13, 9, 13, C.steel); q.lamp(7, 8, 10, 24);
   });
 
-  for (const x of [-190, -128, -66, 100, 164, 226]) at(x, 114, (q) => P.lamp(q, 22));
+  for (const x of [-190, -128, -66, 100, 158, 226]) at(x, 114, (q) => P.lamp(q, 22));
   for (let i = -11; i < 13; i++) at(i * 34 + 6, 145, (q) => (i & 1 ? P.tree(q, .72, i & 2 ? 3 : 0) : P.bush(q, i & 2 ? 1 : 2)));
-  for (const x of [-250, -170, -90, -10, 70, 150, 230, 310]) at(x, 167, (q) => P.lamp(q, 22));
+  for (const x of [-250, -180, -106, -40, 34, 112, 190, 262, 334]) at(x, 169, (q) => P.lamp(q, 22));
   for (const [x, y] of [[-206, -146], [182, -146], [182, -2], [-206, -2]] as const) at(x, y, (q) => P.lamp(q, 26));
 
   // parc : étang et son jet d'eau, ponton, canards
@@ -221,14 +228,14 @@ function surroundings(m: Model): void {
     q.ext('x', [[-2.4, 11], [d + 2.4, 11], [d / 2, 22]], -2, w + 2, M(c, { tex: (a, _b, z, nx) => nx > .9 ? C.cream.r : mod(z, 2.6) < .8 ? S(ramp(c), -1) : mod(a, 9) < .8 ? S(ramp(c), 1) : undefined }));
     q.box(w - 7, d * .3, 15, w - 4, d * .3 + 3, 24, C.coralD); q.lamp(w / 2, d + 4, 6, 20);
   });
-  house(96, 196, '#ff6d57'); house(146, 206, '#4b93e6'); house(204, 196, '#ff8a4d', 28); house(110, 250, '#8c5bb5'); house(164, 262, '#1fb3a7', 28); house(256, 214, '#4b93e6'); house(68, 292, '#ff8a4d'); house(-140, 206, '#ff6d57', 28); house(-190, 190, '#4b93e6');
+  house(96, 196, '#ff6d57'); house(146, 206, '#4b93e6'); house(204, 196, '#ff8a4d', 28); house(110, 252, '#8c5bb5'); house(164, 262, '#1fb3a7', 28); house(254, 200, '#4b93e6'); house(68, 290, '#ff8a4d'); house(-138, 204, '#ff6d57', 28); house(-192, 188, '#4b93e6');
 
   const trees: [number, number, number?][] = [
     [-214, 14, 1], [-228, 38], [-212, 60, 2], [-240, 6, 3], [-250, 60, 1], [-264, 26], [-280, 70, 2], [-232, 84, 1], [-300, 40], [-222, -30, 1], [-240, -56], [-226, -88, 2], [-254, -96, 1], [-270, -40], [-290, -80, 2], [-310, -20, 1],
     [-130, 14, 2], [-134, 66, 3], [-138, 48], [-196, 58, 1], [-190, 8], [178, 12, 3], [190, 30, 1], [204, 16], [184, -14, 2], [198, -40, 1], [192, -74], [214, -100, 2], [224, -60, 1], [220, 40, 2], [230, 70, 1], [226, 94], [246, 20], [250, -20, 1], [262, 50, 3], [276, 0], [246, 86, 2], [290, 70, 1], [300, 30], [262, -70, 2], [284, -44],
     [-40, -220, 1], [-20, -230], [2, -218, 2], [26, -228, 1], [48, -218], [74, -230, 1], [98, -218, 2], [122, -228], [146, -218, 1], [172, -230, 3], [196, -220], [220, -228, 1], [-62, -230, 2], [-88, -218, 1], [-116, -228], [-140, -216, 2], [-170, -248], [-320, -218, 1], [-346, -234, 2], [-300, -254], [184, -118, 1], [206, -134], [226, -120, 2], [-224, -124], [-246, -140, 1], [-276, -130, 2],
-    [-100, 184, 1], [-74, 190, 3], [-116, 214], [-96, 250, 2], [-104, 276, 1], [-74, 268], [-46, 272, 1], [-20, 276, 3], [10, 270], [36, 262, 1], [54, 244, 2], [62, 218], [30, 184, 1], [52, 188, 3], [4, 186], [-46, 186, 2], [-150, 246, 1], [-170, 230], [-216, 214, 2], [-240, 190], [80, 232, 1], [140, 236, 3], [84, 268, 2], [140, 290], [200, 238, 1], [232, 244], [196, 280, 2], [240, 186, 1], [282, 192, 3], [292, 236], [40, 300, 1], [0, 304, 2], [-40, 306], [-80, 300, 1], [100, 320], [160, 316, 2], [224, 300, 1], [260, 262],
+    [-100, 184, 1], [-74, 190, 3], [-98, 216], [-96, 250, 2], [-104, 276, 1], [-74, 268], [-46, 272, 1], [-20, 276, 3], [10, 270], [36, 262, 1], [54, 244, 2], [60, 216], [30, 184, 1], [52, 188, 3], [4, 186], [-46, 186, 2], [-150, 256, 1], [-176, 236], [-216, 214, 2], [-240, 190], [70, 246, 1], [150, 252, 3], [98, 276, 2], [140, 290], [206, 256, 1], [236, 254], [196, 280, 2], [240, 186, 1], [304, 192, 3], [306, 240], [40, 300, 1], [0, 304, 2], [-40, 306], [-80, 300, 1], [100, 320], [160, 316, 2], [224, 300, 1], [260, 262],
   ];
   trees.forEach(([x, y, v = 0], i) => at(x, y, (q) => (hash(i, 17) > .85 ? P.pine(q, 1.1) : P.tree(q, .8 + hash(i, 5) * .35, v))));
-  for (const [x, y, v] of [[x0 - 6, 20, 0], [x0 - 6, 34, 1], [x0 - 6, 50, 2], [x0 - 6, 74, 0], [176, 38, 1], [182, 48, 0], [-196, 30, 1], [x1 + 6, 60, 0], [x1 + 6, 74, 1], [x1 + 6, 86, 2], [-60, 252, 1], [26, 248, 0], [40, 232, 2], [90, 222, 1], [138, 228, 0], [196, 224, 1]] as const) at(x, y, (q) => P.bush(q, v));
+  for (const [x, y, v] of [[x0 - 6, 20, 0], [x0 - 6, 34, 1], [x0 - 6, 50, 2], [x0 - 6, 74, 0], [176, 38, 1], [182, 48, 0], [-196, 30, 1], [x1 + 6, 60, 0], [x1 + 6, 74, 1], [x1 + 6, 86, 2], [-60, 252, 1], [26, 248, 0], [40, 232, 2], [94, 224, 1], [138, 222, 0], [198, 224, 1]] as const) at(x, y, (q) => P.bush(q, v));
 }

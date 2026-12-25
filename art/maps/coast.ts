@@ -1,4 +1,5 @@
 import { hash, M, Model, ramp, S } from '../engine.ts';
+import { G } from '../ground.ts';
 import { C, mod, P, r } from '../props.ts';
 
 /** La côte, au-delà de la piste de l'international : plage, port de plaisance, paquebot, phare et ville au loin. */
@@ -17,6 +18,18 @@ export function sea(x: number, y: number): number | undefined {
   if (isle < 24) return seas[0]!;
   if (d < 1.6 || (d > 5 && d < 6.2 && mod(x + 7 * sin(y), 23) < 15)) return foam;
   return h > .955 ? glint : seas[d < 15 ? 0 : d < 38 ? 1 : d < 95 ? 2 : 3]!;
+}
+
+/** les rues de la ville : une route longe la piste et sort de la carte, deux rues la rejoignent */
+export function town(x: number, y: number): number | undefined {
+  if (x < 186 || y > -224) return undefined;
+  const coastRoad = y > -236, main = y > -287 && y < -276, across = x > 220.6 && x < 229.6 && y < -230, side = x < 194 && y < -230 && y > -287;
+  if (coastRoad || main || across || side) {
+    if (y > -225.4 || coastRoad && x < 187.4) return G.side;
+    const line = coastRoad ? abs(y + 230) < .5 && mod(x, 12) < 6 : main && abs(y + 281.5) < .5 && mod(x, 10) < 5 && !across;
+    return line && !(across || side) ? G.white : G.road;
+  }
+  return mod(x, 10) < 1 || mod(y, 10) < 1 ? S(G.side, -1) : G.side;
 }
 
 /** palmier : tronc penché, palmes retombantes */
@@ -67,10 +80,10 @@ function skyline(m: Model): void {
   const t = (x: number, y: number, f: (q: Model) => void) => m.at(x, y, 0, f);
   t(204, -300, (q) => { q.box(-13, -13, 0, 13, 13, 58, M('#c7d6ee', face('#c7d6ee', 3, 4, 1))); q.box(-10, -10, 58, 10, 10, 78, M('#d9e4f5', face('#d9e4f5', 5, 4, 1))); q.box(-6, -6, 78, 6, 6, 90, M('#e9eff9', face('#e9eff9', 8))); q.box(-.6, -.6, 90, .6, .6, 108, C.steel); q.ell(0, 0, 108, 1.4, 1.4, 1.4, C.red); });
   t(246, -304, (q) => { q.cyl('z', 0, 0, 13, 0, 82, M('#b9cdf0', face('#b9cdf0', 11, 4, 1))); q.cyl('z', 0, 0, 14.4, 82, 85, C.white); q.ell(0, 0, 85, 11, 11, 9, M('#a9def4', { glow: '#8fc4ff' })); });
-  t(286, -300, (q) => { for (const y of [-13, 9]) q.box(-10, y - 8, 0, 10, y + 8, y < 0 ? 74 : 62, M('#efe0d0', face('#efe0d0', 17 + y))); q.box(-6, -6, 38, 6, 2, 44, M('#a9def4', { glow: '#ffd68c' })); });
-  t(208, -262, (q) => q.box(-12, -9, 0, 12, 9, 30, M('#e9d3dc', face('#e9d3dc', 21)))); t(242, -266, (q) => { q.box(-12, -11, 0, 12, 11, 44, M('#dcd6f2', face('#dcd6f2', 24, 4, 1))); q.box(-7, -7, 44, 7, 7, 48, C.steel); }); t(278, -262, (q) => q.box(-14, -9, 0, 14, 9, 26, M('#f1e6cf', face('#f1e6cf', 29))));
-  t(320, -280, (q) => q.box(-13, -13, 0, 13, 13, 52, M('#cfe0ea', face('#cfe0ea', 31)))); t(224, -338, (q) => q.box(-14, -10, 0, 14, 10, 40, M('#e2dcec', face('#e2dcec', 35)))); t(270, -340, (q) => q.box(-12, -10, 0, 12, 10, 66, M('#d2ddf2', face('#d2ddf2', 37, 4, 1))));
-  for (const [x, y] of [[190, -272], [225, -248], [260, -246], [298, -262], [190, -318], [186, -296]] as const) t(x, y, (q) => palm(q, .8));
+  t(286, -304, (q) => { for (const y of [-13, 9]) q.box(-10, y - 8, 0, 10, y + 8, y < 0 ? 74 : 62, M('#efe0d0', face('#efe0d0', 17 + y))); q.box(-6, -6, 38, 6, 2, 44, M('#a9def4', { glow: '#ffd68c' })); });
+  t(208, -262, (q) => q.box(-12, -9, 0, 12, 9, 30, M('#e9d3dc', face('#e9d3dc', 21)))); t(242, -265, (q) => { q.box(-12, -11, 0, 12, 11, 44, M('#dcd6f2', face('#dcd6f2', 24, 4, 1))); q.box(-7, -7, 44, 7, 7, 48, C.steel); }); t(278, -262, (q) => q.box(-14, -9, 0, 14, 9, 26, M('#f1e6cf', face('#f1e6cf', 29))));
+  t(320, -262, (q) => q.box(-13, -13, 0, 13, 13, 52, M('#cfe0ea', face('#cfe0ea', 31)))); t(224, -338, (q) => q.box(-14, -10, 0, 14, 10, 40, M('#e2dcec', face('#e2dcec', 35)))); t(270, -340, (q) => q.box(-12, -10, 0, 12, 10, 66, M('#d2ddf2', face('#d2ddf2', 37, 4, 1))));
+  for (const [x, y] of [[199, -272], [214, -245], [260, -245], [298, -246], [190, -318], [188, -296]] as const) t(x, y, (q) => palm(q, .8));
 }
 
 export function coast(m: Model): void {

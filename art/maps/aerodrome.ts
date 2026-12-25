@@ -14,8 +14,11 @@ export function aerodrome(): Model {
   m.box(-520, -520, -6, 520, 520, 0, M('#8fd273', { ns: 1, o: 0, hl: 0, tex: (x, y) => {
     const strip = runway(x, y - RY, 14);
     if (strip !== undefined) return strip;
+    if (abs(x - stand.x) < 9 && y > RY && y < -56) return abs(x - stand.x) < .8 ? G.yel : G.asph;
+    const track = (e: number) => e < 0 ? undefined : e < 1.6 ? S(G.dirt, -1) : hash(x | 0, y | 0) > .9 ? S(G.dirt, 1) : G.dirt; // chemins de terre
+    if (y < RY && y > -124) { const k = track(Math.min(x + 122 - 4 * sin(y * .3), -86 - x)); if (k !== undefined) return k; } // du hangar à la piste
     if (abs(y - RY) < 16) return S(G.conc, -1);
-    if (abs(x - stand.x) < 9 && y > RY && y < -58) return abs(x - stand.x) < .8 ? G.yel : G.asph;
+    if (y > 36 && y < y1 + 13) { const k = y < 38.1 ? (x > 83 && x < 98 ? G.dirt : undefined) : track(Math.min(x - 81.4, 99.6 - x)); if (k !== undefined) return k; } // du parking à la route
     if (x > -58 && x < 62 && y >= -58 && y < 0) {
       if (y < -56 || x < -56 || x > 60) return S(G.conc, -1);
       if (abs(x - stand.x) < .8 && y < -14) return G.yel;
@@ -74,7 +77,7 @@ export function aerodrome(): Model {
     q.lamp(0, 0, 40, 28, [150, 200, 255], .8);
   });
   // hangar
-  m.at(-104, -140, 0, (q) => q.cyl('x', 0, 3, 19, -18, 18, M('#e0a468', { tex: (x, y, z, nx) => nx > .9 ? (abs(y) < 12 && z < 15 ? (mod(y, 6) < 1 ? S(r.steel, -1) : r.steel) : r.white) : mod(x, 5) < 1 ? S(C.wood.r, -1) : undefined })));
+  m.at(-104, -142, 0, (q) => q.cyl('y', 0, 3, 19, -18, 18, M('#e0a468', { tex: (y, x, z, _nx, ny) => ny > .9 ? (abs(y) < 12 && z < 15 ? (mod(y, 6) < 1 ? S(r.steel, -1) : r.steel) : r.white) : mod(x, 5) < 1 ? S(C.wood.r, -1) : undefined })));
   // moulin
   m.at(118, -140, 0, (q) => {
     q.cyl('z', 0, 0, 8, 0, 12, C.white); q.cyl('z', 0, 0, 7, 12, 24, C.white); q.ell(0, 0, 24, 8, 8, 7, C.coral); q.box(-2, 7, 0, 2, 8.6, 7, C.woodD);
@@ -91,7 +94,7 @@ export function aerodrome(): Model {
   fence(74, -62, 6, true); fence(74, -14, 6, true); fence(74, -62, 5, false); fence(128, -62, 5, false);
   for (const [x, y, c] of [[78, 16, '#ff6d57'], [94, 28, '#4b93e6']] as const) for (const p of CAR.car(c).p) m.solid(p, x, y, 0);
 
-  const trees: [number, number, number?][] = [[-58, 12, 1], [-70, 26], [-54, 34, 3], [-90, 14, 2], [-104, 34, 1], [-126, 8], [-122, -44, 1], [-86, -52, 2], [-140, -20], [-66, -44, 1], [78, 52, 3], [120, 12, 1], [128, 34], [118, 48, 2], [70, -8, 2], [64, -128, 1], [82, -120], [96, -150, 2], [140, -118, 1], [150, -150], [80, -170, 1], [130, -176, 2], [-150, -120, 1], [-170, -140], [-168, 38, 2], [-36, 92, 1], [-50, 108], [-64, 94, 2], [-80, 116, 1], [-100, 98], [40, 92, 1], [66, 94, 3], [92, 93], [118, 95, 2], [160, 34], [172, 10, 2], [-190, 20, 1], [-20, 94, 3], [6, 94], [150, -60, 1], [166, -30, 2], [160, -84]];
+  const trees: [number, number, number?][] = [[-58, 12, 1], [-70, 26], [-54, 34, 3], [-90, 14, 2], [-104, 34, 1], [-126, 8], [-122, -44, 1], [-86, -52, 2], [-140, -20], [-66, -44, 1], [72, 45, 3], [120, 12, 1], [128, 34], [112, 46, 2], [70, -8, 2], [64, -128, 1], [82, -120], [96, -150, 2], [140, -118, 1], [150, -150], [80, -170, 1], [130, -176, 2], [-150, -120, 1], [-170, -140], [-168, 38, 2], [-36, 92, 1], [-50, 108], [-64, 94, 2], [-80, 116, 1], [-100, 98], [40, 92, 1], [66, 94, 3], [92, 93], [118, 95, 2], [160, 34], [172, 10, 2], [-190, 20, 1], [-20, 94, 3], [6, 94], [150, -60, 1], [166, -30, 2], [164, -52]];
   trees.forEach(([x, y, v = 0], i) => m.at(x, y, 0, (q) => (hash(i, 9) > .82 ? P.pine(q, 1.1) : P.tree(q, .8 + hash(i, 5) * .4, v))));
   for (const [x, y, v] of [[-46, 50, 0], [-34, 51, 1], [-22, 50, 0], [-4, 51, 1], [36, 50, 0], [48, 51, 1], [60, 14, 0], [60, 28, 1], [-46, 6, 1], [-46, 22, 0], [-88, -4, 1], [-112, -8, 0]] as const) m.at(x, y, 0, (q) => P.bush(q, v));
   for (const [x, y] of [[4, 51], [38, 56], [-50, 54], [62, -56], [-56, -56]] as const) m.at(x, y, 0, (q) => P.lamp(q, 18));
