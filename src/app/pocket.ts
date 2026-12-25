@@ -17,6 +17,8 @@ export interface Hands {
   allowed(): Promise<boolean>;
   /** demande au joueur le droit d'afficher des messages */
   ask(): Promise<boolean>;
+  /** ouvre la fiche du jeu dans le magasin */
+  update(): void;
 }
 export interface Habits { buzz: boolean; ring: boolean }
 export interface Pocket {
@@ -28,6 +30,8 @@ export interface Pocket {
   setBuzz(on: boolean): void;
   /** faux si le téléphone refuse */
   setRing(on: boolean): Promise<boolean>;
+  /** va chercher la nouvelle version là où l'application a été installée */
+  update(): void;
 }
 
 export const POCKET_KEY = 'airport-tycoon:pocket';
@@ -88,5 +92,6 @@ export function createPocket(p: Platform, store: Store, hands: Hands, money: (n:
       if (ok) set({ ring: true });
       return ok;
     },
+    update: () => hands.update(),
   };
 }

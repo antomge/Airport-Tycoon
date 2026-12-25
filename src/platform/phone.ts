@@ -5,6 +5,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import type { End, Screen } from '../app/ads.ts';
 import type { Hands } from '../app/pocket.ts';
+import { GOOGLE_PLAY } from '../content/site.ts';
 import type { KeyValue } from './types.ts';
 
 /** voir android/app/src/main/java/com/pockettarmac/game/GooglePlugin.java */
@@ -35,6 +36,8 @@ export const hands: Hands = {
   },
   allowed: async () => (await LocalNotifications.checkPermissions()).display === 'granted',
   ask: async () => (await LocalNotifications.requestPermissions()).display === 'granted',
+  // une adresse d'ailleurs ne remplace pas le jeu : Android l'ouvre avec l'application qui convient
+  update() { window.open(GOOGLE_PLAY, '_blank'); },
 };
 
 /** Rangé par Android avec l'application : la mémoire d'une page, elle, peut disparaître quand le téléphone manque de place. */

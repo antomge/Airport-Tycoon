@@ -258,6 +258,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .cross i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(-45deg, #0000 calc(50% - 2px), var(--ink) 0 calc(50% + 2px), #0000 0) center / 14px 14px no-repeat; }
 .link { min-height: var(--tap); padding: 0 .25rem; font-size: .875rem; font-weight: 600; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
 .card .link { margin-left: -.25rem; }
+/* un vrai lien se cale comme les boutons voisins */
+a.link { display: inline-flex; align-items: center; }
 
 .card .prize { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .625rem .875rem; background: #fff0c2; color: var(--on-sun); }
 .ad-in { display: flex; align-items: center; justify-content: center; gap: .5rem; }

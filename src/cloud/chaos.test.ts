@@ -177,6 +177,8 @@ test('la même épreuve sur la vraie base', async () => {
         const flaky = Object.fromEntries((['read', 'write', 'replace', 'shelve', 'shelved'] as const).map((name) => [name, async (...a: never[]) => {
           const fault = net.fault();
           if (fault === 'before') throw new Error('réseau');
+          // l'épreuve joue des heures en une seconde, la base compte en vrai temps : sa limite est testée dans sql.test.ts
+          await base.db.exec('delete from private.pace');
           const answer = await (inner[name] as (...x: never[]) => Promise<unknown>)(...a);
           if (fault) throw new Error('réponse perdue');
           return answer;

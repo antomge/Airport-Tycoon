@@ -8,11 +8,12 @@ const { mount, dialog, all, $, click, wait, settle } = setup();
 const text = () => dialog()?.textContent ?? '';
 const named = (label: string) => all('[role=switch]').find((b) => b.textContent!.includes(label))!;
 const button = (label: string) => all('[role=dialog] button').find((b) => b.textContent!.includes(label));
+let updates = 0;
 /** un téléphone de théâtre */
 function pocket(allowed = true): Pocket {
   let habits: Habits = { buzz: true, ring: false };
   const fns = new Set<() => void>(), set = (p: Partial<Habits>) => { habits = { ...habits, ...p }; for (const fn of [...fns]) fn(); };
-  return { get: () => habits, subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); }, async start() {}, feel() {}, setBuzz: (buzz) => set({ buzz }), async setRing(on) { if (on && !allowed) return false; set({ ring: on }); return true; } };
+  return { get: () => habits, subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); }, async start() {}, feel() {}, update: () => { updates++; }, setBuzz: (buzz) => set({ buzz }), async setRing(on) { if (on && !allowed) return false; set({ ring: on }); return true; } };
 }
 const settings = () => { click($('[aria-label="Réglages"]')); wait(600); };
 const AWAY: OfflineReport = { awaySec: 90_000, countedSec: 28_800, cash: 500, pax: 10, flights: 1, capped: true, bought: 0, moves: 0, wings: 0, miles: 0, double: 0 };
@@ -22,6 +23,14 @@ test('hors de l’application, ni vibrations ni messages dans les réglages', ()
   settings();
   expect(text()).not.toContain('Vibrations');
   expect(text()).not.toContain('Me prévenir');
+});
+
+test('partie d’une version plus récente : dans l’application, c’est le magasin qui a la nouvelle version', () => {
+  mount({ save: 'newer', pocket: pocket() });
+  expect(text()).toContain('Mets-le à jour');
+  expect(text()).not.toContain('Recharge');
+  click(button('Mettre à jour')!);
+  expect(updates).toBe(1);
 });
 
 test('dans l’application : deux interrupteurs, chacun pour soi', async () => {

@@ -576,6 +576,10 @@ const fr = {
   'newer.title': 'Une mise à jour est prête',
   'newer.text': 'Ta partie a été enregistrée avec une version plus récente du jeu. Recharge la page pour la retrouver : rien n\'est perdu.',
   'newer.go': 'Recharger',
+  'newer.textStore': 'Ta partie a été enregistrée avec une version plus récente du jeu. Mets-le à jour pour la retrouver : rien n\'est perdu.',
+  'newer.goStore': 'Mettre à jour',
+  'legal.privacy': 'Confidentialité',
+  'legal.how': 'Ce qui est gardé, et pourquoi',
 
   'nosave.title': 'Sauvegarde impossible',
   'nosave.text': "Le jeu n'arrive pas à enregistrer ta partie : elle sera perdue si tu le fermes.",
@@ -1166,6 +1170,10 @@ const en: Record<Key, string> = {
   'newer.title': 'An update is ready',
   'newer.text': 'Your game was saved with a newer version. Reload the page to get it back. Nothing is lost.',
   'newer.go': 'Reload',
+  'newer.textStore': 'Your game was saved with a newer version. Update the game to get it back. Nothing is lost.',
+  'newer.goStore': 'Update',
+  'legal.privacy': 'Privacy',
+  'legal.how': 'What is kept, and why',
 
   'nosave.title': "Your game can't be saved",
   'nosave.text': "Something is stopping the game from saving. If you close it, you'll lose your progress.",

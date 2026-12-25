@@ -114,7 +114,7 @@ describe('chacun chez soi', () => {
   });
 
   test.each([
-    'select * from private.saves', 'select * from private.shelved', 'delete from private.saves', 'select * from auth.users',
+    'select * from private.saves', 'select * from private.shelved', 'delete from private.pace', 'select private.spend(auth.uid())', 'delete from private.saves', 'select * from auth.users',
     `insert into private.saves values (auth.uid(), 9, gen_random_uuid(), '', '', now())`,
     `select private.shelve(auth.uid(), '', '', now())`, `select private.put('{}', 0, '', gen_random_uuid(), true)`,
   ])('un joueur connecté ne contourne pas les fonctions : %s', async (sql) => {
@@ -128,12 +128,37 @@ describe('chacun chez soi', () => {
   });
 });
 
+describe('pas plus vite que le jeu', () => {
+  test('soixante écritures d’avance, puis une toutes les cinq secondes ; un autre joueur n’en souffre pas', async () => {
+    const flood = async () => { let n = 0; for (const save = file(1); n < 200; n++) if (!await a.shelve(save, 'PC').catch(() => false)) break; return n; };
+    const back = (sec: number) => base.db.exec(`update private.pace set at = at - interval '${sec} seconds'`);
+    await a.write(file(1), 0, 'PC', randomUUID());
+    // l'essai lui-même prend un peu de temps, qui rend une ou deux écritures
+    const first = await flood();
+    expect(first).toBeGreaterThanOrEqual(59);
+    expect(first).toBeLessThan(65);
+    await expect(a.write(file(2), 1, 'PC', randomUUID())).rejects.toMatchObject({ code: 'PT429' });
+    await expect(a.replace(file(2), 1, 'PC', randomUUID())).rejects.toMatchObject({ code: 'PT429' });
+    // rien n'est perdu, et lire reste possible
+    expect(decode((await a.read())!.save)!.state.cash).toBe(1);
+    expect(await b.write(file(5), 0, 'PC', randomUUID())).toEqual({ ok: true, rev: 1 });
+    // insister n'a pas prolongé l'attente
+    await back(15);
+    const next = await flood();
+    expect(next).toBeGreaterThanOrEqual(3);
+    expect(next).toBeLessThan(6);
+    await back(86_400);
+    expect(await flood()).toBeLessThan(65);
+    expect(await count(base, 'private.pace')).toBe(2);
+  });
+});
+
 describe('supprimer son compte', () => {
   test('ne laisse rien', async () => {
     await a.write(file(1), 0, 'PC', randomUUID());
     await a.shelve(file(2), 'PC');
     await a.remove();
-    for (const table of ['private.saves', 'private.shelved']) expect(await count(base, table)).toBe(0);
+    for (const table of ['private.saves', 'private.shelved', 'private.pace']) expect(await count(base, table)).toBe(0);
     expect(await count(base, 'auth.users')).toBe(1);
   });
 

@@ -292,7 +292,7 @@ describe('fenêtres', () => {
     key(dialog()!, 'Escape');
     expect(document.activeElement).toBe($('.gear'));
     click($('.gear'));
-    click($('.card .link'));
+    click($('.card button.link'));
     key(dialog()!, 'Escape');
     key(dialog()!, 'Escape');
     expect(document.activeElement).toBe($('.gear'));
@@ -481,7 +481,7 @@ describe('fenêtres', () => {
     const { store } = mount({ state: { cash: 5000 } });
     const spy = vi.spyOn(store, 'reset');
     click($('.gear'));
-    click($('.card .link'));
+    click($('.card button.link'));
     for (const lost of ['Ailes', 'Miles', 'succès', 'décorations']) expect(dialog()!.textContent).toContain(lost);
     click($('.actions .danger'));
     expect(spy).not.toHaveBeenCalled();
