@@ -56,10 +56,13 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 |---|---|---|---|---|
 | Adresse e-mail | oui | non | oui | gestion du compte |
 | Nom | oui | non | oui | gestion du compte (Google l'envoie) |
+| Photos (la photo de profil) | oui | non | oui | gestion du compte (Google l'envoie avec le nom) |
 | Identifiants utilisateur | oui | non | oui | gestion du compte |
 | Autres actions (la partie enregistrée) | oui | non | oui | fonctionnement de l'application |
 
 - Elles n'existent que si le joueur crée un compte. Supabase travaille pour nous : ce n'est pas un partage.
+- Création de compte : **OAuth** seulement. Effacer des données sans supprimer le compte : **non**.
+- « Emails », dans les messages, reste vide : « Donner mon avis » ouvre la messagerie du joueur, le jeu n'envoie rien lui-même.
 - À relire avec [l'aide de Google](https://support.google.com/googleplay/android-developer/answer/10787469?hl=fr) au moment de remplir : c'est toi qui signes ces réponses.
 
 ### Fiche du jeu
