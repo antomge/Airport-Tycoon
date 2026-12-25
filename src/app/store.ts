@@ -46,6 +46,8 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
   /** la partie en mémoire n'est pas enregistrée */
   let unsaved = false;
   let hasGame = false;
+  /** la partie telle que lue à l'ouverture */
+  let opened: GameState | null = null;
   let detach: (() => void)[] = [];
 
   const listeners = new Set<() => void>();
@@ -210,6 +212,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
     }
     hasGame = true;
     running = true;
+    opened = state;
     advance(true);
     attach();
     emit();
@@ -243,6 +246,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       listeners.add(fn);
       return () => void listeners.delete(fn);
     },
+    opened: () => opened,
     start: () => life(async () => {
       if (started) return;
       started = true;
@@ -278,6 +282,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       if (!running) return;
       // un geste voulu : une partie vierge sans lui serait celle d'un appareil qui a perdu sa sauvegarde
       state = acted(fresh(p.now()));
+      opened = null;
       alert = null;
       report = null;
       emit();
@@ -293,6 +298,7 @@ export function createStore(p: Platform, fresh: (now: number) => GameState = cre
       await life(async () => {
         if (!running || (from && (from.born !== state.born || from.acts !== state.acts))) return;
         state = next;
+        opened = null;
         alert = null;
         report = null;
         // caché, le jeu créditera l'absence à son retour

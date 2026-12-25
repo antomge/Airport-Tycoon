@@ -60,6 +60,9 @@ test('un seul message à la fois, à l’heure dite, et retiré au retour', asyn
   expect([await hands.allowed(), await hands.ask()]).toEqual([false, false]);
   app.display = 'granted';
   expect([await hands.allowed(), await hands.ask()]).toEqual([true, true]);
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  hands.update();
+  expect(open).toHaveBeenCalledWith('https://play.google.com/store/apps/details?id=com.pockettarmac.game', '_blank');
   hands.buzz('strong');
   expect(app.felt).toEqual([{ force: 'strong' }]);
 });

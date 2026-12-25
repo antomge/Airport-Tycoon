@@ -40,6 +40,21 @@ describe('pilote automatique dans la boucle du jeu', () => {
       expect(store.get().state.cash).toBeGreaterThanOrEqual(0);
     }
   });
+  it('rouvert après une courte absence, le jeu garde la partie d’avant : les menus sauront que le pilote a déménagé', async () => {
+    const { platform, clock, store } = await open({ ...READY, auto: on() });
+    store.setAuto('move', true);
+    const from = store.get().state.airport;
+    await store.stop();
+    clock.t += 20_000;
+    const again = createStore(platform);
+    await again.start();
+    expect(from).toBe('aerodrome');
+    expect(again.get().state.airport).toBe('regional');
+    expect(again.get().offline).toBeNull();
+    expect(again.opened()!.airport).toBe('aerodrome');
+    await again.reset();
+    expect(again.opened()).toBeNull();
+  });
   it('il s’occupe des services : aucune alerte pour le joueur ; éteint, elle revient', async () => {
     const { store } = await open({ levels: { checkin: 1, baggage: 40, gate: 40, vending: 0, tourism: 40 }, cash: 0 });
     expect(store.get().alert).toBe('checkin');

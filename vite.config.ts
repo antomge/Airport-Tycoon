@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { clientOf, finishPage } from './pubs-page.ts';
+import { sitePages } from './site-pages.ts';
 
 /** Les règles de `public/_headers` valables pour toute page : l'essai local se comporte comme le jeu en ligne. */
 const everywhere = readFileSync(new URL('./public/_headers', import.meta.url), 'utf8').split(/\r?\n(?=\/)/).find((rule) => /^\/\*\s/.test(rule)) ?? '';
@@ -24,11 +25,16 @@ const page: Plugin = {
   },
 };
 
+const pages: Plugin = {
+  name: 'pages-a-lire', apply: 'build',
+  generateBundle() { for (const { file, html } of sitePages()) this.emitFile({ type: 'asset', fileName: file, source: html }); },
+};
+
 export default defineConfig({
   base: './',
-  plugins: [page],
+  plugins: [page, pages],
   build: { target: 'es2022', assetsInlineLimit: 0 },
   // une page avec pubs porte ses propres règles : celles d'ici les rendraient impossibles
   preview: { headers: client ? {} : headers },
-  test: { include: ['*.test.ts', 'src/**/*.test.{ts,tsx}', 'art/**/*.test.ts', 'electron/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
+  test: { include: ['*.test.ts', 'store/**/*.test.ts', 'src/**/*.test.{ts,tsx}', 'art/**/*.test.ts', 'electron/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
 });

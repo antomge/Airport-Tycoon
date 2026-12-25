@@ -8,7 +8,7 @@ import { fakeSupabase } from '../src/cloud/fake-supabase.ts';
 import { PROJECT } from '../src/cloud/project.ts';
 import { adb, attach, screenshot, sh, wait } from './drive.ts';
 
-const APP = 'com.pockettarmac.game', apk = path.resolve(import.meta.dirname, '../sortie/Pocket Tarmac.apk'), shots = process.env.VUES;
+const APP = 'com.pockettarmac.game', apk = path.resolve(import.meta.dirname, '../sortie', process.argv.includes('--store') ? 'Pocket Tarmac verif.apk' : 'Pocket Tarmac.apk'), shots = process.env.VUES;
 const problems: string[] = [], must = (ok: boolean, what: string) => { console.log(`${ok ? 'ok ' : 'NON'} ${what}`); if (!ok) problems.push(what); };
 /** un téléphone occupé met parfois deux secondes à réagir : on attend que ce soit vrai, huit secondes au plus */
 async function soon(what: string, ...tests: (() => boolean | Promise<boolean>)[]): Promise<void> {

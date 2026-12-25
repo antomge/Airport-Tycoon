@@ -24,6 +24,10 @@ Il faut [Node.js](https://nodejs.org) 26 ou plus récent.
 | `npm run desktop` | essaie la version PC (Electron) |
 | `npm run windows` | fabrique le programme Windows dans `sortie/` |
 | `npm run windows:check` | joue tout seul à ce programme, dans un dossier de parties à part |
+| `npm run android` | fabrique l'application Android d'essai dans `sortie/` |
+| `npm run android:key` | crée une fois la clé d'envoi vers Google Play, hors du dépôt |
+| `npm run android:store` | fabrique la version à envoyer sur Google Play |
+| `npm run store:images` | fabrique la fiche du magasin : textes, captures, bannière, icône |
 | `npm test` | vérifie les règles, la sauvegarde, les images et les menus |
 | `npm run e2e` | joue tout seul dans un vrai navigateur, après `npm run build` |
 
@@ -42,6 +46,8 @@ Il faut [Node.js](https://nodejs.org) 26 ou plus récent.
 | la musique et les effets | [src/audio/](src/audio/) |
 | le compte du joueur | [src/cloud/](src/cloud/) |
 | la base de données des comptes | [supabase/migrations/](supabase/migrations/) |
+| la fiche des magasins, et le pas à pas de Google Play | [store/](store/) |
+| la confidentialité et la suppression du compte | [site-pages.ts](site-pages.ts) |
 | ce que le navigateur autorise au jeu en ligne | [public/_headers](public/_headers) |
 
 Les parties du code ne se mélangent pas :

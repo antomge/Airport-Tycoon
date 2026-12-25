@@ -48,4 +48,4 @@
 
 ## Vu en passant, hors de ce lot
 
-- Jeu rouvert moins d'une minute après sa fermeture : si le pilote automatique déménage pendant l'ouverture, rien ne l'annonce. Au-delà d'une minute, « Te revoilà » le dit.
+- *(Corrigé le 25/12/2026.)* Jeu rouvert moins d'une minute après sa fermeture : si le pilote automatique déménage pendant l'ouverture, rien ne l'annonce. Au-delà d'une minute, « Te revoilà » le dit.

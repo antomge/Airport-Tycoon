@@ -4,6 +4,11 @@ apply plugin: 'com.android.application'
 def version = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
 def (major, minor, patch) = version.tokenize('.')*.toInteger()
 
+// la clé d'envoi vers Google Play vit hors du dépôt : voir phone/key.ts
+def keyFile = file(System.getenv('POCKET_KEY') ?: "${System.getProperty('user.home')}/.pocket-tarmac/envoi.properties")
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
 android {
     namespace = "com.pockettarmac.game"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -13,9 +18,21 @@ android {
         versionCode major * 10000 + minor * 100 + patch
         versionName version
     }
+    signingConfigs {
+        envoi {
+            if (keyFile.exists()) {
+                storeFile new File(keyFile.parentFile, key.file)
+                storePassword key.password
+                keyAlias key.alias
+                keyPassword key.password
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keyFile.exists()) signingConfig = signingConfigs.envoi
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

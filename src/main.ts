@@ -97,7 +97,9 @@ function show(): void {
   if (note.textContent !== text) note.textContent = text;
 }
 try {
-  scene = createScene(canvas, { base, onTap: (id) => ui.select(id), onEvent: () => ui.collect(), money: (n) => brief(n, store.get().settings.lang), onReady: ready });
+  // VITE_HOUR : l'heure de départ de la carte, pour les images des magasins (store/images.ts)
+  const hour = Number(import.meta.env.VITE_HOUR) || undefined;
+  scene = createScene(canvas, { base, hour, onTap: (id) => ui.select(id), onEvent: () => ui.collect(), money: (n) => brief(n, store.get().settings.lang), onReady: ready });
   scene.setInsets(place);
 } catch (e) {
   console.warn('Carte indisponible :', e);

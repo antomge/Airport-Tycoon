@@ -11,6 +11,8 @@ export interface DemoOptions {
   offline?: OfflineReport | null;
   save?: SaveStatus;
   today?: number;
+  /** ce qui différait à l'ouverture de la partie */
+  opened?: Partial<GameState>;
 }
 export interface DemoStore extends Store {
   /** change la partie de l'extérieur, comme le ferait la boucle du jeu */
@@ -39,6 +41,7 @@ export function demoStore(o: DemoOptions = {}): DemoStore {
       return (view = { state, flow, alert, settings, qty, offline, today, collected, save });
     },
     subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); },
+    opened: () => (o.opened ? { ...state, ...o.opened } : null),
     async start() { timer ??= setInterval(() => swap(live(state, 0.1)), 100); },
     async stop() { clearInterval(timer); timer = undefined; },
     buy: (id) => swap(buy(state, id, countFor(state, id, qty))),

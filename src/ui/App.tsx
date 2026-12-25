@@ -186,7 +186,7 @@ function App({ store, remote, base, onFocus, onInsets, onSound, cloud = null, po
   }, [store, lang]);
 
   /** la partie d'il y a un instant, pour voir ce qui vient de lui arriver */
-  const before = useRef(store.get().state), mine = useRef(false);
+  const before = useRef(store.opened() ?? store.get().state), mine = useRef(false);
   /** heure du dernier changement d'aéroport que le joueur n'a pas demandé, et du dernier dit à voix haute */
   const swapped = useRef(-Infinity), told = useRef(-Infinity), parties = useRef<ReturnType<typeof setTimeout>[]>([]);
   const lost = useRef(false);

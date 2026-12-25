@@ -13,7 +13,7 @@ const working = (now: number): GameState => ({ ...createState(now), levels: { ..
 async function phone(o: { allowed?: boolean; mem?: ReturnType<typeof memory>; at?: number } = {}) {
   const mem = o.mem ?? memory(), f = fakePlatform(mem, undefined, o.at ?? local(10, 10)), store = createStore(f.platform), log: unknown[][] = [], can = { allowed: o.allowed ?? true };
   const hands: Hands = {
-    buzz: (force) => { log.push(['secousse', force]); }, async ring(...a) { log.push(['message', ...a]); }, async hush() { log.push(['silence']); },
+    buzz: (force) => { log.push(['secousse', force]); }, async ring(...a) { log.push(['message', ...a]); }, async hush() { log.push(['silence']); }, update() { log.push(['magasin']); },
     allowed: async () => can.allowed, async ask() { log.push(['demande']); return can.allowed; },
   };
   await store.start();

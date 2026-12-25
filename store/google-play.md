@@ -1,0 +1,78 @@
+# Mettre Pocket Tarmac sur Google Play
+
+Le pas à pas du joueur. Les noms des écrans de Google peuvent changer un peu. Rien ici n'est à faire dans l'urgence, mais l'ordre compte.
+
+## 1. Avant d'ouvrir le compte
+
+- [x] **Une adresse e-mail publique**, faite pour le jeu : `pocket.tarmac@gmail.com`, écrite dans `site-pages.ts`. À donner aussi à Google comme adresse du développeur. Active la validation en deux étapes, et relève-la : les joueurs y demanderont à effacer leurs données.
+- [ ] **Un vrai téléphone Android**, version 10 ou plus, pour quelques minutes. L'emprunt à quelqu'un qui a déjà un compte développeur est à éviter : Google peut relier les deux comptes.
+- [ ] **Une quinzaine de testeurs** avec un téléphone Android et un compte Google. Il en faut 12 présents 14 jours de suite ; les autres sont une réserve.
+- [ ] **La limite d'envoi** dans Supabase : ouvrir l'éditeur SQL, coller le contenu de [20261225000000_pace.sql](../supabase/migrations/20261225000000_pace.sql), lancer une seule fois. Réponse attendue : « Success. No rows returned ».
+- [ ] **Supabase, Authentication → Sign In / Providers** : éteindre « Email », qui ne sert pas.
+- [ ] **La clé d'envoi**, sur le PC du jeu : `npm run android:key`. Puis copier le dossier `.pocket-tarmac` sur une clé USB.
+
+## 2. Le compte
+
+1. Ouvrir <https://play.google.com/console/signup> et choisir un compte **personnel**. Il faut être majeur ; sinon, un parent l'ouvre à son nom.
+2. Payer 25 $, une seule fois. Prouver son identité comme Google le demande.
+3. Installer l'application **Play Console** sur le téléphone Android, et suivre la vérification.
+
+À savoir : le nom légal et le pays sont publics. L'adresse postale complète le devient dès que le jeu gagne de l'argent.
+
+## 3. Créer le jeu
+
+**Créer une application** : nom de [listing.ts](listing.ts), langue par défaut français, type **Jeu**, **Gratuit** (un jeu gratuit ne peut plus devenir payant).
+
+### Contenu de l'application
+
+| Question | Réponse |
+|---|---|
+| Règles de confidentialité | `https://airport-tycoon.petit-tarmac.workers.dev/confidentialite` |
+| Accès à l'application | Tout est accessible sans identifiants : le compte est facultatif |
+| Annonces | Oui, l'application en contient |
+| Public cible | 13 à 15 ans, 16 à 17 ans, 18 ans et plus. Rien en dessous |
+| Le jeu peut-il attirer des enfants sans les viser ? | Oui, à cause des dessins. Répondre franchement |
+| Identifiant publicitaire | Oui, pour la publicité |
+| Application d'actualités, de santé, financière ou publique | Non |
+
+### Classification du contenu
+
+Catégorie **Jeu**. Non à tout : violence, peur, sexualité, langage grossier, drogue, jeux d'argent, échanges entre joueurs, partage de position, achats numériques.
+
+### Sécurité des données
+
+Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : **oui**, à l'adresse `https://airport-tycoon.petit-tarmac.workers.dev/supprimer-mon-compte`.
+
+| Donnée | Collectée | Partagée | Facultative | Pourquoi |
+|---|---|---|---|---|
+| Adresse e-mail | oui | non | oui | gestion du compte |
+| Nom | oui | non | oui | gestion du compte (Google l'envoie) |
+| Identifiants utilisateur | oui | non | oui | gestion du compte |
+| Autres actions (la partie enregistrée) | oui | non | oui | fonctionnement de l'application |
+| Position approximative (adresse IP) | oui | oui | oui | publicité, analyse, lutte contre la fraude |
+| Interactions avec l'application | oui | oui | oui | publicité, analyse, lutte contre la fraude |
+| Journaux de plantage et diagnostics | oui | oui | oui | publicité, analyse, lutte contre la fraude |
+| Identifiants de l'appareil ou autres | oui | oui | oui | publicité, analyse, lutte contre la fraude |
+
+- Les quatre premières n'existent que si le joueur crée un compte. Supabase travaille pour nous : ce n'est pas un partage.
+- Les quatre dernières viennent des pubs de Google, d'après [sa propre liste](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure). Elles sont facultatives : rien ne démarre avant que le joueur demande une pub.
+- À relire avec [l'aide de Google](https://support.google.com/googleplay/android-developer/answer/10787469?hl=fr) au moment de remplir : c'est toi qui signes ces réponses.
+
+### Fiche du jeu
+
+`npm run store:images` met tout dans `sortie/google-play/` : `fiche.txt`, six captures par langue, la bannière et l'icône. Catégorie : **Simulation**. Ajouter l'anglais (États-Unis) comme deuxième langue.
+
+## 4. Envoyer
+
+1. `npm run android:store` donne `sortie/Pocket Tarmac.aab`. Chaque envoi demande un numéro plus grand dans `package.json` (`npm version patch --no-git-tag-version`).
+2. **Tests internes** d'abord : le jeu arrive sur quelques téléphones en quelques minutes, sans compter dans les 14 jours.
+3. **La connexion Google de cette version** : Google signe le jeu avec sa propre clé. Copier son empreinte SHA-1 (Play Console, page sur l'intégrité de l'application, « Certificat de la clé de signature »), puis créer dans Google Cloud une deuxième clé Android : même nom `com.pockettarmac.game`, cette empreinte. Sans elle, « Continuer avec Google » échoue.
+4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux.
+
+## 5. Avant l'ouverture à tous
+
+- [ ] Ouvrir AdMob, y ajouter le jeu, écrire le message d'accord européen, et donner à Claude les deux identifiants (application et bloc de pubs avec récompense). Ils ne sont pas secrets.
+- [ ] Sur l'écran d'accord de Google Cloud, passer l'application « En production », avec la page de confidentialité.
+- [ ] Supprimer un vrai compte d'essai, puis vérifier dans Supabase qu'il ne reste rien.
+- [ ] Vérifier une dernière fois que le nom « Pocket Tarmac » est libre : l'identifiant du jeu devient définitif au premier envoi.
+- [ ] Demander l'accès à la production. Compter environ 7 jours de réponse.

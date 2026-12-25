@@ -31,6 +31,8 @@ export interface View {
 export interface Store {
   get(): View;
   subscribe(fn: () => void): () => void;
+  /** la partie telle qu'elle était enregistrée à l'ouverture : les menus arrivent après, et doivent voir ce que le pilote a fait entre-temps */
+  opened(): GameState | null;
   start(): Promise<void>;
   stop(): Promise<void>;
   buy(id: ElementId): boolean;

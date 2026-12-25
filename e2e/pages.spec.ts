@@ -1,0 +1,34 @@
+/** Les pages à lire, sous les règles de sécurité du jeu en ligne. */
+import { PRIVACY, REMOVAL } from '../src/content/site.ts';
+import { expect, noErrors, open, test } from './kit.ts';
+
+noErrors();
+
+test('confidentialité et suppression du compte : lisibles, dans les deux langues, reliées entre elles', async ({ page }) => {
+  const visit = async (name: string) => {
+    await expect(page).toHaveURL(new RegExp(`/${name}`));
+    // la feuille de style est bien arrivée, et rien ne dépasse
+    expect(await page.evaluate(() => [getComputedStyle(document.body).marginTop, document.documentElement.scrollWidth <= innerWidth])).toEqual(['0px', true]);
+    if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/page-${name}-${page.viewportSize()!.width}.png`, fullPage: true });
+  };
+  await page.goto(`/${PRIVACY.fr}.html`);
+  await visit(PRIVACY.fr);
+  await page.locator('footer a').click();
+  await visit(REMOVAL.fr);
+  await page.locator('nav a').click();
+  await visit(REMOVAL.en);
+  await page.locator('footer a').click();
+  await visit(PRIVACY.en);
+  await page.locator('nav a').click();
+  await visit(PRIVACY.fr);
+});
+
+test('les réglages mènent à la page de confidentialité, dans la langue du jeu', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  const link = page.getByRole('link', { name: 'Confidentialité' });
+  await expect(link).toHaveAttribute('href', new RegExp(`^https://.*/${PRIVACY.fr}$`));
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', new RegExp(`/${PRIVACY.en}$`));
+  if (process.env.VUES) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.VUES}/reglages-lien-${page.viewportSize()!.width}.png` }); }
+});

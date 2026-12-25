@@ -8,6 +8,7 @@ import { AccountEntry } from './Account.tsx';
 import { Art, Dialog } from './Dialog.tsx';
 import { useCloud, useEnv, usePocket, useShown } from './env.ts';
 import { AdButton, useAd } from './Ad.tsx';
+import { PrivacyLink, UpdateButton, UpdateText } from './outside.tsx';
 import { count, duration, money, tally } from './format.ts';
 import { goalOf } from './goal.ts';
 import { Button, Icon, PLANE_OF, Prize, Switch, Volume } from './parts.tsx';
@@ -165,9 +166,8 @@ export function OtherTabScreen() {
 export function NewerScreen() {
   const { airport, tr } = useEnv();
   return (
-    <Dialog title={tr('newer.title')} art={<Art sky="dusk" icon={PLANE_OF[airport]} />}
-      actions={<Button onClick={() => window.location.reload()}>{tr('newer.go')}</Button>}>
-      <p>{tr('newer.text')}</p>
+    <Dialog title={tr('newer.title')} art={<Art sky="dusk" icon={PLANE_OF[airport]} />} actions={<UpdateButton />}>
+      <p><UpdateText /></p>
     </Dialog>
   );
 }
@@ -238,7 +238,10 @@ export function SettingsScreen({ onClose, onReset, onAccount }: { onClose(): voi
       <p class="aside" data-alert={unsaved || undefined}>{tr(unsaved ? 'settings.unsaved' : online ? 'settings.savedBoth' : 'settings.saved')}</p>
       {ads && <button type="button" class="link" onClick={() => void ads.choices().then((shown) => setNoChoice(!shown))}>{tr('ad.choices')}</button>}
       {noChoice && <p class="aside" role="status">{tr('ad.noChoices')}</p>}
-      <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>
+      <div class="links">
+        <PrivacyLink id="legal.privacy" />
+        <button type="button" class="link" onClick={() => setAsked(1)}>{tr('settings.reset')}</button>
+      </div>
     </Dialog>
   );
 }

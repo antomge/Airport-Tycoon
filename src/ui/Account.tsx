@@ -6,6 +6,7 @@ import type { GameState } from '../sim/types.ts';
 import { Art, Dialog } from './Dialog.tsx';
 import { useCloud, useEnv } from './env.ts';
 import { duration, money, tally } from './format.ts';
+import { PrivacyLink, UpdateButton, UpdateText } from './outside.tsx';
 import { Button, Icon, PLANE_OF } from './parts.tsx';
 
 const TEXT = { off: 'account.busy', out: 'account.off', busy: 'account.busy', safe: 'account.safe', waiting: 'account.waiting', choose: 'account.two', clock: 'account.clock', newer: 'account.newer' } as const;
@@ -160,7 +161,7 @@ export function AccountScreen({ onClose, onChoose }: { onClose(): void; onChoose
         <p>{tr('account.why')}</p>
         <GoogleButton busy={busy} onClick={() => { if (!busy) void cloud.signIn(); }} />
         <p class="aside">{tr('account.privacy')}</p>
-        <div class="links">{some && shelf}<button type="button" class="link" onClick={onClose}>{tr('later')}</button></div>
+        <div class="links"><PrivacyLink id="legal.how" />{some && shelf}<button type="button" class="link" onClick={onClose}>{tr('later')}</button></div>
       </Dialog>
     );
   }
@@ -173,7 +174,7 @@ export function AccountScreen({ onClose, onChoose }: { onClose(): void; onChoose
       {status === 'safe' && <p>{tr('account.safeText')}</p>}
       {status === 'waiting' && <p>{tr('account.waitingText')}</p>}
       {status === 'clock' && <p>{tr('account.clockText')}</p>}
-      {status === 'newer' && <><p>{tr('newer.text')}</p><Button onClick={() => window.location.reload()}>{tr('newer.go')}</Button></>}
+      {status === 'newer' && <><p><UpdateText /></p><UpdateButton /></>}
       {status === 'choose' && <Button onClick={onChoose}>{tr('account.compare')}</Button>}
       <div class="links">
         {status !== 'choose' && shelf}

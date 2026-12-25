@@ -41,6 +41,8 @@ export async function attach(app: string, site: string, server: Handle, problems
     const m = JSON.parse(data) as Message, p = m.params as unknown as { requestId: string; request: { method: string; url: string; headers: Record<string, string>; postData?: string }; type: string; args: { value?: unknown; description?: string }[]; exceptionDetails: { exception?: { description?: string }; text: string } };
     if (m.id) waiting.get(m.id)?.(m);
     if (m.method === 'Runtime.exceptionThrown') problems.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text);
+    // « Pas de pub : … » est un avertissement : il explique un contrôle raté, sans en être un
+    if (m.method === 'Runtime.consoleAPICalled' && p.type === 'warning') console.log('   le jeu note :', p.args.map((a) => a.value ?? a.description).join(' '));
     if (m.method === 'Runtime.consoleAPICalled' && p.type === 'error') problems.push(p.args.map((a) => a.value ?? a.description).join(' '));
     if (m.method === 'Fetch.requestPaused') void answer(p);
   };
