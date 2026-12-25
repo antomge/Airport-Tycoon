@@ -4,7 +4,7 @@ Le pas à pas du joueur. Les noms des écrans de Google peuvent changer un peu. 
 
 ## 1. Avant d'ouvrir le compte
 
-- [ ] **Une adresse e-mail publique**, faite pour le jeu et pas la tienne : elle sera visible de tous. Donne-la à Claude, qui l'écrit dans `site-pages.ts`.
+- [x] **Une adresse e-mail publique**, faite pour le jeu : `pocket.tarmac@gmail.com`, écrite dans `site-pages.ts`. À donner aussi à Google comme adresse du développeur. Active la validation en deux étapes, et relève-la : les joueurs y demanderont à effacer leurs données.
 - [ ] **Un vrai téléphone Android**, version 10 ou plus, pour quelques minutes. L'emprunt à quelqu'un qui a déjà un compte développeur est à éviter : Google peut relier les deux comptes.
 - [ ] **Une quinzaine de testeurs** avec un téléphone Android et un compte Google. Il en faut 12 présents 14 jours de suite ; les autres sont une réserve.
 - [ ] **La limite d'envoi** dans Supabase : ouvrir l'éditeur SQL, coller le contenu de [20261225000000_pace.sql](../supabase/migrations/20261225000000_pace.sql), lancer une seule fois. Réponse attendue : « Success. No rows returned ».

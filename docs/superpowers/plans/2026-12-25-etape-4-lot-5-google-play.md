@@ -32,7 +32,7 @@ Lu le 25/12/2026.
 - [x] Limite d'envoi : migration et tests. À poser sur le vrai projet par le joueur.
 - [x] Fiche en deux langues, longueurs vérifiées ; réponses aux questionnaires dans `store/google-play.md`.
 - [x] Images : icône, bannière, captures commentées en deux langues.
-- [ ] Adresse publique du jeu dans `site-pages.ts` : la version du magasin refuse de se fabriquer sans elle.
+- [x] Adresse publique du jeu, faite par le joueur, dans `site-pages.ts`.
 
 ## Côté joueur
 

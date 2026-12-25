@@ -8,7 +8,6 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { androidIcon } from '../art/app-icon.ts';
-import { CONTACT } from '../site-pages.ts';
 import { KEY, SDK } from './sdk.ts';
 
 const ROOT = path.join(import.meta.dirname, '..'), ANDROID = path.join(ROOT, 'android');
@@ -22,10 +21,6 @@ function run(file: string, args: string[], cwd = ROOT): void {
 const store = process.argv.includes('--store'), check = process.argv.includes('--verif');
 if (store && !existsSync(KEY)) {
   console.error('La clé d’envoi manque : la créer une fois, avec « npm run android:key »');
-  process.exit(1);
-}
-if (store && !check && !CONTACT) {
-  console.error('L’adresse publique du jeu manque dans site-pages.ts (CONTACT) : Google Play la demande dans la page de confidentialité');
   process.exit(1);
 }
 

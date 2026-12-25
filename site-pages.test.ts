@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { PAGES, sitePages } from './site-pages.ts';
+import { CONTACT, PAGES, sitePages } from './site-pages.ts';
 import { TEXTS } from './src/content/i18n.ts';
 import { GOOGLE_PLAY, PRIVACY, REMOVAL } from './src/content/site.ts';
 
@@ -17,6 +17,10 @@ test('les deux langues disent la même chose : mêmes parties, mêmes listes, m�
   expect(shape(en)).toBe(shape(fr));
   expect(shape(howEn)).toBe(shape(how));
   expect(PAGES.fr.map((p) => p.sections.length)).toEqual(PAGES.en.map((p) => p.sections.length));
+});
+
+test('chaque page dit à qui écrire', () => {
+  for (const { file, html } of pages) expect(html, file).toContain(`<a href="mailto:${CONTACT}">${CONTACT}</a>`);
 });
 
 test('les boutons cités sont écrits comme dans le jeu', () => {
