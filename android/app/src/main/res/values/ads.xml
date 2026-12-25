@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identifiants d'essai de Google : de fausses pubs, sans compte. À remplacer par ceux du jeu avant la sortie, jamais pendant les essais :
+     regarder ses propres vraies pubs fait fermer un compte. https://developers.google.com/admob/android/next-gen/test-ads -->
+<resources>
+    <string name="ads_app" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="ads_unit" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+</resources>

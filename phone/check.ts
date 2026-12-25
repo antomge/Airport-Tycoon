@@ -32,7 +32,6 @@ const SETTINGS = '[aria-label="Réglages"]', DIALOG = '[role=dialog]', LEVEL = `
 let took = 0;
 async function start() {
   took = Number(/TotalTime: (\d+)/.exec(show())?.[1]) / 1000;
-  for (let i = 0; i < 50 && !sh('cat /proc/net/unix | grep -c webview_devtools || true').startsWith('1'); i++) await wait(100);
   const page = await attach(APP, PROJECT.url, base.handle, problems);
   await page.until(`document.querySelector('[data-row="checkin"]')`, 20_000);
   return page;

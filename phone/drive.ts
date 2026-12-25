@@ -19,8 +19,16 @@ interface Message { id?: number; method?: string; params?: Record<string, never>
 
 /** La page du jeu. `server` répond à la place de ce qui part vers `site`. */
 export async function attach(app: string, site: string, server: Handle, problems: string[]) {
-  adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${sh(`pidof ${app}`)}`);
-  const [page] = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json() as { webSocketDebuggerUrl: string }[], socket = new WebSocket(page!.webSocketDebuggerUrl);
+  // une pub a ses propres pages, à côté de celle du jeu
+  let page: { url: string; webSocketDebuggerUrl: string } | undefined;
+  for (const end = Date.now() + 10_000; !page && Date.now() < end; await wait(150)) {
+    try {
+      adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${sh(`pidof ${app}`)}`);
+      page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json() as { url: string; webSocketDebuggerUrl: string }[]).find((p) => p.url.startsWith('https://localhost'));
+    } catch { /* l'application s'ouvre encore */ }
+  }
+  if (!page) throw new Error('La page du jeu ne répond pas');
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = no; });
   let n = 0;
   const waiting = new Map<number, (m: Message) => void>();

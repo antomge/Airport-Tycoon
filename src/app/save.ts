@@ -84,6 +84,7 @@ function isState(s: unknown): boolean {
     && isObject(s.auto) && AUTOS.every((id) => typeof (s.auto as Record<string, unknown>)[id] === 'boolean')
     && all(s.stats, createState(0).stats) && all(s.stars, AWARDS) && Array.isArray(s.missions) && s.missions.every(isMission)
     && isObject(s.daily) && Number.isFinite(s.daily.day) && isAmount(s.daily.count)
+    && isObject(s.ads) && Number.isFinite(s.ads.day) && isAmount(s.ads.count)
     && isObject(s.decor) && isDecor(s.decor.livery, 'livery') && isDecor(s.decor.style, 'style') && Array.isArray(s.decor.owned) && s.decor.owned.every((id) => isDecor(id));
 }
 
@@ -99,7 +100,7 @@ export function decode(raw: string | null): SaveFile | null {
     const box: unknown = JSON.parse(raw);
     if (!isObject(box) || box.sum !== checksum(JSON.stringify(box.data))) return null;
     const f = isObject(box.data) ? upgrade(box.data) : null;
-    if (f && isObject(f.state)) f.state = { born: 0, acts: 0, lastAct: 0, ...f.state };
+    if (f && isObject(f.state)) f.state = { born: 0, acts: 0, lastAct: 0, ads: { day: 0, count: 0 }, ...f.state };
     if (!f || f.v !== VERSION || !Number.isFinite(f.savedAt) || !isState(f.state) || !isSettings(f.settings)) return null;
     return f as unknown as SaveFile;
   } catch {

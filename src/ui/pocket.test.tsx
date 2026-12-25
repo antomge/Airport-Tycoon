@@ -15,7 +15,7 @@ function pocket(allowed = true): Pocket {
   return { get: () => habits, subscribe(fn) { fns.add(fn); return () => void fns.delete(fn); }, async start() {}, feel() {}, setBuzz: (buzz) => set({ buzz }), async setRing(on) { if (on && !allowed) return false; set({ ring: on }); return true; } };
 }
 const settings = () => { click($('[aria-label="Réglages"]')); wait(600); };
-const AWAY: OfflineReport = { awaySec: 90_000, countedSec: 28_800, cash: 500, pax: 10, flights: 1, capped: true, bought: 0, moves: 0, wings: 0, miles: 0 };
+const AWAY: OfflineReport = { awaySec: 90_000, countedSec: 28_800, cash: 500, pax: 10, flights: 1, capped: true, bought: 0, moves: 0, wings: 0, miles: 0, double: 0 };
 
 test('hors de l’application, ni vibrations ni messages dans les réglages', () => {
   mount();

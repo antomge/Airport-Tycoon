@@ -362,7 +362,7 @@ describe('quand il achète sans arrêt', () => {
 });
 
 describe('retour d’absence', () => {
-  const report = (more: Partial<OfflineReport> = {}): OfflineReport => ({ awaySec: 9000, countedSec: 9000, cash: 1e9, pax: 1e4, flights: 100, capped: false, bought: 0, moves: 0, wings: 0, miles: 0, ...more });
+  const report = (more: Partial<OfflineReport> = {}): OfflineReport => ({ awaySec: 9000, countedSec: 9000, cash: 1e9, pax: 1e4, flights: 100, capped: false, bought: 0, moves: 0, wings: 0, miles: 0, double: 0, ...more });
   test('sans pilote, rien n’en parle', () => {
     mount({ state: at('regional'), offline: report() });
     expect(dialog()!.textContent).not.toMatch(/pilote|déménagement|Amélioration/);

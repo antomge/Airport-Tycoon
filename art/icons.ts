@@ -111,6 +111,8 @@ const BITMAPS: Record<string, string[]> = {
   star: ['......o......', '.....owo.....', '.....owo.....', '....owwyo....', 'ooooowyyooooo', 'owwwwyyyyyydo', '.oywyyyyyydo.', '..oyyyyyydo..', '..oyyyyyydo..', '.oyyydoydddo.', '.oyddo.oodddo', 'oddoo....oodo', 'ooo........oo'],
   'star-empty': ['......G......', '.....G.G.....', '.....G.G.....', '....G...G....', 'GGGGG...GGGGG', 'G...........G', '.G.........G.', '..G.......G..', '..G.......G..', '.G....G....G.', '.G...G.G...G.', 'G..GG...GG..G', 'GGG.......GGG'],
   'boost-double': ['...ooooooo...', '..owwyyyyyo..', '.owyyyyyyyyo.', 'owyyyyiiiyyyo', 'owyyyiyyyiyyo', 'oyiyiyyyyiyyo', 'oyyiyyyyiyydo', 'oyiyiyyiyyydo', 'oyyyyyiyyyydo', '.oyyyiiiiido.', '..odddddddo..', '...ooooooo...'],
+  // une pellicule et sa flèche : une pub à regarder
+  ad: ['iiiiiiiiiiiii', 'iWiWiWiWiWiWi', 'iiiiiiiiiiiii', 'iWWWtWWWWWWWi', 'iWWWtttWWWWWi', 'iWWWtttttWWWi', 'iWWWttttttWWi', 'iWWWtttttWWWi', 'iWWWtttWWWWWi', 'iWWWtWWWWWWWi', 'iiiiiiiiiiiii', 'iWiWiWiWiWiWi', 'iiiiiiiiiiiii'],
   'boost-warp': ['...ttttttt...', '..tWWWWWWWt..', '.tWWWWWWWWWt.', 'tWWrWWWrWWWWt', 'tWWrrWWrrWWWt', 'tWWrrrWrrrWWt', 'tWWrrrWrrrWWt', 'tWWrrWWrrWWWT', 'tWWrWWWrWWWWT', '.TWWWWWWWWWT.', '..TWWWWWWWT..', '...TTTTTTT...'],
   'boost-vip': ['o.....o.....o', 'oo...oyo...oo', 'oyo.oyyyo.oyo', 'owyoowyyooyyo', 'owyyywyyyyyyo', 'owyyyyyyyyydo', 'oyyyyyyyyyydo', 'oyrryBBByrrdo', 'oyrryBBByrrdo', 'oyyyyyyyyyddo', 'odddddddddddo', 'ooooooooooooo'],
   alert: ['.....r.....', '....rrr....', '....rrr....', '...rrWrr...', '...rrWrr...', '..rrrWrrr..', '..rrrWrrr..', '.rrrrrrrrr.', '.rrrrWrrrr.', 'RRRRRRRRRRR', '...........'],

@@ -181,6 +181,8 @@ export interface GameState {
   stars: Record<AwardId, number>;
   /** récompense du jour : dernier jour pris, et combien en tout */
   daily: { day: number; count: number };
+  /** pubs « ×2 » regardées ce jour-là */
+  ads: { day: number; count: number };
   decor: { owned: DecorId[]; livery: LiveryId; style: StyleId };
   /** interrupteurs du pilote automatique : un étage n'agit que débloqué et allumé */
   auto: Record<AutoId, boolean>;
@@ -218,6 +220,8 @@ export interface OfflineReport {
   wings: number;
   /** reçus pour des missions et des succès */
   miles: number;
+  /** ce qu'une pub peut encore ajouter ; 0 si l'absence est trop courte, ou déjà doublée */
+  double: number;
 }
 
 export type Qty = 1 | 10 | 'max';

@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
+import type { Ads } from '../app/ads.ts';
 import type { Pocket } from '../app/pocket.ts';
 import type { SoundId } from '../audio/types.ts';
 import type { AirportId, ElementId, GameState } from '../sim/types.ts';
@@ -35,11 +36,11 @@ export function setup() {
     $, all, unmount,
     /** ce que contient toute la page */
     page: () => root,
-    mount(o: DemoOptions & { cloud?: DemoCloud; back?: boolean; pocket?: Pocket } = {}) {
+    mount(o: DemoOptions & { cloud?: DemoCloud; back?: boolean; pocket?: Pocket; ads?: Ads } = {}) {
       const store = demoStore({ ...o, state: { tutorialStep: GUIDE_END, ...o.state } });
       const onFocus = vi.fn<(id: ElementId) => void>(), onInsets = vi.fn(), onSound = vi.fn<(id: SoundId) => void>();
       let ui = { select: (_: ElementId) => {}, collect: () => {} };
-      act(() => { ui = mountUI(root, store, { base: './', onFocus, onInsets, onSound, cloud: o.cloud ?? null, pocket: o.pocket ?? null, back: o.back ?? false }); });
+      act(() => { ui = mountUI(root, store, { base: './', onFocus, onInsets, onSound, cloud: o.cloud ?? null, pocket: o.pocket ?? null, ads: o.ads ?? null, back: o.back ?? false }); });
       return {
         store, onFocus, onInsets, ui,
         /** les effets demandés depuis la dernière lecture */

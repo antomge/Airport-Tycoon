@@ -13,5 +13,6 @@ if (!existsSync(path.join(homedir(), '.android/avd', `${NAME}.avd`))) {
   const { status } = spawnSync(`"${tool}" create avd -n ${NAME} -k "${IMAGE}" -d pixel_9`, { shell: true, input: 'no\n', stdio: ['pipe', 'inherit', 'inherit'], env });
   if (status !== 0) process.exit(1);
 }
-const hidden = process.argv.includes('--cache') ? ['-no-window', '-no-audio'] : [];
+// pour les contrôles, toujours un démarrage complet : l'état gardé à l'extinction peut être celui d'un téléphone bloqué
+const hidden = process.argv.includes('--cache') ? ['-no-window', '-no-audio', '-no-snapshot'] : [];
 spawn(path.join(SDK, 'emulator/emulator'), ['-avd', NAME, '-no-boot-anim', '-gpu', 'host', '-no-metrics', ...hidden], { stdio: 'inherit', env }).on('exit', (code) => process.exit(code ?? 0));

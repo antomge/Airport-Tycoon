@@ -59,7 +59,7 @@ test('au-delà de 8 h, le gain est plafonné', () => {
 test('horloge reculée : rien gagné, rien perdu', () => {
   const r = offline(s, s.lastSeen - 1e9);
   expect(r.state).toEqual({ ...s, lastSeen: s.lastSeen - 1e9 });
-  expect(r.report).toEqual({ awaySec: 0, countedSec: 0, cash: 0, pax: 0, flights: 0, capped: false, bought: 0, moves: 0, wings: 0, miles: 0 });
+  expect(r.report).toEqual({ awaySec: 0, countedSec: 0, cash: 0, pax: 0, flights: 0, capped: false, bought: 0, moves: 0, wings: 0, miles: 0, double: 0 });
 });
 
 test('horloge ou date illisible : la partie reste intacte', () => {

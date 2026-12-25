@@ -158,3 +158,16 @@ test('compte : réseau coupé, le jeu s’ouvre et se joue ; supprimer son compt
   await page.keyboard.press('Escape');
   await expect(row(page, 'checkin')).toContainText(/Niv\.\s13/);
 });
+
+test('compte : un retour de connexion venu d’une autre adresse ne déconnecte pas, et ne touche pas à la partie', async ({ page }) => {
+  const world = online();
+  await world.plug(page.context());
+  await saved(page, 'regional', 12, 1e12, 1e12, { wings: 34, playedSec: 43_000 });
+  await open(page);
+  await signIn(page);
+  await page.goto('/?code=demande-ailleurs');
+  await expect(row(page, 'checkin')).toContainText(/Niv\.\s12/);
+  await account(page);
+  await expect(dialog(page)).toContainText('Partie protégée');
+  await expect(dialog(page)).toContainText('an•••@example.com');
+});

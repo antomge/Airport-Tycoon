@@ -299,7 +299,7 @@ describe('jeu terminé', () => {
   });
 
   test('terminée pendant l’absence : le bilan d’abord, puis la fête, une seule fois', () => {
-    const { store } = mount({ today: TODAY, state: { ...OPEN, ...ALMOST, stars: { ...ALMOST.stars!, flights: 3 } }, offline: { awaySec: 9000, countedSec: 9000, cash: 1e6, pax: 10, flights: 1, capped: false, bought: 0, moves: 0, wings: 0, miles: 60 } });
+    const { store } = mount({ today: TODAY, state: { ...OPEN, ...ALMOST, stars: { ...ALMOST.stars!, flights: 3 } }, offline: { awaySec: 9000, countedSec: 9000, cash: 1e6, pax: 10, flights: 1, capped: false, bought: 0, moves: 0, wings: 0, miles: 60, double: 0 } });
     wait(3000);
     expect(dialog()!.textContent).toContain(t('fr', 'offline.title'));
     click($('.actions .btn'));

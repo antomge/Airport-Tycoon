@@ -47,6 +47,11 @@ export interface Store {
   claimDaily(): number | null;
   /** `cash` : argent reçu tout de suite */
   useBoost(id: BoostId): { cash: number } | null;
+  /** une pub commence, ou se termine : ce temps n'est pas une absence */
+  hold(on: boolean): void;
+  /** les bonus d'une pub regardée : les revenus ×2, et l'absence affichée, dont il rend l'argent ajouté */
+  adBoost(): boolean;
+  adDouble(): number | null;
   /** achète et porte */
   buyDecor(id: DecorId): boolean;
   wear(id: DecorId): boolean;

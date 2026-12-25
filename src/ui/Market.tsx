@@ -3,8 +3,9 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { View } from '../app/types.ts';
 import type { Lang } from '../content/i18n.ts';
 import { BOOST_FACTOR, BOOST_MAX_SEC, BOOSTS, DECORS } from '../content/market.ts';
-import { canBoost, eventCash, owns, timedBoost } from '../sim/index.ts';
+import { adsLeft, canBoost, eventCash, owns, timedBoost } from '../sim/index.ts';
 import type { BoostId, DecorDef, DecorId } from '../sim/types.ts';
+import { AdButton, useAd, type AdTurn } from './Ad.tsx';
 import type { Env } from './env.ts';
 import { useEnv, useShown } from './env.ts';
 import { count, duration, money } from './format.ts';
@@ -76,8 +77,9 @@ function offerOf({ state, flow }: View, id: BoostId, lang: Lang, tr: Env['tr']) 
 }
 
 function BoostCard({ id, onVip }: { id: BoostId; onVip(): void }) {
-  const { store, lang, tr, trn, say, sound } = useEnv(), party = useParty(), { miles, sec } = BOOSTS[id];
+  const { store, ads, lang, tr, trn, say, sound } = useEnv(), party = useParty(), { miles, sec } = BOOSTS[id];
   const shown = useShown(store, (v) => ({ ...offerOf(v, id, lang, tr), can: canBoost(v.state, id), missing: Math.max(0, Math.ceil(miles - v.state.miles)) }))!;
+  const ad = useAd('boost', () => party.start(tr('boost.double.done'), 0));
   const name = tr(`boost.${id}`, { n: BOOST_FACTOR, time: duration(sec, lang) }), leave = useRef(0);
   useEffect(() => () => window.clearTimeout(leave.current), []);
 
@@ -93,12 +95,30 @@ function BoostCard({ id, onVip }: { id: BoostId; onVip(): void }) {
     return true;
   };
   const why = () => { const v = store.get(), o = offerOf(v, id, lang, tr); return o.full ? o.note : trn('market.missing', Math.ceil(miles - v.state.miles)); };
+  const price = <PriceButton id={id} miles={miles} can={shown.can} missing={shown.missing} label={name} buy={buy} why={why} />;
   return (
-    <Item id={`boost-${id}`} icon={`boost-${id}`} party={party} side={<PriceButton id={id} miles={miles} can={shown.can} missing={shown.missing} label={name} buy={buy} why={why} />}>
+    <Item id={`boost-${id}`} icon={`boost-${id}`} party={party} side={id === 'double' && ads ? <><DoubleAd turn={ad} name={name} full={shown.full} why={why} />{price}</> : price}>
       <b class="name">{name}</b>
       <span class="about">{shown.note}</span>
+      {id === 'double' && ads && <AdsToday turn={ad} />}
       {shown.missing > 0 && !shown.full && <Wait>{trn('market.missing', shown.missing)}</Wait>}
     </Item>
+  );
+}
+
+/** Combien de pubs restent aujourd'hui, ou pourquoi la dernière n'a rien donné. */
+function AdsToday({ turn }: { turn: AdTurn }) {
+  const { store, tr, trn } = useEnv(), { left } = useShown(store, (v) => ({ left: adsLeft(v.state, v.today) }))!;
+  return <span class="about">{turn.trouble ? tr(turn.trouble) : left ? trn('ad.today', left) : tr('ad.tomorrow')}</span>;
+}
+function DoubleAd({ turn, name, full, why }: { turn: AdTurn; name: string; full: boolean; why(): string }) {
+  const { store, tr, say, sound } = useEnv(), { left } = useShown(store, (v) => ({ left: adsLeft(v.state, v.today) }))!;
+  if (!left) return null;
+  return (
+    <>
+      <AdButton id="boost" turn={turn} label={name} off={full} onOff={() => { sound('no'); say(why()); }}><b>{tr('ad.button')}</b></AdButton>
+      <span class="ad-or">{tr('ad.or')}</span>
+    </>
   );
 }
 

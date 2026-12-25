@@ -11,6 +11,11 @@ export const BOOSTS: Record<BoostId, BoostDef> = {
   vip: { id: 'vip', miles: 5, sec: 0 },
 };
 
+/** pubs qui donnent le `double` sans Miles, par jour : de quoi gagner environ un cinquième du temps, pas plus */
+export const AD_BOOSTS_A_DAY = 4;
+/** absence payée à partir de laquelle une pub peut la doubler, en secondes */
+export const AD_AWAY_SEC = 3_600;
+
 /** 0 Mile : porté dès le début. De quoi s'en offrir une tous les deux ou trois jours pendant un mois. */
 export const DECORS: Record<DecorId, DecorDef> = {
   house: { slot: 'livery', id: 'house', miles: 0 },

@@ -56,7 +56,7 @@ function report(): OfflineReport {
   const awaySec = num('away') ?? 11_640, countedSec = Math.min(awaySec, offlineCap(state)), f = computeFlow(state), min = countedSec / 60;
   return {
     awaySec, countedSec, cash: f.income * countedSec, pax: (f.departures + f.arrivals) * min, flights: f.flights * min,
-    capped: awaySec > countedSec, bought: num('bought') ?? 0, moves: num('moves') ?? 0, wings: num('gained') ?? 0, miles: num('reward') ?? 0,
+    capped: awaySec > countedSec, bought: num('bought') ?? 0, moves: num('moves') ?? 0, wings: num('gained') ?? 0, miles: num('reward') ?? 0, double: 0,
   };
 }
 

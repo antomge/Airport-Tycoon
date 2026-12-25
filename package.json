@@ -15,7 +15,8 @@
     "windows:check": "node electron/check.ts",
     "android": "npm run build && node phone/android.ts",
     "android:phone": "node phone/start.ts",
-    "android:check": "node phone/check.ts"
+    "android:check": "node phone/check.ts",
+    "android:ads": "node phone/ads.ts"
   },
   "devDependencies": {
     "@capacitor/android": "9.2.1",

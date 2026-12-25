@@ -164,7 +164,7 @@ Ces durées valent **sans rien payer et sans regarder de pub**. Un joueur automa
 
 **Mobile**
 
-- Pubs choisies : doubler les gains hors ligne, revenus ×2 pendant 2 heures (cumulable jusqu'à 8 heures), faire venir un avion VIP.
+- Pubs choisies, dans l'application et sur le jeu en ligne : doubler les gains hors ligne, revenus ×2 pendant 2 heures (cumulable jusqu'à 8 heures, 4 par jour). L'avion VIP contre une pub a été abandonné : il ne faisait gagner aucun jour. [Plan](../plans/2026-12-24-etape-4-lot-4-pubs.md).
 - Achats : packs de Miles et un pack « Soutien » unique, qui donne les récompenses de pub sans regarder de pub.
 - Jamais de pub imposée, de bannière ni de coffre aléatoire payant.
 

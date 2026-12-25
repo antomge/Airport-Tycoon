@@ -3,6 +3,7 @@ import { App } from '@capacitor/app';
 import { registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
+import type { End, Screen } from '../app/ads.ts';
 import type { Hands } from '../app/pocket.ts';
 import type { KeyValue } from './types.ts';
 
@@ -14,6 +15,10 @@ const Opening = registerPlugin<{ done(): Promise<void> }>('Opening');
 
 /** voir HapticPlugin.java, à côté */
 const Haptic = registerPlugin<{ play(o: { force: string }): Promise<void> }>('Haptic');
+
+/** voir AdsPlugin.java, à côté */
+const Ads = registerPlugin<{ ready(): Promise<{ why: string | null }>; show(): Promise<{ end: End }>; choices(): Promise<{ shown: boolean }> }>('Ads');
+export const ads: Screen = { ready: async () => (await Ads.ready()).why, show: async () => (await Ads.show()).end, choices: async () => (await Ads.choices()).shown };
 
 /** un seul message, toujours le même numéro : le suivant remplace le précédent */
 const MESSAGE = { id: 1 }, CHANNEL = 'caisse';

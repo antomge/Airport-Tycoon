@@ -8,7 +8,7 @@ vi.mock('@capacitor/preferences', () => ({ Preferences: {
   set: async ({ key, value }: { key: string; value: string }) => { app.data.set(key, value); },
   remove: async ({ key }: { key: string }) => { app.data.delete(key); },
 } }));
-vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({ play: async (o: unknown) => { app.felt.push(o); }, done: async () => { app.opened++; }, signIn: async (o: unknown) => { app.asked.push(o); return app.reply; } }) }));
+vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({ ready: async () => ({ why: 'réseau' }), show: async () => ({ end: 'left' }), choices: async () => ({ shown: true }), play: async (o: unknown) => { app.felt.push(o); }, done: async () => { app.opened++; }, signIn: async (o: unknown) => { app.asked.push(o); return app.reply; } }) }));
 vi.mock('@capacitor/local-notifications', () => ({ LocalNotifications: {
   createChannel: async (o: { id: string; name: string }) => { app.calls.push(['sujet', o.id, o.name]); },
   schedule: async (o: { notifications: object[] }) => { app.calls.push(['prévoir', ...o.notifications]); },
@@ -16,7 +16,7 @@ vi.mock('@capacitor/local-notifications', () => ({ LocalNotifications: {
   removeAllDeliveredNotifications: async () => { app.calls.push(['effacer']); },
   checkPermissions: async () => ({ display: app.display }), requestPermissions: async () => ({ display: app.display }),
 } }));
-const { google, hands, onBack, opened, storage } = await import('./phone.ts');
+const { ads, google, hands, onBack, opened, storage } = await import('./phone.ts');
 const { webPlatform } = await import('./web.ts');
 
 beforeEach(() => { document.body.innerHTML = ''; app.data.clear(); app.minimized = 0; app.asked = []; });
@@ -62,6 +62,12 @@ test('un seul message à la fois, à l’heure dite, et retiré au retour', asyn
   expect([await hands.allowed(), await hands.ask()]).toEqual([true, true]);
   hands.buzz('strong');
   expect(app.felt).toEqual([{ force: 'strong' }]);
+});
+
+test('les pubs : ce que répond le téléphone arrive tel quel', async () => {
+  expect(await ads.ready()).toBe('réseau');
+  expect(await ads.show()).toBe('left');
+  expect(await ads.choices()).toBe(true);
 });
 
 test('l’icône d’ouverture s’efface une fois l’image à l’écran, pas avant', async () => {

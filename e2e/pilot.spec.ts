@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { V3 } from '../src/app/fake.ts';
 import { AIRPORTS } from '../src/content/airports.ts';
-import { PERKS } from '../src/content/envol.ts';
+import { AUTO_SEC, PERKS } from '../src/content/envol.ts';
 import type { AutoId, GameState } from '../src/sim/types.ts';
 import { buyButton, colors, expect, noErrors, open, row, saved, stored, test } from './kit.ts';
 
@@ -32,7 +32,10 @@ test('pilote : s’allume depuis l’onglet Envol, achète tout seul, et reste a
 });
 
 test('pilote : déménage tout seul, la carte et les menus suivent, sans fenêtre à fermer', async ({ page }) => {
-  await saved(page, 'aerodrome', 26, 400_000, 260_000, { wings: WINGS, auto: auto('move') });
+  // Le pilote agit à heures fixes. On ouvre juste après un battement : s'il déménageait pendant l'ouverture, il n'y aurait pas d'annonce.
+  const beat = AUTO_SEC * 1000, time = Math.ceil(Date.now() / beat) * beat + 50;
+  await page.clock.install({ time });
+  await saved(page, 'aerodrome', 26, 400_000, 260_000, { wings: WINGS, auto: auto('move'), lastSeen: time });
   await open(page);
   // l'annonce ne reste que quelques secondes : on la guette pendant que les fiches changent
   await Promise.all([

@@ -1,5 +1,6 @@
 import { createContext } from 'preact';
 import { useContext, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
+import type { Ads } from '../app/ads.ts';
 import type { Habits, Pocket } from '../app/pocket.ts';
 import type { Store, View } from '../app/types.ts';
 import type { Cloud, CloudView } from '../cloud/sync.ts';
@@ -23,6 +24,8 @@ export interface Env {
   icon(name: string): string;
   /** ce que le jeu fait en plus dans l'application pour téléphone ; null ailleurs */
   pocket: Pocket | null;
+  /** les pubs choisies ; null là où il n'y en a pas */
+  ads: Ads | null;
   /** joue l'effet qui répond à un geste */
   sound(id: SoundId): void;
   /** annonce au lecteur d'écran */
