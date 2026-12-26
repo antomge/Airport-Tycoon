@@ -6,7 +6,7 @@ import { EVENTS, HELP_SHARE, RUSH_BOOST } from '../content/events.ts';
 import { t } from '../content/i18n.ts';
 import { BOOST_FACTOR } from '../content/market.ts';
 import { TEAM } from '../content/team.ts';
-import { collect, computeFlow, costOf, createState, eventCash, gainOf, play, teamCost, teamGain } from '../sim/index.ts';
+import { collect, computeFlow, costOf, countFor, createState, eventCash, gainOf, play, teamCost, teamGain } from '../sim/index.ts';
 import type { ElementId, EventKind, GameState, TeamId } from '../sim/types.ts';
 import type { DemoStore } from './demoStore.ts';
 import { brief, rate } from './format.ts';
@@ -198,6 +198,35 @@ describe('fiches', () => {
     click(buyButton('checkin'));
     click(buyButton('gate'));
     expect(text).toBe(`${rate(store.get().flow.income - before, 'fr', true)} à 2`);
+  });
+
+  test('« Max » vide la caisse, même sur un service qui en attend un autre, et annonce avant ce qu’il rapporte', () => {
+    // les Bagages ont de l'avance : au-delà de quelques niveaux, plus rien à gagner
+    const { store } = mount({ state: { cash: 50_000, levels: TIED } }), before = store.get(), n = countFor(before.state, 'baggage', 'max');
+    click(all('.sheet-head .qty button')[2]!);
+    expect(n).toBeGreaterThan(10);
+    expect(buyButton('baggage').textContent).toContain(`×${n}`);
+    const text = gainText('baggage');
+    click(buyButton('baggage'));
+    const { state, flow } = store.get();
+    expect(state.levels.baggage).toBe(25 + n);
+    expect(state.cash).toBeLessThan(costOf(state, 'baggage', 1));
+    expect(text).toContain(rate(flow.income - before.flow.income, 'fr', true));
+  });
+
+  test('à égalité, en « Max » : le gain annoncé est celui des deux boutons, au prix affiché', () => {
+    const { store } = mount({ state: { cash: 50_000, levels: TIED } }), { state, flow } = store.get();
+    click(all('.sheet-head .qty button')[2]!);
+    const both = { ...state.levels };
+    for (const id of ['checkin', 'gate'] as const) both[id]! += countFor(state, id, 'max');
+    expect(gainText('checkin')).toBe(`${rate(computeFlow({ ...state, levels: both }).income - flow.income, 'fr', true)} à 2`);
+    expect(gainText('gate')).toBe(gainText('checkin'));
+    // le bouton n'a plus la place de dire combien de niveaux il achète : la fiche le dit
+    const meta = (id: ElementId) => $(`[data-row=${id}] .meta`).textContent;
+    expect(meta('checkin')).toMatch(new RegExp(`^Niv\\.\\s15\\s→\\s${both.checkin}$`));
+    expect(meta('baggage')).toMatch(/^Niv\.\s25 · /);
+    click(all('.sheet-head .qty button')[0]!);
+    expect(meta('checkin')).toMatch(/^Niv\.\s15 · /);
   });
 
   test('à égalité, en anglais', () => {

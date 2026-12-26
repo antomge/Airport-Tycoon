@@ -150,6 +150,7 @@ const fr = {
   'qty.max': 'Max',
 
   'row.level': 'Niv. {level}',
+  'row.levelTo': 'Niv. {level} → {to}',
   'row.perMin': '{n}/min',
   'row.slow': 'Goulot',
   'row.who': 'pass.',
@@ -767,6 +768,7 @@ const en: Record<Key, string> = {
   'qty.max': 'Max',
 
   'row.level': 'Lv. {level}',
+  'row.levelTo': 'Lv. {level} → {to}',
   'row.perMin': '{n}/min',
   'row.slow': 'Bottleneck',
   'row.who': 'pass.',

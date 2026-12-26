@@ -170,17 +170,14 @@ test('les petites actions rapportent entre +25 % et +50 % à qui les fait toutes
   }
 });
 
-test('à l’arrivée au régional, « Max » sur la Sûreté n’achète que ce qui rapporte', () => {
-  // L'Enregistrement limite juste après : le retour du joueur, 16 niveaux et 95 702 $ pour le gain d'un seul.
-  const s = arrivalAt('regional');
-  let most = 1;
-  while (costOf(s, 'security', most + 1) <= s.cash) most++;
+test('à l’arrivée au régional, « Max » sur la Sûreté dépense tout, et son gain annoncé reste le vrai', () => {
+  // L'Enregistrement limite juste après : 16 niveaux pour le gain d'un seul. Le joueur l'a voulu ainsi (26/12/2026) : « juste le max possible avec l'argent que j'ai ».
+  const s = arrivalAt('regional'), most = countFor(s, 'security', 'max');
   expect(computeFlow(s).bottleneck).toBe('security');
   expect(most).toBeGreaterThan(10);
-  expect(countFor(s, 'security', 'max')).toBe(1);
-  expect(gainOf(s, 'security', 1)).toBe(gainOf(s, 'security', most));
-  expect(gainOf(s, 'security', 1)).toBeGreaterThan(0);
-  expect(countFor(s, 'security', 10)).toBe(10);
+  expect(costOf(s, 'security', most)).toBeLessThanOrEqual(s.cash);
+  expect(costOf(s, 'security', most + 1)).toBeGreaterThan(s.cash);
+  expect(gainOf(s, 'security', most)).toBe(gainOf(s, 'security', 1));
 });
 
 test('les montants restent très loin des limites des nombres, même des mois après l’objectif', () => {
