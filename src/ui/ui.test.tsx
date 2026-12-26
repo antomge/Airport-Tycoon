@@ -2,11 +2,11 @@
 import { act } from 'preact/test-utils';
 import { describe, expect, test, vi } from 'vitest';
 import { AIRPORTS } from '../content/airports.ts';
-import { EVENTS, RUSH_BOOST } from '../content/events.ts';
+import { EVENTS, HELP_SHARE, RUSH_BOOST } from '../content/events.ts';
 import { t } from '../content/i18n.ts';
 import { BOOST_FACTOR } from '../content/market.ts';
 import { TEAM } from '../content/team.ts';
-import { computeFlow, costOf, createState, eventCash, gainOf, teamCost, teamGain } from '../sim/index.ts';
+import { collect, computeFlow, costOf, createState, eventCash, gainOf, play, teamCost, teamGain } from '../sim/index.ts';
 import type { ElementId, EventKind, GameState, TeamId } from '../sim/types.ts';
 import type { DemoStore } from './demoStore.ts';
 import { brief, rate } from './format.ts';
@@ -570,8 +570,9 @@ describe('équipe', () => {
       const row = $(`[data-row=${id}]`), { state } = store.get();
       expect(row.querySelector('.buy')!.textContent).toMatch(/Recruter.*\$/);
       expect(row.querySelector('.gain')!.textContent).toBe(rate(teamGain(state, id), 'fr'));
-      // ce qu'il fait à la place du joueur se lit sans déplier la fiche
-      expect(row.querySelector('.about')!.textContent).toContain('à ta place');
+      // ce qu'il rattrape se lit sans déplier la fiche, avec la vraie part : il ne fait pas tout à la place du joueur
+      expect(row.querySelector('.about')!.textContent).toMatch(new RegExp(`raté.*${HELP_SHARE * 100}\\s%`));
+      expect(row.querySelector('.more')!.textContent).toMatch(/toi-même, tu touches 100\s%/);
       // le repère des nouveautés reste réservé à ce qui ne l'est pas encore
       expect(teamCost(state, id)).toBeLessThan(state.cash);
     }
@@ -697,6 +698,25 @@ describe('petites actions', () => {
     expect(news()).toBe(said);
     wait(1000);
     expect(page().querySelector('.act')).toBeNull();
+  });
+
+  const staffed = (kind: EventKind, left: number): Partial<GameState> => ({ airport: 'regional', levels: levels('regional', 5), team: { services: 1, shops: 1, runway: 1 }, event: event(kind, left) });
+  test.each(['bag', 'rush', 'vip'] as const)('%s laissé passer : son responsable le dit, avec ce qu’il a rattrapé', (kind) => {
+    const { store } = mount({ state: staffed(kind, 0.5) }), before = store.get().state;
+    patch(store, play(before, 1));
+    const gift = kind === 'rush' ? `${Math.round(EVENTS.rush.rush * HELP_SHARE)}` : `+${brief(eventCash(before, kind) * HELP_SHARE, 'fr')}`;
+    for (const text of [won()!.textContent, news()]) {
+      expect(text).toContain(t('fr', `event.help.${kind}`));
+      expect(text).toContain(gift);
+    }
+    wait(5000);
+    expect(page().querySelector('.act')).toBeNull();
+  });
+
+  test('faite par le pilote : le responsable n’y est pour rien', () => {
+    const { store } = mount({ state: staffed('bag', 0.5) }), before = store.get().state;
+    patch(store, collect(before)!.state);
+    expect(won()).toBeNull();
   });
 
   test('aucun bouton pendant une fenêtre ; il revient après', () => {

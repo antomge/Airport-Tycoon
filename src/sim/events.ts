@@ -2,7 +2,7 @@ import { EVENT_GAP, EVENTS, HELP_SHARE } from '../content/events.ts';
 import { TEAM } from '../content/team.ts';
 import { computeFlow } from './economy.ts';
 import { tick } from './progress.ts';
-import type { EventKind, GameState } from './types.ts';
+import type { EventKind, GameState, TeamId } from './types.ts';
 
 const MODULO = 2_147_483_647;
 /** La graine vit dans la partie : même partie, mêmes actions. */
@@ -30,6 +30,21 @@ function reward(s: GameState, kind: EventKind, share: number): GameState {
   return { ...s, event: null, cash: s.cash + cash, earnedHere: s.earnedHere + cash, earnedTotal: s.earnedTotal + cash, earnedRun: s.earnedRun + cash, rush: s.rush + EVENTS[kind].rush * share };
 }
 
+/** Le responsable recruté qui rattrape cette action quand personne ne la fait. */
+const helperOf = (s: GameState, kind: EventKind): TeamId | null => Object.values(TEAM).find((t) => t.helps === kind && s.team[t.id] > 0)?.id ?? null;
+
+/**
+ * Ce qu'un responsable a rattrapé entre deux instants d'une même partie. Le temps de l'action doit être passé sans que personne la fasse :
+ * un déménagement l'emporte aussi, mais ne rapporte rien.
+ */
+export function helped(before: GameState, after: GameState): { kind: EventKind; cash: number } | null {
+  const { event } = before;
+  // aux arrondis près : l'horloge d'une vieille partie est un grand nombre
+  if (!event || after.playedSec - before.playedSec < event.left - 1e-6) return null;
+  const { kind } = event;
+  return helperOf(before, kind) && after.stats[kind] === before.stats[kind] ? { kind, cash: eventCash(before, kind) * HELP_SHARE } : null;
+}
+
 /** Le joueur fait l'action en cours. Null s'il n'y en a pas. */
 export function collect(s: GameState): { state: GameState; kind: EventKind; cash: number } | null {
   if (!s.event) return null;
@@ -52,8 +67,8 @@ export function play(s: GameState, dtSec: number): GameState {
     // Manquer une action ne coûte rien ; le responsable concerné en récupère une partie.
     if (!s.event) s = appear(s);
     else {
-      const { kind } = s.event, helper = Object.values(TEAM).find((t) => t.helps === kind);
-      s = helper && s.team[helper.id] > 0 ? reward(s, kind, HELP_SHARE) : { ...s, event: null };
+      const { kind } = s.event;
+      s = helperOf(s, kind) ? reward(s, kind, HELP_SHARE) : { ...s, event: null };
     }
   }
 }
