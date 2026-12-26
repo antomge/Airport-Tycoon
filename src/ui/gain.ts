@@ -30,9 +30,9 @@ function search(state: GameState, flow: Flow): ElementId[] {
   return best;
 }
 
-/** Dollars par seconde gagnés en plus une fois toutes ces étapes améliorées. « Max » n'en prend qu'un de chaque : seule, une étape à égalité ne va pas plus loin. */
+/** Dollars par seconde gagnés en plus une fois toutes ces étapes améliorées, chacune de la quantité choisie. */
 export function gainTogether(state: GameState, steps: readonly ElementId[], qty: Qty): number {
   const levels = { ...state.levels };
-  for (const id of steps) levels[id] = (levels[id] ?? 0) + (qty === 'max' ? 1 : countFor(state, id, qty));
+  for (const id of steps) levels[id] = (levels[id] ?? 0) + countFor(state, id, qty);
   return computeFlow({ ...state, levels }).income - computeFlow(state).income;
 }

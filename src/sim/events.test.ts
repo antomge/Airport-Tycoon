@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { EVENT_GAP, EVENTS, FIRST_EVENT, HELP_SHARE, RUSH_BOOST } from '../content/events.ts';
-import { collect, computeFlow, createState, eventCash, move, offline, play, tick } from './index.ts';
+import { collect, computeFlow, createState, eventCash, helped, move, offline, play, tick } from './index.ts';
 import type { EventKind, GameState } from './index.ts';
 import { testState, useRoundNumbers } from './fixture.ts';
 
@@ -61,6 +61,28 @@ describe('le temps qui passe', () => {
       expect(after.event).toBeNull();
       expect(after.cash).toBeCloseTo(100 + income * (8 + EVENTS[kind].worth * share), 9);
       expect(after.rush).toBeCloseTo(EVENTS[kind].rush * share, 9);
+    }
+  });
+
+  test('ce que le responsable vient de rattraper se retrouve en comparant deux instants', () => {
+    for (const kind of KINDS) {
+      const s = during(kind, 8, { airport: 'regional', team: { ...nobody, [helper[kind]]: 1 } }), got = { kind, cash: eventCash(s, kind) * HELP_SHARE };
+      expect(helped(s, play(s, 8))).toEqual(got);
+      expect(helped(s, inSteps(s, 8.5, 0.1))).toEqual(got);
+      // la partie a déjà tourné longtemps : les arrondis ne cachent rien
+      const old = { ...s, playedSec: 1e7 + 0.1 };
+      expect(helped(old, play(old, 8))).toEqual(got);
+    }
+  });
+
+  test('rien de rattrapé : personne pour le faire, action encore là, faite à temps, ou perdue dans un déménagement', () => {
+    for (const kind of KINDS) {
+      const s = during(kind, 8, { airport: 'regional', team: everyone }), alone = { ...s, team: { ...everyone, [helper[kind]]: 0 } };
+      expect(helped(alone, play(alone, 8))).toBeNull();
+      expect(helped(s, play(s, 7))).toBeNull();
+      expect(helped(s, play(collect(s)!.state, 20))).toBeNull();
+      expect(helped(s, { ...s, event: null })).toBeNull();
+      expect(helped({ ...s, event: null }, play(s, 20))).toBeNull();
     }
   });
 

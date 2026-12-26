@@ -230,6 +230,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .row[data-slow] .buy { padding: .5rem .25rem .375rem; }
 .buy b { display: block; font-size: .9375rem; line-height: 1.2; font-weight: 800; }
 .buy small { display: block; font-size: .75rem; line-height: 1.25; font-weight: 600; }
+/* mille niveaux d'un coup et un très long gain : plus serré partout, pas seulement sur petit écran */
+.buy .packed { font-size: .6875rem; letter-spacing: -.03em; }
 .buy em { font-weight: 800; }
 /* achat possible mais sans gain immédiat */
 .buy[data-idle], .fly[data-idle] { --face: #ffefc2; --side: #e2cd97; }

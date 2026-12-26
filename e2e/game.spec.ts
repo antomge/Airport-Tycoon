@@ -215,6 +215,16 @@ test('petite action : un double toucher donne la récompense une fois, et ne tra
   await expect(page.locator('.act')).toHaveCount(0, { timeout: 4000 });
 });
 
+test('petite action laissée passer : le responsable la rattrape et le dit', async ({ page }) => {
+  await saved(page, 'national', 20, 0, 1000, { event: { kind: 'bag', left: 3 }, team: { services: 2, shops: 0, runway: 0 } });
+  await open(page);
+  const act = page.locator('.act[data-action="bag"]'), full = dollars(await act.locator('b').textContent());
+  const won = page.locator('.act.won');
+  await expect(won).toContainText('Ta cheffe');
+  expect(dollars(await won.locator('b').textContent()) / full).toBeCloseTo(.3, 1);
+  await expect(page.locator('.act')).toHaveCount(0, { timeout: 6000 });
+});
+
 test('petite action : se touche aussi sur la carte', async ({ page }) => {
   // le car reste bien plus longtemps que dans le jeu : chercher prend du temps sur une machine lente
   await saved(page, 'aerodrome', 26, 500, 1000, { event: { kind: 'rush', left: 100 } });

@@ -9,7 +9,7 @@ export type Lang = 'fr' | 'en';
 
 /** Textes que les règles du jeu rendent obligatoires : un nouvel élément sans nom ne compile pas. */
 type Needed = `name.${ElementId}` | `about.${ElementId}` | `airport.${AirportId}` | `the.${AirportId}` | `${'move' | 'moved'}.${Arrival}`
-  | `${'team' | 'team.help'}.${TeamId}` | `${'event' | 'event.done'}.${EventKind}`
+  | `${'team' | 'team.help'}.${TeamId}` | `${'event' | 'event.done' | 'event.help'}.${EventKind}`
   | `${'award' | 'award.do'}.${AwardId}` | `mission.${MissionKind}` | `perk.${PerkKind}` | `${'auto' | 'auto.do'}.${AutoId}` | `boost.${BoostId}` | `decor.${DecorId}`;
 /** On arrive partout en déménageant, sauf à l'aérodrome. */
 type Arrival = Exclude<AirportId, 'aerodrome'>;
@@ -150,6 +150,7 @@ const fr = {
   'qty.max': 'Max',
 
   'row.level': 'Niv. {level}',
+  'row.levelTo': 'Niv. {level} → {to}',
   'row.perMin': '{n}/min',
   'row.slow': 'Goulot',
   'row.who': 'pass.',
@@ -194,10 +195,10 @@ const fr = {
   'team.shops': 'Chef des boutiques',
   'team.runway': 'Cheffe de piste',
   'team.effect': '{what} +{n} %',
-  'team.help.services': 'Décoince les valises à ta place.',
-  'team.help.shops': 'Guide les touristes à ta place.',
-  'team.help.runway': 'Accueille les VIP à ta place.',
-  'team.share': "Si tu laisses passer cette petite action, une partie de la récompense te revient quand même.",
+  'team.help.services': 'Valise ratée : {n} % récupérés.',
+  'team.help.shops': 'Touristes ratés : {n} % récupérés.',
+  'team.help.runway': 'VIP raté : {n} % récupérés.',
+  'team.share': 'Si tu fais cette petite action toi-même, tu touches 100 % du bonus.',
   'team.next': 'Au niveau {level} : {effect}.',
   'team.fullPlanes': "Ça ne rapporte rien pour l'instant : tes avions sont pleins, commence par eux.",
   'team.noShop': "Ça ne rapporte rien pour l'instant : ouvre d'abord une boutique.",
@@ -262,6 +263,9 @@ const fr = {
   'event.done.vip': 'Un VIP conquis !',
   'event.done.rush': 'Les touristes sont là !',
   'event.done.bag': 'Valise décoincée !',
+  'event.help.vip': 'Ta cheffe a accueilli le VIP',
+  'event.help.rush': 'Ton chef a guidé les touristes',
+  'event.help.bag': 'Ta cheffe a décoincé la valise',
 
   'award.pax': 'Bon voyage',
   'award.flights': 'Ciel chargé',
@@ -764,6 +768,7 @@ const en: Record<Key, string> = {
   'qty.max': 'Max',
 
   'row.level': 'Lv. {level}',
+  'row.levelTo': 'Lv. {level} → {to}',
   'row.perMin': '{n}/min',
   'row.slow': 'Bottleneck',
   'row.who': 'pass.',
@@ -808,10 +813,10 @@ const en: Record<Key, string> = {
   'team.shops': 'Shop manager',
   'team.runway': 'Runway manager',
   'team.effect': '{what} +{n}%',
-  'team.help.services': 'Frees stuck suitcases for you.',
-  'team.help.shops': 'Guides the tourists for you.',
-  'team.help.runway': 'Greets the VIPs for you.',
-  'team.share': 'If you let this bonus go by, you still get part of the reward.',
+  'team.help.services': 'Missed suitcase: you keep {n}%.',
+  'team.help.shops': 'Missed tourists: you keep {n}%.',
+  'team.help.runway': 'Missed VIP: you keep {n}%.',
+  'team.share': 'If you handle this bonus yourself, you get 100% of it.',
   'team.next': 'At level {level}: {effect}.',
   'team.fullPlanes': "This won't earn more for now: your planes are full, so start with them.",
   'team.noShop': "This won't earn more for now: open a shop first.",
@@ -876,6 +881,9 @@ const en: Record<Key, string> = {
   'event.done.vip': 'One happy VIP!',
   'event.done.rush': 'The tourists are here!',
   'event.done.bag': 'Suitcase freed!',
+  'event.help.vip': 'Your manager greeted the VIP',
+  'event.help.rush': 'Your manager guided the tourists',
+  'event.help.bag': 'Your manager freed the suitcase',
 
   'award.pax': 'Bon voyage',
   'award.flights': 'Busy skies',

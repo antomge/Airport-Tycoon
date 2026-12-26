@@ -48,6 +48,8 @@ function shownOf({ state, flow, alert, qty }: View, { id, family }: ElementDef, 
   const held = service && (by || gain < NOTHING) ? blockersOf(state, flow, id) : null, first = held?.steps[0] ?? null;
   return {
     ...offerOf({ level, n, cost: costOf(state, id, n), gain, by, idle }, state.cash, lang, tended), slow: alert === id && !tended,
+    /** « Max » à égalité : le bouton n'a plus la place de dire combien de niveaux il achète, la fiche dit où il mène ; sinon 0 */
+    to: qty === 'max' && by && n > 1 ? level + n : 0,
     /** pourquoi l'achat ne rapporte rien : ce qu'il faut améliorer d'abord */
     first, planes: first !== null && elementOf(state, first).family === 'plane',
     /** étapes à égalité avec celle-ci, à améliorer avec elle ; 0 : elle n'a qu'à attendre */
@@ -78,7 +80,7 @@ export function Row({ def, open, tended, lit, onPick, onBought }: RowProps) {
   const party = useParty();
   if (!shown) return null;
 
-  const { level, slow } = shown, next = nextMilestone(level), name = nameOf(id);
+  const { level, slow, to } = shown, next = nextMilestone(level), name = nameOf(id);
   // « pass./min » quand il y a la place ; les grands nombres se contentent de « /min »
   const { does } = shown, long = does.length + String(level).length;
   const buy = () => {
@@ -112,8 +114,10 @@ export function Row({ def, open, tended, lit, onPick, onBought }: RowProps) {
       ) : (
         <>
           <span class={long > 7 ? 'meta tight' : 'meta'}>
-            <span>{tr('row.level', { level })} · </span>
-            <span>{does}{def.family === 'service' && <>{long <= 7 && <i class="who">{' '}{tr('row.who')}</i>}{tr('row.perMin', { n: '' })}</>}</span>
+            {to ? <span>{tr('row.levelTo', { level, to })}</span> : <>
+              <span>{tr('row.level', { level })} · </span>
+              <span>{does}{def.family === 'service' && <>{long <= 7 && <i class="who">{' '}{tr('row.who')}</i>}{tr('row.perMin', { n: '' })}</>}</span>
+            </>}
             {slow && <span class="sr">, {tr('row.slow')}</span>}
           </span>
           {/* sans gain, le prochain palier attendra : sa place sert à dire pourquoi */}
@@ -198,7 +202,7 @@ interface BuyProps {
 }
 export function BuyButton({ id, offer: { level, n, can, cost, gain, shared, idle, part }, verb, label, buy, missing }: BuyProps) {
   const { lang, tr, say, sound } = useEnv();
-  const button = useRef<HTMLButtonElement>(null), fresh = level === 0;
+  const button = useRef<HTMLButtonElement>(null), fresh = level === 0, long = gain.length + String(n).length;
 
   const fire = (held: boolean) => {
     // la main reste posée et l'argent manque : on attend qu'il rentre, sans rien reprocher
@@ -220,7 +224,7 @@ export function BuyButton({ id, offer: { level, n, can, cost, gain, shared, idle
       <span class="sr">{label}{' '}</span>
       <b>{fresh ? verb : cost}</b>{' '}
       {fresh ? <small>{cost}</small> : (
-        <small class={gain.length + String(n).length > 12 ? 'tight' : ''}>{n > 1 && !shared && <><em>×{n}</em>{' '}</>}{gain}</small>
+        <small class={long > 14 ? 'tight packed' : long > 12 ? 'tight' : ''}>{n > 1 && !shared && <><em>×{n}</em>{' '}</>}{gain}</small>
       )}
     </button>
   );
