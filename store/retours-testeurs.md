@@ -9,6 +9,7 @@
 | | |
 |---|---|
 | Test fermé ouvert | 25 décembre 2026, version 0.1.0 (100) |
+| Mises à jour envoyées | 0.1.1 (101) dans la nuit du 25 au 26 décembre 2026 |
 | Inscrits | 5 le premier jour (développeur peut-être compris) |
 | 12 inscrits en même temps depuis le | *à noter le jour où ça arrive : les 14 jours partent de là* |
 | Façon de donner son avis | bouton « Donner mon avis » du jeu, e-mail pocket.tarmac@gmail.com, messages directs au développeur |
