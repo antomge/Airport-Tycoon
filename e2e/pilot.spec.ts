@@ -152,6 +152,8 @@ test('une partie de la troisième version s’ouvre sans rien perdre, pilote ét
 });
 
 test('pilote : quand il économise, le bandeau dit pour quoi, tient dans sa place, et l’achat arrive à l’heure dite', async ({ page }) => {
+  // seize secondes à économiser, puis jusqu'à cinq avant le prochain geste du pilote
+  test.setTimeout(60_000);
   // la partie d'un testeur, à une quinzaine de secondes de pouvoir monter Bagages et Embarquement à 100 ensemble
   await saved(page, 'national', 1, 15.52e15 - 16 * 27.8e12, 2.6e16, {
     wings: 15, boost: 25_440, auto: auto('build'), team: { services: 17, shops: 15, runway: 17 }, nextEvent: 1e4,
