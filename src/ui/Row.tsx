@@ -2,12 +2,12 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { View } from '../app/types.ts';
-import type { Lang } from '../content/i18n.ts';
+import { t, type Lang } from '../content/i18n.ts';
 import { blockersOf, costOf, countFor, elementOf, gainOf, milestone, nextMilestone } from '../sim/index.ts';
 import type { ElementDef } from '../sim/types.ts';
 import { count, price, rate } from './format.ts';
 import { useEnv, useShown } from './env.ts';
-import { NOTHING } from './gain.ts';
+import { NOTHING, gainTogether, nextUp } from './gain.ts';
 import { useHold } from './hold.ts';
 import { Icon } from './parts.tsx';
 import { CALM_MS } from './pilot.ts';
@@ -23,26 +23,31 @@ export interface Offer {
   can: boolean;
   cost: string;
   gain: string;
-  /** l'achat ne rapporte rien pour l'instant */
+  /** le gain est commun à plusieurs services : « ×10 » n'a plus la place, et se lit déjà au-dessus de la liste */
+  shared: boolean;
+  /** possible, mais autre chose est à acheter d'abord : le bouton est pâle */
   idle: boolean;
   /** part du prix déjà en caisse, par pas de 5 % */
   part: number;
 }
-/** `tended` : le pilote dépense l'argent à mesure qu'il rentre. Montrer ce qu'il y a en caisse ferait clignoter chaque bouton. */
-export function offerOf(o: { level: number; n: number; cost: number; gain: number; idle: boolean }, cash: number, lang: Lang, tended: boolean): Offer {
-  const can = cash >= o.cost;
+/** `by` : le gain est celui de ce nombre d'étapes, améliorées ensemble. `tended` : le pilote dépense l'argent à mesure qu'il rentre. Montrer ce qu'il y a en caisse ferait clignoter chaque bouton. */
+export function offerOf(o: { level: number; n: number; cost: number; gain: number; by?: number; idle: boolean }, cash: number, lang: Lang, tended: boolean): Offer {
+  const can = cash >= o.cost, gain = rate(o.gain, lang, o.level > 0);
   return {
-    level: o.level, n: o.n, idle: o.idle, can, cost: price(o.cost, lang), gain: rate(o.gain, lang, o.level > 0),
+    level: o.level, n: o.n, idle: o.idle, can, cost: price(o.cost, lang), gain: o.by ? t(lang, 'buy.together', { gain, n: o.by }) : gain, shared: !!o.by,
     part: can ? 100 : tended ? 0 : Math.floor((cash / o.cost) * 20) * 5,
   };
 }
 
 /** Tout ce que la fiche montre, déjà arrondi : tant que rien de ceci ne change, elle n'est pas redessinée. */
 function shownOf({ state, flow, alert, qty }: View, { id, family }: ElementDef, lang: Lang, tended: boolean) {
-  const level = state.levels[id] ?? 0, n = countFor(state, id, qty), gain = gainOf(state, id, n), idle = family === 'service' && gain < NOTHING;
-  const held = idle ? blockersOf(state, flow, id) : null, first = held?.steps[0] ?? null;
+  const level = state.levels[id] ?? 0, n = countFor(state, id, qty), service = family === 'service';
+  // Parmi les services, la couleur dit la même chose que la phrase du haut : un petit gain ailleurs ne doit pas briller plus que le bon achat.
+  const steps = service ? nextUp({ state, flow }) : [], named = steps.includes(id), by = named && steps.length > 1 ? steps.length : 0;
+  const gain = by ? gainTogether(state, steps, qty) : gainOf(state, id, n), idle = service && !named && alert !== id;
+  const held = service && (by || gain < NOTHING) ? blockersOf(state, flow, id) : null, first = held?.steps[0] ?? null;
   return {
-    ...offerOf({ level, n, cost: costOf(state, id, n), gain, idle }, state.cash, lang, tended), slow: alert === id && !tended,
+    ...offerOf({ level, n, cost: costOf(state, id, n), gain, by, idle }, state.cash, lang, tended), slow: alert === id && !tended,
     /** pourquoi l'achat ne rapporte rien : ce qu'il faut améliorer d'abord */
     first, planes: first !== null && elementOf(state, first).family === 'plane',
     /** étapes à égalité avec celle-ci, à améliorer avec elle ; 0 : elle n'a qu'à attendre */
@@ -127,7 +132,7 @@ export function Row({ def, open, tended, lit, onPick, onBought }: RowProps) {
   );
 }
 
-/** Pourquoi le bouton d'à côté est pâle. */
+/** Ce que ce service attend, ou avec qui il est à égalité. */
 export const Wait = ({ children }: { children: ComponentChildren }) => <span class="wait">{children}</span>;
 
 /** Le petit saut de l'image à chaque achat, et parfois un mot : « Ouvert ! », « ×2 ! ». */
@@ -191,7 +196,7 @@ interface BuyProps {
   /** l'argent qui manque encore */
   missing(): number;
 }
-export function BuyButton({ id, offer: { level, n, can, cost, gain, idle, part }, verb, label, buy, missing }: BuyProps) {
+export function BuyButton({ id, offer: { level, n, can, cost, gain, shared, idle, part }, verb, label, buy, missing }: BuyProps) {
   const { lang, tr, say, sound } = useEnv();
   const button = useRef<HTMLButtonElement>(null), fresh = level === 0;
 
@@ -215,7 +220,7 @@ export function BuyButton({ id, offer: { level, n, can, cost, gain, idle, part }
       <span class="sr">{label}{' '}</span>
       <b>{fresh ? verb : cost}</b>{' '}
       {fresh ? <small>{cost}</small> : (
-        <small class={gain.length + String(n).length > 12 ? 'tight' : ''}>{n > 1 && <><em>×{n}</em>{' '}</>}{gain}</small>
+        <small class={gain.length + String(n).length > 12 ? 'tight' : ''}>{n > 1 && !shared && <><em>×{n}</em>{' '}</>}{gain}</small>
       )}
     </button>
   );

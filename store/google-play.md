@@ -30,7 +30,7 @@ Relu dans l'aide de Google le 25 décembre 2026 : [ouvrir un compte](https://sup
 
 ## 3. Créer le jeu
 
-**Créer une application** : nom de [listing.ts](listing.ts), langue par défaut français, type **Jeu**, **Gratuit** (un jeu gratuit ne peut plus devenir payant).
+**Créer une application** : nom de [listing.ts](listing.ts), langue par défaut anglais (États-Unis), pour que les joueurs dont la langue manque voient l'anglais, type **Jeu**, **Gratuit** (un jeu gratuit ne peut plus devenir payant).
 
 ### Contenu de l'application
 
@@ -56,22 +56,33 @@ Collecte : **oui**. Chiffrée pendant l'envoi : **oui**. Suppression possible : 
 |---|---|---|---|---|
 | Adresse e-mail | oui | non | oui | gestion du compte |
 | Nom | oui | non | oui | gestion du compte (Google l'envoie) |
+| Photos (la photo de profil) | oui | non | oui | gestion du compte (Google l'envoie avec le nom) |
 | Identifiants utilisateur | oui | non | oui | gestion du compte |
 | Autres actions (la partie enregistrée) | oui | non | oui | fonctionnement de l'application |
 
 - Elles n'existent que si le joueur crée un compte. Supabase travaille pour nous : ce n'est pas un partage.
+- Création de compte : **OAuth** seulement. Effacer des données sans supprimer le compte : **non**.
+- « Emails », dans les messages, reste vide : « Donner mon avis » ouvre la messagerie du joueur, le jeu n'envoie rien lui-même.
 - À relire avec [l'aide de Google](https://support.google.com/googleplay/android-developer/answer/10787469?hl=fr) au moment de remplir : c'est toi qui signes ces réponses.
 
 ### Fiche du jeu
 
-`npm run store:images` met tout dans `sortie/google-play/` : `fiche.txt`, six captures par langue, la bannière et l'icône. Catégorie : **Simulation**. Ajouter l'anglais (États-Unis) comme deuxième langue.
+`npm run store:images` met tout dans `sortie/google-play/` : `fiche.txt`, six captures par langue pour téléphone et autant pour chaque taille de tablette (`tablette-7`, `tablette-10`, demandées par Google), la bannière et l'icône. Catégorie : **Simulation**. Ajouter le français (France) comme deuxième langue.
 
 ## 4. Envoyer
 
 1. `npm run android:store` donne `sortie/Pocket Tarmac.aab`. Chaque envoi demande un numéro plus grand dans `package.json` (`npm version patch --no-git-tag-version`).
 2. **Tests internes** d'abord : le jeu arrive sur quelques téléphones en quelques minutes, sans compter dans les 14 jours.
-3. **La connexion Google de cette version** : Google signe le jeu avec sa propre clé. Copier son empreinte SHA-1 (Play Console, page sur l'intégrité de l'application, « Certificat de la clé de signature »), puis créer dans Google Cloud une deuxième clé Android : même nom `com.pockettarmac.game`, cette empreinte. Sans elle, « Continuer avec Google » échoue.
-4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent avec « Donner mon avis », dans les réglages du jeu. Google demande aussi où ils peuvent répondre : l'adresse du jeu. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux.
+3. **La connexion Google de cette version** : Google signe le jeu avec ses propres clés, et chacune se déclare dans Google Cloud, page « Clients » : un client Android par clé, nom de package `com.pockettarmac.game`. Sans cela, « Continuer avec Google » échoue. Il y en a trois, et la Play Console n'en montre que deux (« Protected with Play », « Play Store protection », « Manage Play app signing ») :
+
+   | Téléphones | SHA-1 à déclarer |
+   |---|---|
+   | Android 8 à 16 | `36:38:92:7A:AC:F2:83:17:AA:B0:0E:E6:93:06:32:AD:C5:FB:F3:6A` |
+   | Android 17 et plus, clé classique | `79:E9:34:12:5D:93:40:8A:B7:F7:DB:B7:4D:C1:1A:2C:FC:05:30:52` |
+   | Android 17 et plus, clé post-quantique | `79:53:0C:4F:E6:30:EE:E8:07:06:47:5B:C4:35:E6:0E:45:0A:6B:9B` |
+
+   La première a été lue dans le jeu signé par Google (test interne, lien « 100 », onglet « Downloads », « Signed, universal APK ») avec `apksigner verify --print-certs`. « Upload key certificate » est notre clé d'envoi : inutile ici.
+4. **Test fermé** : inviter les testeurs, leur demander de garder le jeu 14 jours et de dire ce qu'ils en pensent avec « Donner mon avis », dans les réglages du jeu. Google demande aussi où ils peuvent répondre : l'adresse du jeu. Google demandera ce qu'ils ont essayé, et ce qui a changé grâce à eux. Un testeur du test interne doit d'abord le quitter : inscrit aux deux, [il n'a pas accès au test fermé](https://support.google.com/googleplay/android-developer/answer/9845334). Les 12 doivent être inscrits en même temps pendant [les 14 jours qui précèdent la demande](https://support.google.com/googleplay/android-developer/answer/14151465) ; leurs retours et les changements se notent dans [le carnet du test](retours-testeurs.md), Google les demande.
 
 ## 5. Avant l'ouverture à tous
 
