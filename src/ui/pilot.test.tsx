@@ -402,3 +402,64 @@ describe('retour d’absence', () => {
     expect(notice()).toBeNull();
   });
 });
+
+describe('quand il économise', () => {
+  /** la partie d'un testeur : il lui faut 15,5 aa pour monter Bagages et Embarquement à 100 ensemble */
+  const saving = (more: Partial<GameState> = {}): Partial<GameState> => at('national', {
+    wings: 15, cash: 6.97e15, boost: 25_440, auto: on('build'), team: { services: 17, shops: 15, runway: 17 },
+    levels: { parking: 112, checkin: 110, baggage: 87, security: 100, gate: 90, carousel: 108, tourism: 66, turboprop: 70, jet: 50, vending: 41, coffee: 11, press: 13, cafe: 0, souvenirs: 0 }, ...more,
+  });
+  const part = () => Number($('.hint .bar i').style.transform.match(/scaleX\((.*)\)/)![1]);
+  const text = () => $('.hint').textContent!.replace(/\s/g, ' ');
+  /** la prochaine lecture du bandeau, deux fois par seconde au plus */
+  const later = (store: DemoStore, p: Partial<GameState>) => { wait(CALM_MS); patch(store, p); };
+
+  test('le bandeau dit quoi, encore combien de temps, et la barre monte jusqu’à l’achat', () => {
+    const { store } = mount({ state: saving() });
+    expect(text()).toContain('Bagages et Embarquement');
+    expect(text()).toMatch(/encore 6 min/);
+    expect(part()).toBeCloseTo(0.44, 2);
+    later(store, { cash: 14e15 });
+    expect(part()).toBeCloseTo(0.9, 2);
+    expect(text()).toMatch(/encore \d+ s/);
+    // une fois l'achat fait, la phrase habituelle revient
+    later(store, { cash: 1e30 });
+    expect(text()).toBe(t('fr', 'hint.auto').replace(/\s/g, ' '));
+    expect($('.hint .bar')).toBeNull();
+  });
+
+  test('un achat à la main fait redescendre la barre : on voit ce qu’il coûte au pilote', () => {
+    const { store } = mount({ state: saving({ cash: 12e15 }) }), before = part();
+    click(buyButton('carousel'));
+    later(store, {});
+    expect(part()).toBeLessThan(before);
+    expect(text()).toContain('Bagages et Embarquement');
+  });
+
+  test('une attente de quelques secondes ne se dit pas : le bandeau changerait sans arrêt', () => {
+    const cost = 15.5e15;
+    mount({ state: saving({ cash: cost - 5 * 27.8e12 }) });
+    expect(text()).toBe(t('fr', 'hint.auto').replace(/\s/g, ' '));
+  });
+
+  test('mais une attente déjà annoncée le reste jusqu’au bout', () => {
+    const { store } = mount({ state: saving() });
+    later(store, { cash: 15.5e15 - 3 * 27.8e12 });
+    expect($('.hint .bar')).not.toBeNull();
+  });
+
+  test('un seul élément : son nom et le niveau visé ; le toucher mène aux réglages', () => {
+    mount({ state: saving({ cash: 1.2e15, levels: { ...saving().levels, parking: 82, checkin: 79, baggage: 57, security: 74, gate: 59, carousel: 100, jet: 36, vending: 46, coffee: 11, press: 0 }, team: { services: 15, shops: 15, runway: 14 } }) });
+    expect(text()).toContain('Jet niv. 50');
+    click($('.hint'));
+    expect(dialog()!.textContent).toContain(t('fr', 'auto.text'));
+  });
+
+  test('les onglets qu’il ne gère pas gardent leur phrase', () => {
+    mount({ state: saving() });
+    click($('#tab-shops'));
+    expect(text()).toBe(t('fr', 'hint.shops').replace(/\s/g, ' '));
+    click($('#tab-planes'));
+    expect($('.hint .bar')).not.toBeNull();
+  });
+});

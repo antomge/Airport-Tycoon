@@ -68,6 +68,12 @@ function target(s: GameState): Deal | null {
   return build || grow ? (build ? owed(s) : null) ?? wanted(s, build, grow) : null;
 }
 
+/** Ce que le pilote attend de pouvoir payer : le joueur qui le voit immobile doit savoir pourquoi. Null s'il n'attend rien. */
+export function savingFor(s: GameState): Deal | null {
+  const deal = target(s);
+  return deal && deal.cost > s.cash ? deal : null;
+}
+
 function purchase(s: GameState): GameState {
   let deal = target(s);
   if (!deal || !(deal.cost <= s.cash)) return s;

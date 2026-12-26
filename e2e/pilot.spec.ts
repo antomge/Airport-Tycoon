@@ -150,3 +150,21 @@ test('une partie de la troisième version s’ouvre sans rien perdre, pilote ét
   await expect(row(page, 'checkin')).toContainText(/Niv\.\s100/);
   await expect(page.locator('.auto-mark')).toHaveCount(0);
 });
+
+test('pilote : quand il économise, le bandeau dit pour quoi, tient dans sa place, et l’achat arrive à l’heure dite', async ({ page }) => {
+  // seize secondes à économiser, puis jusqu'à cinq avant le prochain geste du pilote
+  test.setTimeout(60_000);
+  // la partie d'un testeur, à une quinzaine de secondes de pouvoir monter Bagages et Embarquement à 100 ensemble
+  await saved(page, 'national', 1, 15.52e15 - 16 * 27.8e12, 2.6e16, {
+    wings: 15, boost: 25_440, auto: auto('build'), team: { services: 17, shops: 15, runway: 17 }, nextEvent: 1e4,
+    levels: { parking: 112, checkin: 110, baggage: 87, security: 100, gate: 90, carousel: 108, tourism: 66, turboprop: 70, jet: 50, vending: 41, coffee: 11, press: 13, cafe: 0, souvenirs: 0 },
+  });
+  await open(page);
+  const hint = page.locator('.hint');
+  await expect(hint).toContainText('Bagages et Embarquement');
+  await expect(hint).toContainText(/encore \d+\ss/);
+  expect(await hint.evaluate((el) => ({ high: el.getBoundingClientRect().height, cut: [...el.querySelectorAll('b, small')].filter((x) => x.scrollWidth > x.clientWidth).length }))).toEqual({ high: 44, cut: 0 });
+  expect(await levelOf(page, 'baggage')).toBe(87);
+  await expect.poll(() => levelOf(page, 'baggage'), { timeout: 30_000 }).toBe(100);
+  expect(await levelOf(page, 'gate')).toBe(100);
+});

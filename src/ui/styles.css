@@ -185,6 +185,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 /* une flèche calme : par ici, sans urgence. Le nom à améliorer garde sa ligne */
 .hint.next { text-wrap: wrap; }
 .auto-hint .ico { margin: 0 -.125rem; }
+.saving { flex: 1; min-width: 0; line-height: 1.2; white-space: nowrap; }
+.saving small, .saving b { display: block; overflow: hidden; text-overflow: ellipsis; }
+.saving small { font-size: .6875rem; }
+.saving b { color: var(--navy); font-weight: 700; }
+.saving .bar { height: .375rem; margin-top: .1875rem; }
 .hint > .go { background: var(--teal-d); }
 .hint > .go::after { content: ''; width: .5rem; height: .5rem; margin-left: -.25rem; border: solid #fff; border-width: 3px 3px 0 0; transform: rotate(45deg); }
 .qty { flex: none; display: flex; background: #e3e8f0; height: var(--tap); }
@@ -365,7 +370,7 @@ a.link { display: inline-flex; align-items: center; }
 .bubble[data-side=left] .tail { right: calc(100% - 7px); top: calc(var(--tail) - 6px); rotate: 90deg; background: var(--navy); }
 
 /* ---- petit téléphone ---- */
-@container (max-width: 379px) { .meta { letter-spacing: -.01em; } }
+@container (max-width: 379px) { .meta { letter-spacing: -.01em; } .saving b { font-size: .6875rem; line-height: 1.4; } }
 @container ui (max-width: 359px) {
   .buy { width: 6.375rem; }
   .who { display: none; }
@@ -377,6 +382,8 @@ a.link { display: inline-flex; align-items: center; }
   .name { font-size: .875rem; }
   .meta.tight, .effect, .buy .tight, .wait { font-size: .6875rem; letter-spacing: -.03em; }
   .wait { padding: .125rem .25rem; }
+  .auto-hint:has(.saving) .ico { display: none; }
+  .saving b { letter-spacing: -.03em; }
 }
 
 /* petite hauteur : le décor se tasse, le contenu défile et les boutons restent visibles */

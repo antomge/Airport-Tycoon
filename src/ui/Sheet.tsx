@@ -1,15 +1,15 @@
 /** Le panneau des fiches : phrase d'aide, quantité par achat, puis la liste. */
 import type { RefObject } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { AIRPORTS } from '../content/airports.ts';
 import { TEAM } from '../content/team.ts';
-import { elementOf } from '../sim/index.ts';
-import type { ElementId, Qty, TeamId } from '../sim/types.ts';
-import { count } from './format.ts';
+import { elementOf, isTeam, savingFor, secondsToEarn } from '../sim/index.ts';
+import type { ElementId, GameState, Qty, TeamId } from '../sim/types.ts';
+import { count, countdown } from './format.ts';
 import { useEnv, useShown } from './env.ts';
 import { Icon } from './parts.tsx';
 import { nextUp } from './gain.ts';
-import { tends } from './pilot.ts';
+import { CALM_MS, PAIR_LETTERS, TELL_SEC, tends } from './pilot.ts';
 import { Row, type Was } from './Row.tsx';
 import { TAB_OF, isListTab, isLocked, type ListTab, type TabId } from './tabs.ts';
 import { TeamRow } from './TeamRow.tsx';
@@ -75,10 +75,41 @@ function Team({ tended, onPilot }: { tended: boolean; onPilot(): void }) {
   );
 }
 
-/** Le pilote achète ici : le conseil du moment changerait sans arrêt. Une phrase fixe le remplace, et mène à ses réglages. */
+/**
+ * Le pilote achète ici : le conseil du moment changerait sans arrêt. Une phrase fixe le remplace, et mène à ses réglages.
+ * Quand il économise un moment pour un gros lot, elle dit lequel : sinon, il a l'air arrêté.
+ */
 function PilotHint({ onPilot }: { onPilot(): void }) {
-  const { tr } = useEnv();
-  return <button type="button" class="hint auto-hint" onClick={onPilot}><Icon name="autopilot" /><span>{tr('hint.auto')}</span></button>;
+  const { store, airport, tr, shortOf } = useEnv(), told = useRef('');
+  const wait = useShown(store, ({ state }) => {
+    if (state.airport !== airport) return null;
+    const deal = savingFor(state), lot = deal ? deal.buys.join() : '', sec = deal ? secondsToEarn(state, deal.cost - state.cash) : 0;
+    // annoncée, une attente le reste jusqu'à l'achat
+    told.current = lot === told.current || sec >= TELL_SEC ? lot : '';
+    return deal && told.current ? { what: lotName(state, deal.buys), time: countdown(sec), part: Math.floor((state.cash / deal.cost) * 100) / 100 } : { what: '' };
+  }, CALM_MS);
+
+  /** Un élément et le niveau visé, deux noms s'ils tiennent, sinon leur nombre. */
+  function lotName({ levels }: GameState, buys: [ElementId | TeamId, number][]): string {
+    const names = buys.map(([id]) => (isTeam(id) ? tr(`team.${id}`) : shortOf(id))), [name = '', other = ''] = names, [id, n] = buys[0]!;
+    // un responsable monte toujours d'un seul niveau, et son titre est long
+    if (buys.length === 1) return isTeam(id) || !levels[id] ? name : tr('hint.saveLevel', { name, level: levels[id] + n });
+    if (buys.length === 2 && name.length + other.length <= PAIR_LETTERS) return tr('hint.saveBoth', { name, other });
+    return tr(buys.every(([id]) => !isTeam(id) && TAB_OF[elementOf(store.get().state, id).family] === 'services') ? 'hint.saveServices' : 'hint.saveMany', { n: buys.length });
+  }
+
+  return (
+    <button type="button" class="hint auto-hint" onClick={onPilot}>
+      <Icon name="autopilot" />
+      {wait?.what ? (
+        <span class="saving">
+          <small>{tr('hint.save', { time: wait.time! })}</small>{' '}
+          <b>{wait.what}</b>
+          <span class="bar" aria-hidden="true"><i style={{ transform: `scaleX(${wait.part})` }} /></span>
+        </span>
+      ) : <span>{tr('hint.auto')}</span>}
+    </button>
+  );
 }
 
 /** Une phrase courte. Dans les services, elle dit toujours ce qui fera gagner plus, et la toucher y conduit. */

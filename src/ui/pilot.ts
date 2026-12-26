@@ -6,6 +6,10 @@ import type { TabId } from './tabs.ts';
 
 /** les fiches dont le pilote s'occupe se redessinent deux fois par seconde : il achète bien plus vite que l'œil ne lit */
 export const CALM_MS = 500;
+/** en dessous, une attente ne se dit pas : le bandeau changerait à chaque achat */
+export const TELL_SEC = 10;
+/** au-delà, deux noms ne tiennent plus sur une ligne à côté des quantités */
+export const PAIR_LETTERS = 20;
 const CARES: Record<Exclude<TabId, 'flight'>, AutoId> = { services: 'build', planes: 'build', shops: 'grow', team: 'grow' };
 
 /** Le pilote fait-il les achats de cet onglet ? */
