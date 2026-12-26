@@ -4,7 +4,7 @@ import { AUTO_SEC, PERKS, WING_UNIT } from '../content/envol.ts';
 import { EVENTS } from '../content/events.ts';
 import { AWARDS } from '../content/goals.ts';
 import { TEAM } from '../content/team.ts';
-import { AUTOS, autoOn, autoOpen, autoStep, computeFlow, costOf, createState, incomeOf, live, move, offline, perk, play, playBot, readyToFly, refill, setAuto, startLevels, takeOff, takeOffHold, tick } from './index.ts';
+import { AUTOS, autoOn, autoOpen, autoStep, computeFlow, costOf, createState, incomeOf, live, move, offline, perk, play, playBot, readyToFly, refill, savingFor, secondsToEarn, setAuto, startLevels, takeOff, takeOffHold, tick } from './index.ts';
 import type { AirportId, AutoId, ElementId, GameState, Mission } from './index.ts';
 import { bestDeal } from './deals.ts';
 import { testState, useRoundNumbers } from './fixture.ts';
@@ -398,4 +398,48 @@ test('des mois de pilote : tous les montants restent très loin de la limite des
   expect(s.airport).toBe('megahub');
   for (const n of [s.cash, s.earnedHere, s.earnedTotal, s.earnedRun, s.pax, s.wings ** 2, incomeOf(s) * 1e9]) expect(n).toBeLessThan(1e150);
   for (const e of AIRPORTS.megahub.elements) expect(costOf(s, e.id, 100), e.id).toBeLessThan(1e150);
+});
+
+describe('ce qu’il attend de pouvoir payer', () => {
+  /** la partie d'un testeur : Bagages et Embarquement freinent tout, et ne valent le coup que montés ensemble au palier 100 */
+  const tester = (patch: Partial<GameState> = {}): GameState => ({
+    ...createState(1.7982e12), airport: 'national', wings: 15, cash: 6.97e15, boost: 25_440, nextEvent: 1e9, auto: on('build'), missions: [],
+    levels: { parking: 112, checkin: 110, baggage: 87, security: 100, gate: 90, carousel: 108, tourism: 66, turboprop: 70, jet: 50, vending: 41, coffee: 11, press: 13, cafe: 0, souvenirs: 0 },
+    team: { services: 17, shops: 15, runway: 17 }, ...patch,
+  });
+
+  test('le lot entier et son prix, puis il l’achète à l’heure dite', () => {
+    const s = tester(), deal = savingFor(s)!;
+    expect(deal.buys).toEqual([['baggage', 13], ['gate', 10]]);
+    expect(deal.cost).toBeCloseTo(costOf(s, 'baggage', 13) + costOf(s, 'gate', 10), -8);
+    const sec = secondsToEarn(s, deal.cost - s.cash);
+    expect(sec).toBeGreaterThan(240);
+    expect(changed(s, live(s, sec - 1))).toEqual([]);
+    const after = live(s, sec + AUTO_SEC);
+    expect([after.levels.baggage, after.levels.gate]).toEqual([100, 100]);
+  });
+
+  test('rien quand il peut payer, quand il est éteint, ou pas encore débloqué', () => {
+    expect(savingFor(tester({ cash: 1e17 }))).toBeNull();
+    expect(savingFor(tester({ auto: on() }))).toBeNull();
+    expect(savingFor(tester({ auto: on('grow') }))).toBeNull();
+    expect(savingFor(tester({ wings: winged(1) - 1 }))).toBeNull();
+  });
+
+  test('un achat fait à la main ne change pas son but, il le repousse', () => {
+    const s = tester(), spent = { ...s, cash: s.cash / 2 };
+    expect(savingFor(spent)).toEqual(savingFor(s));
+    expect(secondsToEarn(spent, savingFor(spent)!.cost - spent.cash)).toBeGreaterThan(secondsToEarn(s, savingFor(s)!.cost - s.cash));
+  });
+
+  test('le temps annoncé compte la fin du rush et du boost', () => {
+    const plain = tester({ boost: 0 }), { income } = computeFlow(plain);
+    for (const [rush, boost] of [[0, 0], [30, 0], [0, 45], [30, 45], [45, 30]] as const) {
+      const s = { ...plain, rush, boost };
+      for (const sec of [1, 30, 40, 45, 200]) expect(secondsToEarn(s, tick(s, sec).cash - s.cash), `${rush}/${boost}/${sec}`).toBeCloseTo(sec, 5);
+    }
+    expect(secondsToEarn(plain, 0)).toBe(0);
+    expect(secondsToEarn(plain, -income)).toBe(0);
+    expect(secondsToEarn({ ...plain, levels: {} }, 1)).toBe(Infinity);
+  });
 });

@@ -34,6 +34,21 @@ export function createState(now: number): GameState {
 /** Revenus multipliés par ceci en ce moment : rush et boost se cumulent. */
 export const timedBoost = (s: GameState): number => (s.rush > 0 ? RUSH_BOOST : 1) * (s.boost > 0 ? BOOST_FACTOR : 1);
 
+/** Secondes avant d'avoir gagné `cash` : le rush et le boost peuvent finir en route. */
+export function secondsToEarn(s: GameState, cash: number): number {
+  if (!(cash > 0)) return 0;
+  const { income } = computeFlow(s);
+  let at = 0;
+  for (const until of [Math.min(s.rush, s.boost), Math.max(s.rush, s.boost)]) {
+    const rate = income * (s.rush > at ? RUSH_BOOST : 1) * (s.boost > at ? BOOST_FACTOR : 1), most = rate * (until - at);
+    if (!(until > at)) continue;
+    if (cash <= most) return at + cash / rate;
+    cash -= most;
+    at = until;
+  }
+  return at + cash / income;
+}
+
 /** Avance le revenu, rush et boost compris. Il est constant entre deux achats, donc un grand pas vaut plusieurs petits. */
 export function tick(s: GameState, dtSec: number): GameState {
   if (!(dtSec > 0 && dtSec < Infinity)) return s;
